@@ -70,6 +70,8 @@ function doAction(id, point) {
       );
     }
     if (id === 'sleep') act(c, 'nap', 10);
+    if (id === 'wash') act(c, 'wash', 4.7);
+    if (id === 'scratch') act(c, 'scratch', 3.65);
     if (id === 'stretch') act(c, 'stretch', 3.9);
     if (id === 'sprint') beam(c);
     if (id === 'walk') {
@@ -324,7 +326,7 @@ if (!document.fullscreenEnabled) $('full').hidden = true;
 addEventListener('keydown', (e) => {
   if (review) {
     if (e.code === 'Escape') endReview();
-    else if (e.code === 'Space' && !e.repeat && e.target !== $('dots')) {
+    else if (e.code === 'Space' && !e.repeat && e.target.type !== 'checkbox') {
       e.preventDefault();
       $('demoPlay').click();
     } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
@@ -341,6 +343,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV' && !e.repeat) focusMode(overview);
   if (e.code === 'KeyJ' && !e.repeat) doAction('jump');
   if (e.code === 'KeyB' && !e.repeat) doAction('bed');
+  if (e.code === 'KeyG' && !e.repeat) doAction('wash');
+  if (e.code === 'KeyK' && !e.repeat) doAction('scratch');
   if (/^(Arrow|Key[WASD]|Shift)/.test(e.code)) {
     e.preventDefault();
     if (paused) pause(false);

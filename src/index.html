@@ -46,11 +46,17 @@
       <div class="modes">
         <button data-pass="up">飛び乗り</button><button data-pass="down">飛び降り</button
         ><button data-pass="hop">幅跳び</button><button id="passTab">すれ違い</button>
+        <button id="soloTab">しぐさ</button>
       </div>
       <div id="passModes" hidden>
         <button data-pass="head">正面</button><button data-pass="offset">少しずれて</button
         ><button data-pass="cross">横切り</button><button data-pass="slant">斜め</button
         ><button data-pass="park">立ち止まり</button>
+      </div>
+      <div id="soloModes" hidden>
+        <button data-pass="turn">振り向く</button><button data-pass="corner">角を曲がる</button>
+        <button data-pass="gait">歩く・走る</button>
+        <button data-pass="wash">前足をなめる</button><button data-pass="scratch">背中をかく</button>
       </div>
       <button id="overhead">真上に戻す</button>
     </div>
@@ -59,7 +65,7 @@
         <b id="demoPhase">飛び乗り</b
         ><label
           ><input type="checkbox" id="dots" checked /><span id="legend"><i></i>肩　<i></i>腰</span></label
-        ><span class="hint">ドラッグで視点を変更</span>
+        ><label title="股関節・膝・飛節・足先を線で結ぶ"><input type="checkbox" id="hindBones" />後ろ足の骨格</label>
       </div>
       <div class="reviewLine">
         <button id="demoPlay">一時停止</button
@@ -156,7 +162,15 @@
         <svg viewBox="0 0 24 24">
           <path d="M4 11v7l8 3 8-3v-7M4 7l8 3 8-3-8-3zM4 7l-3 4 8 3 3-4 3 4 8-3-3-4M12 10v11" /></svg
         ><span id="boxText">箱に入る</span></button
-      ><button id="groom" data-mode="groom groomed wash">
+      ><button id="wash" data-mode="wash" title="自分の前足をなめる（G）">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 20l-1-5q-1-4 4-5l3-1 3-3q2-2 4 0l3 4q2 4-2 5l-2 1-4 4M10 9l2 4m3-6 2 4M4 3v4M2 5h4" /></svg
+        ><span>前足なめ</span></button
+      ><button id="scratch" data-mode="scratch" title="後ろ足で背中をかく（K）">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 19q0-12 10-10l4 2 2-3 2 4v6M5 20l5-7q2-2 4 0t-1 4l-3 3M4 8l-2-2m5 0L6 3m4 2 1-3" /></svg
+        ><span>背中かき</span></button
+      ><button id="groom" data-mode="groom groomed">
         <svg viewBox="0 0 24 24">
           <path d="M2 10l1-5 5 3 6-3 1 6q1 7-6 7t-7-8M6 13h1m4 0h1m7-9v6m-3-3h6M17 15v5m-2.5-2.5h5" /></svg
         ><span>毛づくろい</span></button
@@ -177,7 +191,7 @@
         猫をタップして選び、下のボタンで遊びます。もう一度タップするとその子を追いかけます。追尾中の猫をタップすると、なでられます。
       </p>
       <p>
-        「動きを見る」で飛び乗り、飛び降り、幅跳び、すれ違いをスロー再生できます。前足と後ろ足、または肩と腰の目印はチェックで切り替えられます。ドラッグで視点を変え、スライダーや左右の矢印キーでコマ送りできます。
+        「動きを見る」でジャンプやすれ違いをスロー再生できます。「しぐさ」では方向転換や自分の体のお手入れを観察できます。チェックを外すと目印が消えます。ドラッグで視点を変え、スライダーや左右の矢印キーでコマ送りできます。
       </p>
       <p>
         「ボール」や「ネズミ」で獲物を狙って飛びかかり、「ジャンプ」で家具に飛び乗ります。高い場所では「飛び降り」に変わります。右上の「1×」で半速、4分の1速にできます。
@@ -186,6 +200,8 @@
         「猫パンチ」で揺れるおもちゃを出します。そっと触れて様子を見た後、上から叩いたり横から払ったりします。「威嚇」は近くの猫とにらみ合ってからパンチの応酬に。「箱に入る」で空き箱を探してお昼寝します。空の箱を直接タップしても遊べます。
       </p>
       <p>赤い丸いベッドをタップするか B キーを押すと、縁を歩いてまたぎます。</p>
+      <p>G キーで自分の前足をなめ、K キーで後ろ足を使って肩の後ろをかきます。「毛づくろい」では近くにいる猫の毛をなめます。</p>
+      <p>「動きを見る」で「後ろ足の骨格」にチェックすると、股関節から膝、飛節、足先までの線を表示します。黄色の点が膝、水色の点が飛節です。</p>
       <div><b>猫の数</b>スライダーで1〜20匹</div>
       <div><b>全体と追尾を切り替え</b>V キー</div>
       <div><b>行き先を決める</b>床をタップ</div>

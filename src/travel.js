@@ -44,7 +44,8 @@ function strideTick(c, dt, speed) {
   let run = sm(1.03, 1.59, c.actual / c.size),
     trot = sm(0.65, 1.12, c.actual / c.size);
   let L = 0.187 + 0.118 * sm(0.03, 0.32, v) + 0.052 * sm(0.31, 0.795, v) + 0.108 * trot + 0.225 * run;
-  let spin = min(1.95, abs(w) * 0.48);
+  let spin = min(2.7, abs(w) * (0.61 + 1.46 * c.pivot));
+  let turning = sm(0.34, 1.96, abs(w));
   let hz = hypot(v / L, spin);
   c.stepLength = L;
   // Advance after the first step has been phased in.
@@ -59,6 +60,7 @@ function strideTick(c, dt, speed) {
       'groom',
       'groomed',
       'wash',
+      'scratch',
       'bat',
       'punch',
       'boxin',
@@ -73,7 +75,7 @@ function strideTick(c, dt, speed) {
   if (!last || special || c.ground.some((g) => !g.air && range(g.support, c.p) > 0.57 * c.size)) {
     c.ground = Array.from({ length: 4 }, (_, l) => {
       let p = neutral(l);
-      return { support: worldFoot(c, p.x, p.z), p, roll: 0, swing: 0, phase: 0 };
+      return { support: worldFoot(c, p.x, p.z), heading: c.dir, p, roll: 0, swing: 0, phase: 0 };
     });
     c.gait = last && moving ? 1 : 0;
     c.idleFor = 0;
@@ -86,9 +88,12 @@ function strideTick(c, dt, speed) {
   // No resets on every change of pace. Each limb catches up gradually.
   let a = sm(0.25, 0.94, v);
   let hindTime = mix(0.737, 0.561, a),
-    frontTime = mix(0.731, 0.56, a);
+    frontTime = mix(mix(0.731, 0.56, a), 0.633, turning);
   if (moving && c.gait === 0) {
-    c.phase = hindTime + 0.002;
+    c.phase =
+      abs(c.turnError) > 0.34
+        ? fract(frontTime + phaseLag - (c.turnError > 0 ? 0.5 : 0) + 0.002)
+        : hindTime + 0.002;
     c.gait = 1;
     c.initialStride = 0;
     for (let l of c.ground) l.unset = true;
@@ -96,7 +101,7 @@ function strideTick(c, dt, speed) {
     // Short steps at departure let the last support paw leave before it
     // is dragged to the end of its reach. Lengthen the next steps gradually.
     let regular = max(sm(0.21, 1.31, c.initialStride ?? 2), trot);
-    if (moving) hz = mix(max(1.2, hz * 1.66), hz, regular);
+    if (moving) hz = mix(max(1.2, hz * mix(1.66, 1, turning)), hz, regular);
     c.initialStride = (c.initialStride ?? 2) + hz * dt;
     c.phase = fract(c.phase + hz * dt);
   }
@@ -105,13 +110,17 @@ function strideTick(c, dt, speed) {
       let g = c.ground[i];
       g.p = neutral(i);
       g.support = worldFoot(c, g.p.x, g.p.z);
+      g.heading = c.dir;
+      g.yaw = 0;
       g.air = false;
       g.unset = true;
       g.roll = g.swing = 0;
     }
     return;
   }
-  let settling = c.ground.some((g) => g.air);
+  let airborne = c.ground.reduce((n, g) => n + (g.air ? 1 : 0), 0);
+  let settling = airborne > 0;
+  const turningStep = abs(c.turnError) > 0.28 || turning > 0.2;
   for (let i = 0; i < 4; i++) {
     let front = i < 2,
       sign = i % 2 ? 1 : -1,
@@ -125,52 +134,85 @@ function strideTick(c, dt, speed) {
       g.unset = false;
     }
     g.phase = phase;
-    let rate = max(0.83, hz);
+    let rate = max(0.83, hz, moving ? 2.36 * sm(0.22, 1.1, abs(c.turnError)) : 0);
     let start = (prev < duty && phase >= duty) || (phase >= duty && phase < duty + 0.028);
     let q = localFoot(c, g.support);
+    g.heading ??= c.dir;
+    let offset = q.distanceTo(home);
+    let other = c.ground[i ^ 1];
+    let blocked = turningStep && (other.air || airborne >= 2);
+    let lag = Math.sign(c.turnError) * (home.x - q.x);
+    let behind = lag > 0.039;
+    let trailing = turningStep && (front ? behind || offset > 0.119 : offset > 0.104 || sign * q.x < -0.011);
     let settlingStep = !moving && !settling && c.idleFor > 0.065 && q.distanceTo(home) > 0.045;
     if (
       !g.air &&
+      !blocked &&
       (settlingStep ||
-        (moving && (start || (q.z < home.z - 0.131 && phase > duty - 0.11) || q.distanceTo(home) > 0.158)))
+        (moving && (start || trailing || (q.z < home.z - 0.131 && phase > duty - 0.11) || offset > 0.158)))
     ) {
       g.air = true;
+      airborne++;
       g.u = 0;
       g.liftOff = g.support.clone();
       g.settle = settlingStep;
       settling = true;
-      g.duration = settlingStep ? 0.164 : cl((1 - duty) / rate, 0.124, 0.34);
+      g.duration = settlingStep ? 0.164 : cl((1 - duty) / rate, 0.116, 0.34);
       g.target = g.support.clone();
+      g.targetYaw = g.heading;
     }
     if (g.air) {
+      if (turningStep && front && !g.settle) g.duration = min(g.duration, 0.123);
       g.u = min(1, g.u + dt / g.duration);
       let left = g.duration * (1 - g.u),
         period = 1 / rate;
       let fore = front ? 0.126 : -0.119,
         px = sign * mix(front ? 0.037 : 0.043, front ? 0.027 : 0.032, sm(0.12, 0.43, v));
       let aheadDist = min(0.137, 0.5 * duty * period * v);
-      let rotLead = cl(c.angular * (left + 0.38 * duty * period), -0.82, 0.82);
+      let prediction = mix(c.angular, c.yawRate, 0.69) * (left + 0.35 * duty * period);
+      let rotLead = Math.sign(c.turnError) * min(abs(c.turnError), front ? 0.59 : 0.77, abs(prediction));
       // Shift future contacts only. A loaded paw keeps its world position.
       let width = front ? c.shoulderX : c.hipX;
       let drift = cl((c.slipRate * min(left + 0.22 * duty * period, 0.275)) / c.size, -0.041, 0.041);
       let side = cl(width + drift, -0.069, 0.069);
-      let dest = worldFoot(c, px + side, fore + aheadDist, rotLead);
-      let course = c.dir + c.angular * left * 0.5;
-      dest.x += sin(course) * speed * left;
-      dest.z += cos(course) * speed * left;
+      let dest = worldFoot(c, px + side, fore, rotLead);
+      if (front && turningStep) {
+        // Close the inside step, reaching past it with the outer foot.
+        // Leave room for the other paw, especially during a crossover.
+        const step = -sign * Math.sign(c.turnError) * 0.025 * sm(0.22, 0.94, abs(c.turnError));
+        dest.x += c.size * step * sin(c.dir);
+        dest.z += c.size * step * cos(c.dir);
+      }
+      let course = c.dir + rotLead * 0.5;
+      let forward = speed * left + c.size * aheadDist;
+      let radius = c.size * c.pivot;
+      dest.x += sin(course) * forward + radius * (sin(c.dir + rotLead) - sin(c.dir));
+      dest.z += cos(course) * forward + radius * (cos(c.dir + rotLead) - cos(c.dir));
+      if (front && turningStep && !other.air) {
+        const gap = localFoot(c, dest).sub(localFoot(c, other.support));
+        if (abs(gap.z) < 0.05 && sign * gap.x < 0.049) {
+          const reach = (sign * 0.049 - gap.x) * c.size;
+          dest.x += reach * cos(c.dir);
+          dest.z -= reach * sin(c.dir);
+        }
+      }
       if (!front && moving && trot < 0.78 && c.initialStride > 0.61) {
         let print = c.ground[i - 2];
         if (g.u <= 0.35) g.register = print.support.clone();
         if (g.register) {
           let error = range(g.register, dest) / c.size;
           let match = sm(0.118, 0.023, error) * sm(0.2, 0.42, v) * (1 - trot);
-          dest.lerp(g.register, match);
+          dest.lerp(g.register, match * (1 - turning));
         }
       }
-      if (!moving || g.settle) dest = worldFoot(c, home.x, home.z);
+      if (!moving || g.settle) {
+        dest = worldFoot(c, home.x, home.z);
+        rotLead = 0;
+      }
       let u = g.u;
-      if (u < 0.11) g.target.copy(dest);
-      else g.target.lerp(dest, (1 - Math.exp(-dt * 28)) * sm(0.97, 0.67, u));
+      let adjust = u < 0.11 ? 1 : (1 - Math.exp(-dt * 28)) * sm(0.97, 0.67, u);
+      g.target.lerp(dest, adjust);
+      g.targetYaw += ang(c.dir + rotLead - g.targetYaw) * adjust;
       let [travel, height, roll] = front
         ? spline(u, [
             [0, 0, 0, 0],
@@ -193,18 +235,26 @@ function strideTick(c, dt, speed) {
       let weight =
         cl(range(g.liftOff, g.target) / (0.31 * c.size), 0.31, 1.19) * mix(0.82, 1.115, sm(0.17, 0.635, v));
       g.p = localFoot(c, g.liftOff.clone().lerp(g.target, travel));
+      g.yaw = ang(g.heading + ang(g.targetYaw - g.heading) * travel - c.dir);
       g.p.x += sign * (front ? 0.004 : 0.012) * hump(u);
       g.p.y = max(0, height * weight);
+      if (front && turningStep && !other.air) {
+        const clearance = sm(0.067, 0.028, g.p.distanceTo(localFoot(c, other.support)));
+        g.p.y += 0.039 * clearance * hump(u);
+      }
       g.roll = roll * weight;
       g.swing = u;
       if (u >= 1) {
         g.air = false;
+        airborne--;
         g.support.copy(g.target);
+        g.heading = g.targetYaw;
         g.swing = 0;
         g.roll = 0;
       }
     } else {
       g.p = q;
+      g.yaw = ang(g.heading - c.dir);
       g.roll = 0;
       g.swing = 0;
     }
@@ -340,9 +390,9 @@ function gallopLeg(c, i) {
       [0, end, 0, 0],
       [0.093, -0.219, 0.025, 0.57],
       [0.237, -0.312, 0.069, 1.18],
-      [0.389, -0.306, 0.09, 1.43],
-      [0.56, -0.172, 0.106, 1.24],
-      [0.705, -0.042, 0.091, 0.844],
+      [0.389, -0.287, 0.077, 1.38],
+      [0.56, -0.167, 0.065, 1.03],
+      [0.705, -0.042, 0.061, 0.724],
       [0.88, 0.059, 0.05, 0.21],
       [1, reach, 0, 0],
     ]);
@@ -368,13 +418,66 @@ function walkJoints(c, i, foot, root, roll, action) {
     root.y += 0.003 * sw - 0.006 * extension * extension + 0.004 * stride;
     mid = joint(root, ankle, 0.097, 0.093, -1, s);
   } else {
-    // The heel rolls forward over the grounded toes before toe-off.
+    // Only the hip excursion depends on gait. Solve the entire hind
+    // chain after combining terrain, turning, sprint and jump targets.
     let extension = cl((f + 0.121) / 0.111, -1, 1);
-    let hockAngle = -0.36 - 0.831 * extension + 0.049 * sw;
-    ankle = foot.clone().add(V(0, 0.079 * cos(hockAngle), 0.079 * sin(hockAngle)));
     root.z += 0.012 * extension;
     root.y += 0.004 * sw - 0.006 * extension * extension;
-    mid = joint(root, ankle, 0.101, 0.111, 1, s);
   }
   return { ankle, mid };
+}
+
+// Intersection of two spheres. The pole selects one position on the circle
+// of solutions, without letting a nearly folded limb swap bending direction.
+function limbPoint(a, b, length, remaining, pole) {
+  const axis = b.clone().sub(a);
+  const d = max(0.00001, axis.length());
+  axis.divideScalar(d);
+  const along = (d * d + length * length - remaining * remaining) / (2 * d);
+  pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+  return a
+    .clone()
+    .addScaledVector(axis, along)
+    .addScaledVector(pole, sqrt(max(0, length * length - along * along)));
+}
+
+// The stifle is the forward bend hidden in the thigh. The visible rear
+// bend is the hock. Never solve the stifle from a heel pinned to the paw.
+function hindChain(hip, toe, side, sit, scratch, yaw) {
+  const femur = 0.098,
+    shank = 0.108,
+    metatarsus = 0.08;
+  const reach = femur + shank + metatarsus - 0.002;
+  let d = hip.distanceTo(toe);
+  if (d > reach) {
+    hip.lerp(toe, 1 - reach / d);
+    d = reach;
+  }
+  // Shortening the knee-to-toe chord folds the ankle. Keep it within
+  // the triangle inequalities of BOTH joints, even during a transition.
+  let chord = 0.083 + 0.104 * sm(0.089, 0.289, d);
+  chord = mix(chord, 0.108, sit);
+  chord = cl(
+    chord,
+    max(abs(d - femur), shank - metatarsus) + 0.001,
+    min(d + femur, shank + metatarsus) - 0.001,
+  );
+  const forward = V(sin(yaw) + side * 0.086, 0, cos(yaw));
+  const mid = limbPoint(hip, toe, femur, chord, forward);
+  const back = hip.clone().sub(mid).normalize();
+  const ankle = limbPoint(mid, toe, shank, metatarsus, back);
+  if (scratch > 0.001) {
+    // In a seated scratch the foot rotates up past hip level. Guide the
+    // heel outside the flank, then solve the knee forward of the heel.
+    const out = V(side * 0.034, -0.011, -0.072).normalize();
+    ankle
+      .sub(toe)
+      .normalize()
+      .lerp(out, sm(0, 0.55, scratch))
+      .setLength(metatarsus)
+      .add(toe);
+    const knee = V(side * (mix(0.085, 0.72, scratch) + 0.33 * hump(scratch)), -0.24 * scratch, 1);
+    mid.copy(limbPoint(hip, ankle, femur, shank, knee));
+  }
+  return { mid, ankle };
 }

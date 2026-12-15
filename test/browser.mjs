@@ -19,15 +19,18 @@ try {
   await page.click('#demo');
   assert.equal(await page.innerText('#demoRate'), '0.25×');
 
-  async function seek(index) {
+  async function seek(index, hz = 120) {
     await page.locator('#scrub').evaluate((el, frame) => {
       el.value = frame;
       el.dispatchEvent(new Event('input'));
     }, index);
-    await page.waitForFunction((frame) => {
-      const seconds = parseFloat(document.querySelector('#demoTime').textContent);
-      return Math.abs(seconds - frame / 120) < 0.006;
-    }, index);
+    await page.waitForFunction(
+      ([frame, hz]) => {
+        const seconds = parseFloat(document.querySelector('#demoTime').textContent);
+        return Math.abs(seconds - frame / hz) < 0.006;
+      },
+      [index, hz],
+    );
   }
 
   // Replay samples from the same simulation at 120 Hz, including the
@@ -51,6 +54,41 @@ try {
   }
   await page.click('#passTab');
   await page.click('[data-pass="cross"]');
+  assert.equal(await page.innerText('#demoPhase'), 'すれ違い');
+  await page.click('#soloTab');
+  for (const [kind, frame, text] of [
+    ['turn', 50, '顔を向ける'],
+    ['corner', 60, '前足を運ぶ'],
+    ['gait', 24, '歩く'],
+    ['gait', 143, '走る'],
+    ['wash', 65, '手首をなめる'],
+    ['wash', 164, '足先をなめる'],
+    ['scratch', 89, '肩の後ろをかく'],
+    ['scratch', 105, 'ひと休み'],
+  ]) {
+    await page.click('[data-pass="' + kind + '"]');
+    await seek(frame, 60);
+    assert.equal(await page.innerText('#demoPhase'), text);
+  }
+  await page.uncheck('#dots');
+  await page.check('#hindBones');
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('#track');
+    if (canvas.hidden) return false;
+    const rgba = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    // Look for the yellow stifle and cyan hock drawn from the current rig.
+    let stifle = false,
+      hock = false;
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i] === 255 && rgba[i + 1] === 210 && rgba[i + 2] === 94) stifle = true;
+      if (rgba[i] === 96 && rgba[i + 1] === 221 && rgba[i + 2] === 247) hock = true;
+      if (stifle && hock) return true;
+    }
+    return false;
+  });
+  await page.uncheck('#hindBones');
+  await page.check('#dots');
+  await page.click('#passTab');
   assert.equal(await page.innerText('#demoPhase'), 'すれ違い');
   await page.keyboard.press('Escape');
   assert.equal(await page.innerText('#state'), '一時停止中');
@@ -78,6 +116,10 @@ try {
   await waitForState('様子を見ています');
   await waitForState('上からぽんぽん');
   await waitForState('横からちょいちょい');
+  await page.keyboard.press('g');
+  await waitForState('前足のお手入れ');
+  await page.click('#scratch');
+  await waitForState('背中をかいています');
   assert.deepEqual(errors, []);
   console.log('Offline browser checks passed.');
 } finally {

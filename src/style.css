@@ -337,7 +337,7 @@ nav {
   border-radius: 36px;
 }
 nav button {
-  width: clamp(56px, 6.25vw, 80px);
+  width: clamp(54px, 5.83vw, 80px);
   font-size: 12px;
   white-space: nowrap;
   height: 59px;
@@ -410,9 +410,9 @@ nav button svg {
     height: 34px;
   }
 }
-@media (max-width: 846px) {
+@media (max-width: 949px) {
   nav {
-    width: min(494px, 98vw);
+    width: min(550px, 98vw);
     flex-wrap: wrap;
     justify-content: center;
     border-radius: 24px;
@@ -420,7 +420,7 @@ nav button svg {
     gap: 0;
   }
   nav button {
-    width: 14.28%;
+    width: 12.5%;
     height: 48px;
     font-size: 10.5px;
     letter-spacing: 0;
@@ -448,7 +448,7 @@ nav button svg {
   }
   nav button {
     font-size: 10px;
-    width: 7.142%;
+    width: 6.25%;
     height: 42px;
     gap: 1px;
   }
@@ -521,9 +521,9 @@ aside {
     letter-spacing: 0;
   }
 }
-@media (max-width: 385px) {
+@media (max-width: 445px) {
   nav button {
-    font-size: 9px;
+    font-size: clamp(8px, 2.27vw, 10px);
   }
   aside {
     gap: 2px;
@@ -537,7 +537,7 @@ aside {
     flex-wrap: wrap;
   }
   nav button {
-    width: 14.28%;
+    width: 12.5%;
     height: 36px;
     font-size: 9px;
   }
@@ -649,7 +649,8 @@ aside {
 .reviewLine i + i {
   background: #b44323;
 }
-#dots {
+#dots,
+#hindBones {
   width: 16px;
   height: 16px;
   cursor: pointer;
@@ -699,7 +700,7 @@ aside {
     width: 60px;
   }
 }
-@media (max-width: 730px) {
+@media (max-width: 790px) {
   #reviewTop {
     display: none;
   }
@@ -805,7 +806,7 @@ aside {
   }
 }
 
-#passModes:not([hidden]) {
+:is(#passModes, #soloModes):not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -831,14 +832,30 @@ aside {
   background: #b44323;
 }
 @media (max-width: 475px) {
+  .reviewLine:first-child {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .reviewLine:first-child label,
+  .reviewLine:first-child #legend {
+    font-size: clamp(10px, 2.95vw, 12px);
+  }
+  .reviewLine #demoPhase {
+    min-width: 0;
+    font-size: clamp(11px, 3.4vw, 14px);
+  }
+  #reviewTop #soloModes button {
+    padding: 0 2px;
+    font-size: clamp(9px, 2.7vw, 12px);
+  }
   .reviewLine .hint {
     display: none;
   }
-  #reviewTop #passModes {
+  #reviewTop :is(#passModes, #soloModes) {
     padding: 3px 4px;
     width: 100%;
   }
-  #reviewTop #passModes button {
+  #reviewTop :is(#passModes, #soloModes) button {
     padding: 0 4px;
     font-size: 11px;
   }
@@ -847,7 +864,7 @@ aside {
   }
 }
 @media (max-width: 330px) {
-  #reviewTop #passModes button {
+  #reviewTop :is(#passModes, #soloModes) button {
     font-size: 10px;
     padding: 0 2px;
   }

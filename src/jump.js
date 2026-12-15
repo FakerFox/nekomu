@@ -273,17 +273,16 @@ function leapLeg(c, l, J) {
       roll = -0.19 * hump(u);
     } else {
       let launchZ = j.plant + s * 0.005 - j.push;
-      let [z, h, r, k] = spline(u, [
-        [0, launchZ, -j.launchY + 0.004, 0.36, 1],
-        [0.135, down ? -0.254 : -0.313, down ? 0.018 : up ? -0.104 : -0.081, 1.01, 1],
-        [0.36, down ? -0.225 : -0.29, down ? 0.082 : -0.009, 1.34, 0.72],
-        [0.68, down ? -0.173 : -0.213, down ? 0.078 : 0.054, 1.25, down ? 0.51 : 0.19],
-        [1, -0.123, 0.061, 1.02, 0],
+      let [z, h, r] = spline(u, [
+        [0, launchZ, -j.launchY + 0.004, 0.36],
+        [0.135, down ? -0.254 : -0.313, down ? 0.018 : up ? -0.104 : -0.081, 1.01],
+        [0.36, down ? -0.225 : -0.29, down ? 0.082 : -0.009, 1.34],
+        [0.68, down ? -0.173 : -0.213, down ? 0.078 : 0.054, 1.25],
+        [1, -0.123, 0.061, 1.02],
       ]);
       toe.z = z;
       toe.y = h;
       roll = r;
-      hock = k;
       if (down) {
         // Keep the folded hind paws clear of the edge until they pass it.
         let above = 0.004 + 0.024 * sm(0, 0.25, u);
@@ -350,16 +349,6 @@ function leapLeg(c, l, J) {
         .add(V(s * 0.018, 0.005, -0.058)),
       foldBack,
     );
-  } else {
-    let tuck = bend && !down ? max(compress, sm(0.05, 0.4, drive)) : compress;
-    let beta = mix(-0.61 - 0.62 * tuck, cl(atan2(root.z - y.z, max(0.041, root.y - y.y)), -0.48, 1.32), hock);
-    ankle = y.clone().add(V(0, 0.079 * cos(beta), 0.079 * sin(beta)));
-    mid = joint(root, ankle, 0.101, 0.111, 1, s);
-    let knee = V()
-      .lerpVectors(root, ankle, 0.5)
-      .add(V(s * 0.018, 0.022, 0.081));
-    mid.lerp(knee, max(compress * 0.82, bend && !down ? tuck * 0.61 * (1 - sm(0.52, 0.92, drive)) : 0));
-    if (bend) mid.y = max(mid.y, floorY + 0.041 + 0.037 * sm(0.61, 1, drive));
   }
   return { toe, root, mid, ankle, roll };
 }

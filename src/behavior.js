@@ -92,6 +92,7 @@ let labels = {
   pet: 'ごきげん',
   sniff: 'くんくん',
   wash: '前足のお手入れ',
+  scratch: '背中をかいています',
   eat: 'もぐもぐ',
   snack: 'おやつの時間',
   climb: 'ジャンプの準備',
@@ -176,7 +177,6 @@ function newCat(id) {
     speed: 0,
     actual: 0,
     turn: 0,
-    turnStep: 0,
     dir: 0,
     heading: 0,
     blink: rn(0.75, 4),
@@ -194,6 +194,14 @@ function newCat(id) {
   return c;
 }
 function act(c, mode, seconds = 0) {
+  if (mode === 'wash' || mode === 'scratch') {
+    // Keep one side throughout a bout, including when a command is repeated.
+    if (c.mode !== mode && !(c.wash > 0.02 || c.scratch > 0.02)) {
+      c.careSide = c.careSide ? -c.careSide : c.id % 2 ? -1 : 1;
+    }
+    c.heading = c.dir;
+    c.speed = 0;
+  }
   c.mode = mode;
   c.since = t;
   c.timer = seconds;
@@ -219,7 +227,7 @@ function free(c) {
     !c.reserved &&
     c !== ballOwner &&
     c !== foodOwner &&
-    ['wait', 'sit', 'sniff', 'walk', 'sprint', 'greet', 'nap', 'stretch', 'wash'].includes(c.mode)
+    ['wait', 'sit', 'sniff', 'walk', 'sprint', 'greet', 'nap', 'stretch', 'wash', 'scratch'].includes(c.mode)
   );
 }
 function disconnect(c) {
@@ -256,6 +264,7 @@ function count(n) {
     c.planted = [];
     c.place = c.flight = c.partner = c.queue = c.reserved = null;
     c.speed = c.actual = c.curl = c.sit = c.stretch = 0;
+    c.scratch = c.wash = c.careTime = 0;
     let q = V(-0.05, 0, 0.29);
     if (id) {
       for (let i = 0; i < 70; i++) {
@@ -377,6 +386,7 @@ function relax(c) {
   if (a < 0.16) act(c, 'nap', rn(5.7, 11));
   else if (a < 0.32) act(c, 'sit', rn(2.6, 5));
   else if (a < 0.45) act(c, 'wash', rn(2.6, 4.2));
+  else if (a < 0.53) act(c, 'scratch', rn(3.1, 3.9));
   else if (a < 0.6) act(c, 'sniff', rn(1.4, 2.9));
   else if (a < 0.74) act(c, 'stretch', 3.35);
   else act(c, 'wait', rn(0.64, 2.3));
@@ -670,15 +680,7 @@ function tick(c, dt) {
     let crowd = min(c.plus, c.minus);
     want *= c.give * (1 - 0.68 * sm(0.034, 0.145, crowd));
   }
-  let diff = ang(c.heading - c.dir),
-    rate = c.mode === 'pet' ? 2.47 : mix(5.6, 3.5, cl(c.speed / 1.5));
-  let delta = cl(diff, -rate * dt, rate * dt) * (1 - 0.9 * cl((c.curl || 0) + (c.sit || 0)));
-  c.dir += delta;
-  c.root.rotation.y = c.dir;
-  c.turn = damp(c.turn, (delta / dt) * 0.29, 13, dt);
-  c.turnStep += dt * 13;
-  want *=
-    sm(1.62, 0.24, abs(diff)) * (1 - cl((c.curl || 0) + (c.sit || 0) + (c.stretch || 0) + (c.bend || 0)));
+  want = steerBody(c, dt, want, drive, dist);
   c.speed = damp(c.speed, want, want > c.speed ? 6 : 16, dt);
   let lateral = roomStep(c, dt, drive, dist);
   if (!c.flight && !c.place && c.speed > 0.001) {

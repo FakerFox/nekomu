@@ -13,26 +13,26 @@ function pivot(out, base, dest, q, scale = unit) {
   e[14] -= e[2] * x + e[6] * y + e[10] * z;
   return out;
 }
-function segment(out, a, b, A, B) {
+function segment(out, a, b, A, B, width = 1) {
   let d = b.clone().sub(a),
     e = B.clone().sub(A),
     ratio = e.length() / max(0.0001, d.length());
   let q = new T.Quaternion().setFromUnitVectors(d.normalize(), e.normalize());
-  // Axial stretch only, so folding a leg does not narrow the muscle.
-  let k = cl(ratio, 0.62, 1.34) - 1,
+  // Keep the joint centres fixed when restoring volume around a tight fold.
+  let k = cl(ratio, 0.62, 1.34) - width,
     { x, y, z } = d;
   let stretch = M().set(
-    1 + k * x * x,
+    width + k * x * x,
     k * x * y,
     k * x * z,
     0,
     k * y * x,
-    1 + k * y * y,
+    width + k * y * y,
     k * y * z,
     0,
     k * z * x,
     k * z * y,
-    1 + k * z * z,
+    width + k * z * z,
     0,
     0,
     0,
@@ -71,9 +71,9 @@ function pose(c, dt) {
   function fade(key, v, rate = 7) {
     return (c[key] = damp(c[key] || 0, v, rate, dt));
   }
-  let motion = fade('motion', moving, 12),
+  let motion = fade('motion', max(moving, 0.59 * cl(abs(c.yawRate) / 3)), 12),
     curl = fade('curl', +sleep, 3.25),
-    sit = fade('sit', +['sit', 'wash', 'groom', 'groomed'].includes(mode), 5.3);
+    sit = fade('sit', +['sit', 'wash', 'scratch', 'groom', 'groomed'].includes(mode), 5.3);
   let pet = fade('happy', +(mode === 'pet' || mode === 'groomed'), 6),
     eat = fade('bend', mode === 'eat' ? 1 : mode === 'sniff' ? 1.15 : 0);
   let stretch = fade(
@@ -81,11 +81,29 @@ function pose(c, dt) {
     mode === 'stretch' ? sm(0, 0.78, age) * sm(c.timer, c.timer - 0.75, age) : 0,
     9,
   );
-  let wash = fade('wash', +(mode === 'wash')),
+  // Seat the cat and transfer its weight before freeing a paw. Keep the last
+  // stroke time during an interruption so returning to the floor is continuous.
+  if (mode === 'wash' || mode === 'scratch') c.careTime = age;
+  let care = c.careTime || 0,
+    hand = c.careSide || 1;
+  const liftIn = sm(0.21, 0.61, age) * sm(c.timer - 0.06, c.timer - 0.51, age);
+  let wash = fade('wash', mode === 'wash' ? liftIn : 0, 16),
+    scratch = fade('scratch', mode === 'scratch' ? liftIn : 0, 16),
     groom = fade('groom', +(mode === 'groom')),
     receive = fade('receive', +(mode === 'groomed'));
-  let lick = 0.5 + 0.5 * sin(age * 10.6),
+  let high = 1 - sm(1.86, 2.43, care);
+  let sweepTime = care * 12.8;
+  let lick =
+      wash > 0.001
+        ? (0.5 + 0.5 * sin(sweepTime)) * (1 - hump((care - 1.78) / 0.74))
+        : 0.5 + 0.5 * sin(age * 10.6),
     bat = mode === 'bat' ? hump(age / 0.33) : 0;
+  const burst =
+    sm(0.55, 0.78, care) *
+    (1 - sm(1.53, 1.71, care) * sm(2.02, 1.81, care)) *
+    sm(c.timer - 0.38, c.timer - 0.61, care);
+  const scratchCycle = 35 * care + 0.66 * sin(6 * care);
+  const stroke = burst * sin(scratchCycle);
   let spar = mode === 'spar',
     action = interaction(c, age),
     duel = fade('duel', action?.warn || 0, 14);
@@ -116,7 +134,7 @@ function pose(c, dt) {
   let breath = sin(tm * (sleep ? 2.14 : 3.68)) * 0.0021,
     spineRun = cos(cyc - 1.94) * sprint * stride;
   let passing = cl(max(abs(c.side), abs(c.lane)) / 0.045);
-  let drive = 0.011 * (1 - 0.59 * passing) * stride * sin(cyc + 1.26) + 0.007 * tor;
+  let drive = 0.011 * (1 - 0.59 * passing) * stride * sin(cyc + 1.26);
   let rear = V(
     -drive * 0.66 + 0.014 * wiggle,
     0.221 +
@@ -173,6 +191,16 @@ function pose(c, dt) {
     chest.lerp(J.front, jump);
   }
   let sideWeight = (1 - jump) * (1 - curl) * (1 - sit);
+  const bend = c.bendYaw * sideWeight;
+  // Follow a curve through the rib cage, rather than rotating all three
+  // sections around the same vertical axis. Account for the shorter chord.
+  rear.x += 0.016 * bend - 0.014 * hand * scratch;
+  rear.y -= 0.012 * (wash + scratch);
+  chest.x += 0.025 * bend - hand * (0.018 * wash + 0.021 * scratch);
+  rear.z += 0.021 * bend ** 2;
+  chest.z -= 0.021 * bend ** 2;
+  chest.y -= 0.009 * wash + (0.013 + 0.003 * stroke) * scratch;
+  chest.z += 0.012 * wash - 0.014 * scratch;
   rear.x += c.hipX * sideWeight;
   chest.x += c.shoulderX * sideWeight;
   let turnArc = c.arc * sideWeight;
@@ -189,6 +217,7 @@ function pose(c, dt) {
     0.012 * stretch -
     0.025 * spineRun;
   waist.x -= (c.hipX + c.shoulderX) * 0.39 * sideWeight;
+  waist.x -= 0.056 * bend + 0.01 * hand * scratch;
   if (J) waist.y = mix(waist.y, (rear.y + chest.y) * 0.5 + J.arch, jump);
   for (let [i, z, y, p] of [
     [0, -0.129, 0.221, rear],
@@ -196,14 +225,19 @@ function pose(c, dt) {
     [2, 0.115, 0.214, chest],
   ]) {
     mixVec(p, spiral(z, 0, i === 1 ? 0.087 : 0.094), curl);
-    let yaw = mix((i - 1) * (0.19 * tor + 0.055 * sin(cyc) * stride * (1 - 0.57 * passing)), z / 0.108, curl);
+    let yaw = mix((i - 1) * (bend + 0.055 * sin(cyc) * stride * (1 - 0.57 * passing)), z / 0.108, curl);
+    yaw += hand * ((i - 1) * 0.19 * scratch + i * 0.06 * wash);
     yaw +=
       i === 1
         ? turnArc
         : i === 0
           ? (-0.82 * c.hipX * sideWeight) / 0.129
           : (0.82 * c.shoulderX * sideWeight) / 0.115;
-    let roll = -0.22 * turnArc + 0.039 * sin(cyc + i * 1.8) * stride + 0.089 * tor * motion;
+    let roll =
+      -0.22 * turnArc +
+      0.039 * sin(cyc + i * 1.8) * stride -
+      0.115 * tor * motion +
+      hand * (0.18 * scratch + 0.048 * wash);
     pivot(
       m[i],
       V(0, y, z),
@@ -216,19 +250,21 @@ function pose(c, dt) {
       ),
     );
   }
-  let gaze = mode === 'greet' || mode === 'pet' || mode === 'call',
+  let gaze = mode === 'greet' || mode === 'pet',
     watch = stalking || mode === 'chase' || mode === 'bat' || mode === 'snack';
   let goalYaw = gaze
     ? cl(ang(camAngle - c.dir) - 0.08, -1.18, 1.18)
     : watch || mode === 'pursue' || mode === 'meet'
       ? cl(ang(c.heading - c.dir), -0.85, 0.85)
-      : 0.33 * sin(tm * 1.06) * (1 - motion * 0.83) + 0.085 * sin(tm * 3) + 0.48 * tor;
+      : 0.33 * sin(tm * 1.06) * (1 - motion * 0.83) + 0.085 * sin(tm * 3);
   if (c.alertUntil > t && !gaze && !watch) goalYaw = cl(ang(yaw(c.p, c.alertPoint) - c.dir), -1.13, 1.13);
+  const lead = sm(0.035, 0.32, abs(c.turnError)) * sideWeight;
+  goalYaw = mix(goalYaw, cl(c.turnError, -1.22, 1.22), lead);
   if (action || D) goalYaw = 0;
   let look = fade(
     'look',
-    goalYaw * (1 - cl(curl + aim + duel + stretch + wash + groom + receive + eat * 0.75)),
-    8,
+    goalYaw * (1 - cl(curl + aim + duel + stretch + wash + scratch + groom + receive + eat * 0.75)),
+    8 + 10 * lead,
   );
   let pitch = fade(
     'pitch',
@@ -236,7 +272,6 @@ function pose(c, dt) {
       0.66 * eat -
       0.25 * pet +
       0.12 * stretch +
-      0.43 * wash +
       0.39 * groom +
       0.26 * receive -
       0.28 * aim +
@@ -244,8 +279,7 @@ function pose(c, dt) {
       0.45 * recoil,
     9,
   );
-  let hx =
-    sin(tm * 1.72) * (mode === 'sniff' ? 0.026 : 0.003) + 0.032 * look + 0.018 * wash + 0.022 * receive;
+  let hx = sin(tm * 1.72) * (mode === 'sniff' ? 0.026 : 0.003) + 0.032 * look + 0.022 * receive;
   let hp = chest
     .clone()
     .add(
@@ -259,8 +293,7 @@ function pose(c, dt) {
           0.038 * aim -
           0.025 * charge +
           0.016 * pet -
-          0.04 * wash -
-          0.009 * wash * lick +
+          0.013 * scratch +
           0.013 * groom -
           0.013 * groom * lick -
           0.093 * receive +
@@ -287,6 +320,25 @@ function pose(c, dt) {
       walkLoad * (0.0032 * cos(2 * cyc - 1.7) + 0.001),
   );
   hp.z += 0.008 * slap;
+  const neckTurn = 0.34 * bend + 0.33 * look * lead;
+  hp.x += 0.096 * sin(neckTurn);
+  hp.z -= 0.115 * (1 - cos(neckTurn));
+  hp.x -= hand * 0.024 * scratch;
+  hp.z -= 0.038 * scratch;
+  hp.y += 0.006 * stroke * scratch;
+  // The paw stays raised as the muzzle approaches, sweeps and withdraws.
+  const brush = cos(sweepTime) * lick;
+  const washPitch = 0.899 - 0.59 * high,
+    washYaw = hand * (0.28 + 0.164 * high),
+    washRoll = hand * (-0.12 + 0.24 * high);
+  let contactHead;
+  if (wash > 0.001) {
+    contactHead = V(hand * 0.008, 0.257 + 0.038 * high, 0.168 - 0.032 * high);
+    hp.lerp(contactHead, wash);
+    hp.x += wash * hand * 0.006 * brush;
+    hp.y += wash * 0.017 * (1 - lick);
+    hp.z += wash * (0.006 * brush - 0.008 * (1 - lick));
+  }
   hp.z += walkLoad * (-0.009 + 0.0026 * sin(2 * cyc - 0.7));
   hp.z += 0.007 * curiousPose - 0.033 * slap * curiousPose - 0.006 * duel;
   hp.y += -0.029 * curiousPose + 0.009 * raise - 0.015 * duel - 0.015 * boxTilt;
@@ -306,12 +358,17 @@ function pose(c, dt) {
   hp.z -= 0.033 * turnArc ** 2;
   look = look * (1 - 0.67 * cl(abs(turnArc) * 6)) + 0.43 * turnArc;
   let headQ = rot(
-    mix(pitch + 0.25 * tilt, 0.31, curl),
-    mix(look + 0.18 * wash - 0.31 * receive, 2.79, curl),
+    mix(
+      mix(pitch + 0.25 * tilt - 0.28 * scratch, washPitch - 0.109 * (1 - lick) + 0.075 * brush, wash),
+      0.31,
+      curl,
+    ),
+    mix(look + washYaw * wash - hand * 0.37 * scratch - 0.31 * receive, 2.79, curl),
     0.32 * (action?.tilt || 0) +
-      0.04 * sin(1.6 * tm) +
+      0.04 * sin(1.6 * tm) * (1 - wash) +
       0.22 * pet * sin(4.3 * tm) +
-      0.16 * wash -
+      washRoll * wash +
+      hand * (0.51 + 0.047 * stroke) * scratch -
       0.32 * receive +
       0.24 * curl,
   );
@@ -333,6 +390,7 @@ function pose(c, dt) {
     eat * 0.56,
     stretch * 0.81,
     wash * 0.69,
+    scratch * 0.85,
   );
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
@@ -394,7 +452,8 @@ function pose(c, dt) {
       foot.z += 0.098 * bat * (hit > 0);
       foot.y += 0.039 * bat * (hit > 0);
       if (striking) strikingPaw(c, action, foot);
-      if (s > 0) mixVec(foot, V(0.027, 0.156 - 0.011 * lick, 0.151), wash);
+      foot.x += s * 0.013 * scratch;
+      foot.z += 0.011 * scratch;
     }
     let ledge = D ? denLeg(c, l) : null;
     if (ledge) foot.copy(ledge.p);
@@ -417,9 +476,33 @@ function pose(c, dt) {
     if (striking) pawPitch = 0.81 * action.curl + (action.kind === 'poke' ? 0.35 : -0.13) * slap;
     if (J) pawPitch = mix(pawPitch, jumpLeg.roll, jump);
     const sweep = striking && action.kind === 'bat' ? -s * (0.62 * slap + 0.42 * action.follow) : 0;
-    let pawQ = rot(pawPitch, curl * (front ? 2.13 : 0.58) - tor * 0.08 + sweep, s * 0.04);
+    let pawQ = rot(
+      pawPitch,
+      curl * (front ? 2.13 : 0.58) + (g.yaw || 0) * (1 - sprint) * sideWeight + sweep,
+      s * 0.04,
+    );
     let toe = foot.add(V(0, 0.019, 0));
     toe.y += max(0, 0.024 * sin(pawPitch) - 0.006);
+    let washing = front && hand === s ? wash : 0;
+    let scratching = !front && hand === s ? scratch : 0;
+    if (washing > 0.001) {
+      // Aim the inside of the carpus at the tongue at full extension.
+      const q = rot(washPitch, washYaw, washRoll);
+      const target = contactHead.clone().add(V(0, -0.044, 0.0717).applyQuaternion(q));
+      target.add(V(s * (0.005 + 0.003 * high), -0.016 + 0.005 * high, 0.005 + 0.017 * high));
+      toe.lerp(target, washing);
+      toe.z += 0.039 * hump(washing);
+      pawQ.slerp(
+        rot(0.22 + high * 0.71, -s * (0.46 + 0.35 * high), -s * (0.46 + 0.62 * (1 - high))),
+        washing,
+      );
+    }
+    if (scratching > 0.001) {
+      const out = 0.054 + 0.019 * plump + 0.006 * (1 - burst * cos(scratchCycle));
+      toe.lerp(V(s * out, 0.203 + 0.018 * stroke, -0.006 + 0.007 * stroke), scratching);
+      toe.x += s * 0.026 * hump(scratching);
+      pawQ.slerp(rot(-0.45 - 0.18 * stroke, -s * 0.98, -s * 0.66), scratching);
+    }
     let root = ref[0].clone().applyMatrix4(m[front ? 2 : 0]);
     let walkRoot = root.clone(),
       walk = walkJoints(c, l, toe, walkRoot, pawPitch, 0);
@@ -445,42 +528,21 @@ function pose(c, dt) {
         V()
           .lerpVectors(root, ankle, 0.51)
           .add(V(s * 0.018, -0.004, -0.03)),
-        cl(curl + stretch + aim + charge + eat * 0.92 + hit + wash),
-      );
-    } else {
-      ankle = toe
-        .clone()
-        .add(
-          V(
-            0,
-            0.068 - 0.049 * sit - 0.043 * aim - 0.048 * charge - 0.05 * land,
-            -0.034 - 0.032 * sit - 0.031 * aim - 0.021 * charge - 0.024 * lift,
-          ).applyQuaternion(pawQ),
-        );
-      mid = joint(root, ankle, 0.095, 0.111, 1, s);
-      mid.lerp(
-        V()
-          .lerpVectors(root, ankle, 0.5)
-          .add(V(s * 0.017, 0.047, 0.074)),
-        cl(sit + charge + aim + land),
+        cl(curl + stretch + aim + charge + eat * 0.92 + hit),
       );
     }
-    if (run) {
+    if (run && front) {
       let u = run.u,
         fold = sm(0, 0.18, u) * sm(0.65, 0.4, u);
-      let beta = front
-        ? mix(cl(atan2(root.z - toe.z, root.y - toe.y), -1.28, 0.87) - 0.08, 1.32, fold)
-        : cl(-0.348 - (0.85 * (toe.z + 0.117)) / 0.114, -1.32, 1.39);
-      let len = front ? 0.039 : 0.079,
-        ank = toe.clone().add(V(0, len * cos(beta), len * sin(beta)));
-      let bend = joint(root, ank, front ? 0.098 : 0.101, front ? 0.106 : 0.111, front ? -1 : 1, s);
-      if (front)
-        bend.lerp(
-          V()
-            .lerpVectors(root, ank, 0.51)
-            .add(V(s * 0.02, 0, -0.06)),
-          fold,
-        );
+      let beta = mix(cl(atan2(root.z - toe.z, root.y - toe.y), -1.28, 0.87) - 0.08, 1.32, fold);
+      let ank = toe.clone().add(V(0, 0.039 * cos(beta), 0.039 * sin(beta)));
+      let bend = joint(root, ank, 0.098, 0.106, -1, s);
+      bend.lerp(
+        V()
+          .lerpVectors(root, ank, 0.51)
+          .add(V(s * 0.02, 0, -0.06)),
+        fold,
+      );
       ankle.lerp(ank, sprint);
       mid.lerp(bend, sprint);
     }
@@ -499,18 +561,32 @@ function pose(c, dt) {
         sprint + curl + sit + aim + stretch + eat + duel + bat + curiousPose + ((j && !j.step) || D ? 1 : 0),
       );
     root.lerp(walkRoot, procedural);
-    ankle.lerp(walk.ankle, procedural);
-    mid.lerp(walk.mid, procedural);
-    if (J) {
-      root.lerp(jumpLeg.root, jump);
+    if (front) {
+      ankle.lerp(walk.ankle, procedural);
+      mid.lerp(walk.mid, procedural);
+      let brace = cl(scratch + (s !== hand ? wash : 0));
+      ankle.lerp(toe.clone().add(V(0, 0.037, -0.006)), brace);
+      mid.lerp(V(s * 0.046 - 0.01 * hand, 0.121, 0.042), brace);
+    }
+    if (washing > 0.001) {
+      ankle.lerp(toe.clone().add(V(s * 0.016, 0.009 + 0.004 * high, -0.03)), washing);
+      mid.lerp(V(s * (0.068 + 0.016 * high), 0.115 + 0.044 * high, 0.074 + 0.022 * high), washing);
+    }
+    if (J) root.lerp(jumpLeg.root, jump);
+    if (!front) {
+      root.x += 0.006 * s * scratching;
+      root.z += 0.023 * scratching;
+      root.y += 0.024 * scratching;
+      ({ mid, ankle } = hindChain(root, toe, s, sit, scratching, -bend + turnArc));
+    } else if (J) {
       mid.lerp(jumpLeg.mid, jump);
       ankle.lerp(jumpLeg.ankle, jump);
     }
     ankle.lerp(spiral(front ? 0.102 : -0.135, s * 0.046, 0.04), curl);
     mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079), curl);
-    segment(m[b], ref[0], ref[1], root, mid);
-    segment(m[b + 1], ref[1], ref[2], mid, ankle);
-    segment(m[b + 2], ref[2], ref[3], ankle, toe);
+    segment(m[b], ref[0], ref[1], root, mid, 1 + 0.14 * scratching);
+    segment(m[b + 1], ref[1], ref[2], mid, ankle, 1 + 0.36 * scratching);
+    segment(m[b + 2], ref[2], ref[3], ankle, toe, 1 + 0.13 * scratching);
     pivot(m[b + 3], ref[3], toe, pawQ);
     let sh = c.paws[l];
     sh.position.set(toe.x, 0.004, toe.z + 0.004);

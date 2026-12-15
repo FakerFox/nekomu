@@ -15,6 +15,7 @@ const walkingModes = new Set([
   'meet',
 ]);
 function resetSlip(c) {
+  c.yawRate = c.pivot = c.bendYaw = c.turnError = c.angular = 0;
   c.lane = c.slipRate = c.shoulderX = c.hipX = c.faceX = c.side = c.arc = c.give = 0;
   c.warnTail = 0;
   c.tailLift = 0;
@@ -205,6 +206,49 @@ function roomStep(c, dt, drive, dist) {
 }
 function courseYaw(c, p) {
   return atan2(p.x - c.rx, p.z - c.rz);
+}
+// Shift the turning centre towards the hind feet on a tight corner.
+// Do not move a reserved take-off point, or orbit a nearby destination.
+function steerBody(c, dt, want, drive, dist) {
+  let error = ang(c.heading - c.dir);
+  if (abs(error) > 2.94 && abs(c.yawRate) > 0.32 && error * c.yawRate < 0) error -= Math.sign(error) * TAU;
+  const rest = cl((c.curl || 0) + (c.sit || 0) + (c.stretch || 0) + (c.bend || 0));
+  const free = (1 - rest) * (c.flight?.ready ? 0 : 1);
+  const limit = c.mode === 'pet' ? 2.35 : mix(3.02, 2.22, sm(0.36, 1.65, c.speed));
+  const intended = cl(6.6 * error, -limit, limit) * free;
+  // A planted outer paw cannot trail arbitrarily far sideways while
+  // the inner one is in flight. Let the next footfall release the turn.
+  let load = 0;
+  if (c.ground && intended) {
+    for (let i = 0; i < 2; i++) {
+      let g = c.ground[i];
+      if (!g.air || g.u < 0.24) {
+        const lag = Math.sign(intended) * ((i ? 0.037 : -0.037) - g.p.x);
+        load = max(load, sm(0.024, 0.084, lag));
+      }
+    }
+  }
+  const rate = damp(c.yawRate, intended * (1 - 0.9 * load), 12 + 12 * load, dt);
+  const delta = error * rate > 0 ? Math.sign(error) * min(abs(error), abs(rate * dt)) : 0;
+  const old = c.dir;
+  c.dir += delta;
+  c.root.rotation.y = c.dir;
+  c.yawRate = delta / dt;
+  c.turnError = error - delta;
+  c.turn = damp(c.turn, c.yawRate / 3.35, 14, dt);
+  const bend = cl(0.32 * error + 0.081 * c.yawRate, -0.5, 0.5);
+  c.bendYaw = damp(c.bendYaw, bend * free, 10, dt);
+  const room = c.mode === 'manual' ? 1 : sm(0.12, 0.48, dist);
+  c.pivot = drive && !c.flight && !c.place ? 0.109 * sm(0.22, 1.62, abs(error)) * room : 0;
+  if (c.pivot && delta) {
+    const r = c.pivot * c.size;
+    c.p.x += r * (sin(c.dir) - sin(old));
+    c.p.z += r * (cos(c.dir) - cos(old));
+    within(c.p);
+  }
+  // Shorten the stride before a reversal. Keep walking through an open bend.
+  const pace = min(want, mix(want, 0.34, sm(0.32, 1.52, abs(error))));
+  return pace * sm(2.33, 0.47, abs(error)) * (1 - rest);
 }
 function contactBody(c) {
   let S = c.size,

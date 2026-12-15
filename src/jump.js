@@ -1,0 +1,377 @@
+// Set the end conditions at rear toe-off and first forepaw contact, not
+// at two standing poses. Throughout the aerial interval gravity is constant.
+function prepareJump(c, q, style) {
+  let from = c.p.clone(),
+    D = range(from, q),
+    h = q.y - from.y,
+    S = c.size;
+  let down = style === 'down',
+    up = style === 'up',
+    pounce = style === 'pounce';
+  let lowDrop = down && from.y < 0.2;
+  let strength = up ? cl(h / 0.49, 0.33, 1) : 0;
+  let launchY = lowDrop ? 0.048 : down ? -0.043 : pounce ? -0.012 : up ? 0.054 + 0.061 * strength : 0.039;
+  let touchY = down ? 0.077 : pounce ? 0.022 : up ? 0.043 : 0.046;
+  let top =
+    max(S * launchY, h + S * touchY) + (lowDrop ? 0.051 : down ? 0.005 : pounce ? 0.055 : up ? 0.064 : 0.164);
+  let vy = sqrt(19.62 * (top - S * launchY)),
+    impact = sqrt(19.62 * (top - h - S * touchY)),
+    time = (vy + impact) / 9.81;
+  let drive = pounce ? 0.116 : down ? 0.174 : 0.153,
+    crouch = pounce ? 0.066 : down ? 0.225 : 0.304;
+  let vx = D / (time + drive * 0.5 + 0.052);
+  let push = min(down ? 0.163 : 0.137, (vx * drive * 0.5) / S, (D * 0.31) / S),
+    brake = min(0.108, (vx * 0.052) / S, (D * 0.24) / S);
+  let lead = down ? 0 : pounce ? 0.036 : up ? 0.057 + 0.043 * strength : 0.071;
+  let j = (c.flight = {
+    from,
+    to: q.clone(),
+    style,
+    dir: yaw(from, q),
+    time,
+    vy,
+    impact,
+    launchY,
+    touchY,
+    drive,
+    crouch,
+    push,
+    brake,
+    down,
+    up,
+    pounce,
+    strength,
+    lead,
+    lowDrop,
+    foreOff: lowDrop ? 0.076 : -0.094,
+    rim: down ? (from.y > 0.4 ? 0.29 : from.y > 0.21 ? 0.31 : 0.398) / S : 0,
+    airRun: D / S - push - brake,
+    plant: down ? -0.074 : pounce ? -0.088 : -0.119,
+    out: lowDrop ? -0.065 : down ? 0.48 : pounce ? -0.22 : up ? -0.38 - 0.44 * strength : -0.415,
+    into: lowDrop ? 0.401 : down ? 0.725 : pounce ? 0.27 : up ? 0.36 : 0.44,
+    ready: false,
+    progress: 0,
+    runout: 0,
+    off: 0,
+  });
+  c.heading = j.dir;
+  c.speed = 0;
+  act(c, 'coil', crouch + drive);
+}
+function jumpTick(c, dt) {
+  let j = c.flight,
+    p = c.p,
+    S = c.size;
+  if (c.mode === 'coil') {
+    if (!j.ready) {
+      if (abs(ang(j.dir - c.dir)) > 0.044 || c.sit > 0.08 || c.curl > 0.08 || c.stretch > 0.08) {
+        c.since = t;
+        return;
+      }
+      c.dir = j.dir;
+      c.root.rotation.y = c.dir;
+      j.ready = true;
+      c.since = t;
+      c.ground ??= Array.from({ length: 4 }, (_, i) => ({ p: neutral(i) }));
+      j.stance = c.ground.map((g, i) => (g.p.distanceTo(neutral(i)) > 0.144 ? neutral(i) : g.p.clone()));
+    }
+    let a = t - c.since;
+    j.progress = cl(a / c.timer);
+    let f = cl((a - j.crouch) / j.drive);
+    j.off = j.push * f * f;
+    p.copy(ahead(j.from, j.dir, S * j.off));
+    // During the push the centre accelerates toward its release velocity.
+    let load = j.down ? 0.05 : j.pounce ? 0.077 : 0.092;
+    // Rock back onto the hind feet. The shoulder girdle rises first.
+    let lift = j.down ? 0 : j.pounce ? 0.008 : j.up ? 0.021 + 0.018 * j.strength : 0.022;
+    let low = j.crouch - j.lead,
+      rise = load + j.launchY - lift;
+    p.y =
+      j.from.y +
+      S *
+        (-load * sm(0, low, a) +
+          (j.down ? 0 : lift * sm(low, j.crouch, a)) +
+          rise * pow(f, cl((j.vy * j.drive) / max(0.0001, S * rise), 1.35, 3.5)));
+    if (a >= c.timer) {
+      // act changes the timer. Carry only the unused part of this step.
+      let extra = a - c.timer;
+      act(c, 'air', j.time);
+      c.since = t - extra;
+      c.place = null;
+    }
+  }
+  if (c.mode === 'air') {
+    let time = cl(t - c.since, 0, j.time),
+      u = cl(time / j.time);
+    let A = ahead(j.from, j.dir, j.push * S),
+      B = ahead(j.to, j.dir, -j.brake * S);
+    p.lerpVectors(A, B, u);
+    p.y = j.from.y + j.launchY * S + time * (j.vy - 4.905 * time);
+    j.progress = u;
+    if (u >= 1) {
+      let extra = t - c.since - j.time;
+      c.place = j.up ? c.reserved : null;
+      act(c, 'land', 0.336);
+      c.since = t - extra;
+      j.runout = j.brake;
+    }
+  }
+  if (c.mode === 'land') {
+    let age = t - c.since;
+    let z = 1 - cl(age / 0.127);
+    j.runout = j.brake * pow(z, 2.48);
+    p.copy(ahead(j.to, j.dir, -S * j.runout));
+    let absorb = j.pounce ? 0.074 : j.down ? 0.053 : 0.052;
+    let sinkTime = j.down ? 0.095 : 0.127;
+    let v = cl(age / sinkTime);
+    p.y = j.to.y + S * (mix(j.touchY, -absorb, 1 - (1 - v) ** 2) + absorb * sm(sinkTime, 0.336, age));
+    if (age >= 0.336) {
+      p.copy(j.to);
+      c.ground = null;
+      finishJump(c);
+    }
+  }
+}
+function leapFrame(c) {
+  let j = c.flight;
+  if (!j?.ready) return null;
+  let age = t - c.since,
+    bend = c.mode === 'coil',
+    air = c.mode === 'air',
+    land = c.mode === 'land';
+  let load = bend ? sm(0, j.crouch - j.lead, age) : 1,
+    drive = bend ? cl((age - j.crouch) / j.drive) : 1;
+  let fly = air ? j.progress : land ? 1 : 0;
+  let recover = land ? sm(0.096, 0.336, age) : 0;
+  let gather = j.down
+    ? (j.lowDrop ? 0.049 : 0.22) * load
+    : mix(
+        j.pounce ? 0.14 : 0.054,
+        j.pounce ? 0.037 : j.up ? -0.177 - 0.142 * j.strength : -0.189,
+        sm(j.crouch - j.lead, j.crouch, age),
+      ) * load;
+  let angle = bend
+    ? mix(gather, j.out, sm(0, 0.94, drive))
+    : air
+      ? mix(j.out, j.into, fly * (0.84 + 0.16 * fly))
+      : mix(j.into + (j.down ? -0.033 : 0.093) * hump(age / 0.129), 0.03, recover);
+  if (land && j.down && !j.lowDrop)
+    angle = mix(angle, 0.19, sm(0.018, 0.144, age) * (1 - sm(0.144, 0.267, age)));
+  let push = sm(0, 0.97, drive) * (1 - sm(0.03, 0.73, fly));
+  let compress = land ? hump(age / 0.228) : load * (1 - sm(0, 0.75, drive));
+  let arch = compress * 0.015 + 0.023 * hump((fly - 0.22) / 0.78) - push * 0.014;
+  let len = 0.122 + 0.015 * push - 0.014 * compress - 0.018 * hump((fly - 0.21) / 0.79);
+  let center = 0.2175,
+    y = sin(angle) * len,
+    z = cos(angle) * len;
+  let rear = V(0, center + y, -0.007 - z),
+    front = V(0, center - y, -0.007 + z);
+  // Only the rear limbs are still loaded near the end of the drive.
+  if (bend) {
+    rear.y -= (j.down ? 0.034 : j.pounce ? 0.01 : 0) * hump(drive);
+    front.y += 0.012 * hump(drive);
+  }
+  let headSlope = cl(angle * 0.56, -0.32, 0.43);
+  let hp = front.clone().add(V(0, 0.045 - 0.107 * sin(headSlope), 0.113 * cos(headSlope)));
+  hp.y = max(hp.y, (land ? 0.115 : 0.086) - (c.p.y - (land || (air && j.down) ? j.to.y : j.from.y)) / c.size);
+  let pitch = j.lowDrop
+    ? 0.195
+    : j.down
+      ? 0.41
+      : mix(j.up ? -0.16 - 0.2 * j.strength : 0.03, 0.22, sm(0, 0.72, fly));
+  if (land) pitch = mix(pitch, 0.036, sm(0, 0.154, age));
+  let blend = bend ? sm(0, j.pounce ? 0.045 : 0.098, age) : 1 - recover;
+  return {
+    j,
+    bend,
+    air,
+    land,
+    age,
+    load,
+    drive,
+    fly,
+    recover,
+    angle,
+    push,
+    compress,
+    arch,
+    rear,
+    front,
+    hp,
+    pitch,
+    blend,
+  };
+}
+function leapLeg(c, l, J) {
+  let { j, bend, air, land, age, load, drive, fly, recover, angle, push, compress } = J;
+  let front = l < 2,
+    s = l % 2 ? 1 : -1;
+  let down = j.down,
+    pounce = j.pounce,
+    up = j.up;
+  let floorY = (j.from.y - c.p.y) / c.size,
+    landY = (j.to.y - c.p.y) / c.size;
+  let toe = neutral(l),
+    roll = 0,
+    fold = 0,
+    hock = 0;
+  // Air time zero is the instant the hind toes let go. The forepaws
+  // unweight before the drive, flex under the chin, then unfold in flight.
+  let elapsed = bend ? age - j.crouch - j.drive : air ? age : j.time + age;
+  let lag = s > 0 ? 0.014 : 0;
+  let landZ = front ? (pounce ? 0.169 : down ? 0.148 : 0.128) - s * 0.009 : -0.105 + s * 0.008;
+  let late = front ? lag : (down ? 0.119 : pounce ? 0.072 : 0.103) + lag;
+  let liftAt = j.crouch - j.lead;
+  if (front && !down && !land) {
+    let arm = elapsed - lag,
+      flexTime = j.lead + j.drive;
+    let released = sm(-flexTime, -j.drive * 0.66, arm);
+    let [dz, dy, k, r] = spline(arm, [
+      [-flexTime, 0.023, pounce ? -0.083 : -0.113, 0.03, 0],
+      [-j.drive * 0.69, 0.008, -0.108, 0.89, 1.12],
+      [-j.drive * 0.28, pounce ? 0.095 : 0.084, -0.094, 0.73, 0.88],
+      [0, pounce ? 0.177 : 0.155 + 0.018 * j.strength, -0.076 + 0.017 * j.strength, 0.27, 0.43],
+      [j.time * 0.18, 0.221, -0.099 + 0.052 * j.strength, 0.045, 0.08],
+      [j.time * 0.4, 0.222, -0.112 + 0.034 * j.strength, 0, -0.095],
+      [j.time * 0.67, 0.196, -0.153, 0, 0.025],
+      [j.time, 0.114, -0.225, 0, 0.043],
+    ]);
+    // Aim from the moving shoulder. Ease toward a fixed spot on the
+    // surface once the front legs rotate down past the apex.
+    let meet = sm(0.79, 1, fly);
+    let start = j.stance[l];
+    toe.x = mix(start.x, s * (0.04 + 0.012 * hump(fly)), released);
+    toe.z = mix(start.z - j.off, J.front.z + dz, released);
+    toe.y = mix(floorY + start.y * (1 - sm(0, 0.074, age)), J.front.y + dy - 0.019, released);
+    if (bend) toe.y = max(floorY, toe.y);
+    toe.z = mix(toe.z, landZ + j.brake + j.airRun * (1 - fly), meet);
+    toe.y = mix(toe.y, -j.touchY + lag * 1.48, sm(0.59, 1, fly));
+    fold = k * released * (1 - meet);
+    roll = r * released * (1 - meet);
+  } else if (bend) {
+    let start = j.stance[l];
+    // Place the hind feet one after the other, then hold world-space
+    // contact through hip extension and the final ankle push.
+    let f = cl((age - lag * (pounce ? 0.85 : 4)) / max(0.027, liftAt * 0.57));
+    let set = V(s * (front ? 0.038 : 0.046), 0, front ? 0.212 : j.plant + s * 0.005);
+    toe.copy(start).lerp(set, sm(0, 1, f));
+    toe.y += 0.014 * hump(f) * cl(start.distanceTo(set) / 0.051);
+    toe.z -= j.off;
+    toe.y += floorY;
+    if (front) {
+      let wait = lag / j.drive,
+        reach = cl((drive - wait) / (1 - wait));
+      let a = sm(0.295, 1, load * 0.51 + 0.49 * reach);
+      toe.z = mix(toe.z, 0.261, a);
+      toe.y += sm(0.54, 1, reach) * (j.foreOff + lag * 1.48) + 0.02 * hump(a);
+    } else {
+      hock = sm(0.62, 1, drive);
+      roll = hock * 0.36;
+      toe.y += 0.004 * hock;
+    }
+  } else if (air) {
+    let u = fly;
+    if (front) {
+      toe.z = mix(0.261, 0.243, sm(0.06, 0.62, u)) + (landZ + j.brake - 0.243) * sm(0.57, 1, u);
+      toe.y =
+        mix(j.foreOff - j.launchY, -0.081, sm(0, 0.48, u)) +
+        (-j.touchY + 0.081) * sm(0.54, 1, u) +
+        late * (1.48 * u);
+      toe.y += late * 1.48 * (1 - u);
+      roll = -0.19 * hump(u);
+    } else {
+      let launchZ = j.plant + s * 0.005 - j.push;
+      let [z, h, r, k] = spline(u, [
+        [0, launchZ, -j.launchY + 0.004, 0.36, 1],
+        [0.135, down ? -0.254 : -0.313, j.lowDrop ? -0.048 : down ? 0.018 : up ? -0.104 : -0.081, 1.01, 1],
+        [0.36, down ? -0.225 : -0.29, down ? 0.082 : -0.009, 1.34, 0.72],
+        [0.68, down ? -0.173 : -0.213, down ? 0.078 : 0.054, 1.25, down ? 0.51 : 0.19],
+        [1, -0.123, 0.061, 1.02, 0],
+      ]);
+      toe.z = z;
+      toe.y = h;
+      roll = r;
+      hock = k;
+      if (down) {
+        // Keep the folded hind paws clear of the edge until they pass it.
+        let above =
+          0.004 +
+          0.024 * sm(0, 0.25, u) +
+          (j.lowDrop ? 0.068 * sm(0.18, 0.31, j.push + j.airRun * u + z) : 0);
+        let clear = sm(j.rim - 0.021, j.rim + 0.197, j.push + j.airRun * u + z);
+        clear = max(clear, sm(0.76, 0.975, u));
+        toe.y += max(0, floorY + above - toe.y) * (1 - clear);
+      }
+    }
+  } else {
+    if (front) {
+      toe.z = landZ + j.runout;
+      toe.y = landY + max(0, late - age) * 1.48;
+    } else {
+      let v = cl(age / late);
+      toe.z = mix(-0.123, landZ + j.runout, sm(0, 1, v));
+      toe.y = landY + (0.061 + j.touchY) * (1 - v ** 1.54);
+      roll = 1.02 * (1 - sm(0.04, 1, v));
+    }
+  }
+  if (front && down && !land) {
+    let reach = (bend ? j.off : j.push + j.airRun * fly) + toe.z;
+    let lip = j.from.y < 0.2 ? 0.067 * sm(0.176, 0.335, reach) : 0;
+    let beyond = max(sm(j.rim + 0.01, j.rim + 0.14, reach), sm(0.39, 0.75, fly));
+    toe.y += max(0, floorY + lip - toe.y) * (1 - beyond);
+  }
+  let root = V(s * (front ? 0.043 : 0.047), 0, 0).add(front ? J.front : J.rear);
+  let ankle, mid;
+  let y = toe.clone().add(V(0, 0.019 + max(0, 0.024 * sin(roll) - 0.006), 0));
+  if (front) {
+    root.z += 0.023 * cl((toe.z - 0.119) / 0.102, -1, 1);
+    // Limit the reach of the whole limb as the palm rotates toward the surface.
+    if (air && fly < 0.995) {
+      let limb = y.clone().sub(root),
+        length = limb.length();
+      if (length > 0.243) {
+        let excess = (length - 0.243) * (1 - sm(0.93, 0.995, fly));
+        toe.addScaledVector(limb, -excess / length);
+        y.addScaledVector(limb, -excess / length);
+      }
+    }
+    let toward = cl(atan2(root.z - y.z, root.y - y.y), -1.25, 1.15);
+    let alpha = mix(toward - 0.115, 1.22, fold);
+    ankle = y.clone().add(V(0, 0.039 * cos(alpha), 0.039 * sin(alpha)));
+    mid = joint(root, ankle, 0.098, 0.106, -1, s);
+    // Keep the elbows below the shoulder as the forearms swing
+    // forward through horizontal, avoiding a flip of the bend plane.
+    let fwd = sm(0.026, 0.14, ankle.z - root.z);
+    if (fwd > 0) {
+      let d = ankle.clone().sub(root),
+        n = d.length();
+      let axis = V(0.13 * s, -d.z / n, d.y / n).normalize();
+      let u = 0.5 * (n + (0.098 ** 2 - 0.106 ** 2) / n);
+      mid.lerp(
+        root
+          .clone()
+          .addScaledVector(d, u / n)
+          .addScaledVector(axis, sqrt(max(0, 0.098 ** 2 - u * u))),
+        fwd,
+      );
+    }
+    let foldBack = cl((0.137 - root.y + y.y) / 0.094) * (1 - fwd);
+    mid.lerp(
+      V()
+        .lerpVectors(root, ankle, 0.47)
+        .add(V(s * 0.018, 0.005, -0.058)),
+      foldBack,
+    );
+  } else {
+    let tuck = bend && !down ? max(compress, sm(0.05, 0.4, drive)) : compress;
+    let beta = mix(-0.61 - 0.62 * tuck, cl(atan2(root.z - y.z, max(0.041, root.y - y.y)), -0.48, 1.32), hock);
+    ankle = y.clone().add(V(0, 0.079 * cos(beta), 0.079 * sin(beta)));
+    mid = joint(root, ankle, 0.101, 0.111, 1, s);
+    let knee = V()
+      .lerpVectors(root, ankle, 0.5)
+      .add(V(s * 0.018, 0.022, 0.081));
+    mid.lerp(knee, max(compress * 0.82, bend && !down ? tuck * 0.61 * (1 - sm(0.52, 0.92, drive)) : 0));
+    if (bend) mid.y = max(mid.y, floorY + 0.041 + 0.037 * sm(0.61, 1, drive));
+  }
+  return { toe, root, mid, ankle, roll };
+}

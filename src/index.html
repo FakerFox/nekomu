@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>こむぎと仲間たち｜猫のシミュレーター</title>
+    <style>
+      /* STYLES */
+    </style>
+  </head>
+  <body>
+    <canvas id="world" aria-label="猫たちが暮らす部屋"></canvas>
+    <header class="glass">
+      <button id="prev" aria-label="前の猫">‹</button
+      ><svg viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="24" fill="#f6d9b5" stroke="none" />
+        <path
+          d="M9 24 Q7 15 10 10 Q14 10 20 16 Q24 15 28 16 Q34 10 38 10 Q41 16 39 24 Q44 38 24 39 Q4 38 9 24Z"
+          id="fur"
+          fill="#eb994d"
+        />
+        <path d="M12 31 Q20 31 24 22 Q28 31 36 31 Q34 38 24 38 Q14 38 12 31" fill="#fff7e5" stroke="none" />
+        <path
+          d="M20 16l1 4m3-4v5m4-5-1 4M17 26v2m14-2v2M22 29h4l-2 2zM19 32q2 3 5-1 3 4 5 1M13 30l-7-1m7 4-6 2m28-5 7-1m-7 4 6 2"
+          stroke-width="1.8"
+        />
+      </svg>
+      <section><strong id="name">こむぎ</strong><span id="state"></span></section>
+      <button id="next" aria-label="次の猫">›</button>
+    </header>
+    <section class="glass bar">
+      <div class="toggle">
+        <button id="all">全体</button><button id="one">追尾</button><button id="demo">動きを見る</button>
+      </div>
+      <span class="divide"></span><button id="minus" aria-label="1匹減らす">−</button
+      ><input type="range" id="amount" min="1" max="20" value="20" aria-label="猫の数" /><button
+        id="plus"
+        aria-label="1匹増やす"
+      >
+        ＋</button
+      ><output id="number">20匹</output>
+    </section>
+    <canvas id="track" class="inReview" hidden aria-hidden="true"></canvas>
+    <div class="inReview glass" id="reviewTop">
+      <button id="leaveReview" title="部屋に戻る（Esc）">‹　部屋に戻る</button>
+      <div class="modes">
+        <button data-pass="up">飛び乗り</button><button data-pass="down">飛び降り</button
+        ><button data-pass="hop">幅跳び</button><button id="passTab">すれ違い</button>
+      </div>
+      <div id="passModes" hidden>
+        <button data-pass="head">正面</button><button data-pass="offset">少しずれて</button
+        ><button data-pass="cross">横切り</button><button data-pass="slant">斜め</button
+        ><button data-pass="park">立ち止まり</button>
+      </div>
+      <button id="overhead">真上に戻す</button>
+    </div>
+    <div class="inReview glass" id="reviewBar">
+      <div class="reviewLine">
+        <b id="demoPhase">飛び乗り</b
+        ><label
+          ><input type="checkbox" id="dots" checked /><span id="legend"><i></i>肩　<i></i>腰</span></label
+        ><span class="hint">ドラッグで視点を変更</span>
+      </div>
+      <div class="reviewLine">
+        <button id="demoPlay">一時停止</button
+        ><input type="range" id="scrub" min="0" value="0" aria-label="再生位置" /><output
+          id="demoTime"
+        ></output
+        ><button id="demoRate">0.5×</button>
+      </div>
+    </div>
+
+    <i id="pin"></i>
+    <div id="toast" hidden></div>
+    <aside>
+      <button class="glass" id="rate" title="再生速度" aria-label="再生速度">1×</button>
+      <button class="glass" id="pause" title="一時停止" aria-label="一時停止">
+        <svg viewBox="0 0 24 24">
+          <path class="stop" d="M8 5v14m8-14v14" stroke-width="3.6" />
+          <path class="play" d="M6 4l13 8-13 8z" fill="currentColor" />
+        </svg>
+      </button>
+      <button class="glass" id="home" title="視点を戻す" aria-label="視点を戻す">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 7h3l2-3h6l2 3h3a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      </button>
+      <button class="glass" id="full" title="全画面" aria-label="全画面">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
+      </button>
+      <button class="glass" id="help" title="遊び方" aria-label="遊び方">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9.4" />
+          <path d="M9 9a3 3 0 016 0c0 2.8-3 2.4-3 5m0 3v.15" stroke-width="2" />
+        </svg>
+      </button>
+    </aside>
+    <nav class="glass">
+      <button id="call" data-mode="call">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M12 4a6 6 0 00-6 6c0 4-2.5 5-2.5 6.5h17C20.5 15 18 14 18 10a6 6 0 00-6-6zM10 20q2 3 4 0M12 2v2M4 4L2 7m18-3 2 3"
+          /></svg
+        >呼ぶ
+      </button>
+      <button id="pet" data-mode="pet">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M2 13h4l2-2h5a2 2 0 010 4h-3 5l5-3q3-.8 2 2l-8 6H8l-3-2H2M12 8.4C3.2 3 10 0 12 3.4 15 0 21 3 12 8.4Z"
+          /></svg
+        >なでる
+      </button>
+      <button id="ball" data-mode="stalk chase bat">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9.6" />
+          <path d="M4 7q7 3 13-3M3 11q12 4 17-4M7 20q3-8 14-8M12 21q1-5 9-6M3 14l5 2" /></svg
+        >ボール
+      </button>
+      <button id="mouse" data-mode="chase stalk bat">
+        <svg viewBox="0 0 24 24">
+          <path d="M7 17a6 6 0 0 1 5-9c4 0 8 5 10 8-3 3-11 4-15 1ZM7 17Q1 19 2 13q0-2 2-3" />
+          <circle cx="12" cy="8" r="3" fill="#f3d0aa" />
+          <path d="M17 14h.4" stroke-width="2.5" /></svg
+        >ネズミ
+      </button>
+      <button id="punch" data-mode="inspect punch" title="揺れるおもちゃに猫パンチ">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 21h14M12 21l3-3-5-2 4-2-2-2M6 2l2 3m10-3-2 3" />
+          <rect x="5" y="4.5" width="14" height="8" rx="4" />
+          <path stroke-width="2.5" d="M9 8.5h.1m5.8 0h.1" /></svg
+        >猫パンチ
+      </button>
+      <button id="feed" data-mode="snack eat">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M3 12h18l-2 7a2 2 0 01-2 1H7a2 2 0 01-2-1zM5 12a4 4 0 014-5 4 4 0 017 0 4 4 0 013 5M2 12h20M10 16h4"
+          /></svg
+        >おやつ
+      </button>
+      <button id="jump" data-mode="climb air land coil perch">
+        <svg viewBox="0 0 24 24"><path d="M3 20h5m7-7h6v7h-6zM3 15Q8-3 20 7M15 7h5V2" /></svg
+        ><span id="jumpText">ジャンプ</span></button
+      ><button id="sprint" data-mode="sprint">
+        <svg viewBox="0 0 24 24">
+          <path d="M2 7h8M1 11h5m-3 4h4m7-9 3-3m-7 8 4-3 4 4h4M14 9l-3 6 5 1-1 5m-4-6-3 5H4" /></svg
+        ><span>疾走</span></button
+      ><button id="stretch" data-mode="stretch">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 19h5m-5 0q5-3 6-7l3-5q2-3 5 1l3 10m-6-9 1 9h2M8 14q2 4 7 2M17 8q6 0 4-6" /></svg
+        ><span>伸び</span></button
+      ><button id="sleep" data-mode="nap">
+        <svg viewBox="0 0 24 24"><path d="M16 14q-7 1-8-7a8 8 0 1 0 11 10M14 4h6l-6 6h6" /></svg
+        ><span>眠る</span></button
+      ><button id="box" data-mode="boxwalk boxin boxsleep boxout">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 11v7l8 3 8-3v-7M4 7l8 3 8-3-8-3zM4 7l-3 4 8 3 3-4 3 4 8-3-3-4M12 10v11" /></svg
+        ><span id="boxText">箱に入る</span></button
+      ><button id="groom" data-mode="groom groomed wash">
+        <svg viewBox="0 0 24 24">
+          <path d="M2 10l1-5 5 3 6-3 1 6q1 7-6 7t-7-8M6 13h1m4 0h1m7-9v6m-3-3h6M17 15v5m-2.5-2.5h5" /></svg
+        ><span>毛づくろい</span></button
+      ><button id="spar" data-mode="spar" title="ほかの猫を威嚇して、猫パンチの応酬">
+        <svg viewBox="0 0 24 24">
+          <path d="M2 19l4-7 2 2 4-2 1 4-5 5zm20 0-4-7-2 2-2-1m0 5 3 3 5-2M12 3v4M5 5l3 3m11-3-3 3" /></svg
+        ><span>威嚇</span></button
+      ><button id="pursue" data-mode="pursue flee">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 11a8 8 0 0114-4l2 3m0-6v6h-6M20 14a8 8 0 01-14 3l-2-3m0 6v-6h6" /></svg
+        ><span>追いっこ</span>
+      </button>
+    </nav>
+    <span id="heart">♥</span>
+    <dialog id="guide">
+      <h2>こむぎと仲間たち</h2>
+      <p>
+        猫をタップして選び、下のボタンで遊びます。もう一度タップするとその子を追いかけます。追尾中の猫をタップすると、なでられます。
+      </p>
+      <p>
+        「動きを見る」で飛び乗り、飛び降り、幅跳び、すれ違いをスロー再生できます。前足と後ろ足、または肩と腰の目印はチェックで切り替えられます。ドラッグで視点を変え、スライダーや左右の矢印キーでコマ送りできます。
+      </p>
+      <p>
+        「ボール」や「ネズミ」で獲物を狙って飛びかかり、「ジャンプ」で家具に飛び乗ります。高い場所では「飛び降り」に変わります。右上の「1×」で半速、4分の1速にできます。
+      </p>
+      <p>
+        「猫パンチ」で揺れるおもちゃを出します。「威嚇」は近くの猫とにらみ合ってからパンチの応酬に。「箱に入る」で空き箱を探してお昼寝します。空の箱を直接タップしても遊べます。
+      </p>
+      <div><b>猫の数</b>スライダーで1〜20匹</div>
+      <div><b>全体と追尾を切り替え</b>V キー</div>
+      <div><b>行き先を決める</b>床をタップ</div>
+      <div><b>自由に歩く</b>矢印キー ／ WASD</div>
+      <div><b>走る</b>Shift ＋ 移動キー</div>
+      <div><b>見回す</b>ドラッグ</div>
+      <div><b>近づく・離れる</b>ホイール ／ ピンチ</div>
+      <button id="close">部屋に戻る</button>
+    </dialog>
+    <div id="loading">こむぎのお部屋を準備中…</div>
+    <script>
+      window.addEventListener('error', () => {
+        let el = document.getElementById('loading');
+        if (el) el.textContent = 'WebGL 2 に対応した Chrome または Edge で開いてください。';
+      });
+    </script>
+    <!--APP-->
+  </body>
+</html>

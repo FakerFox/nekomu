@@ -1,0 +1,703 @@
+const spots = [
+  { top: V(1.49, 0.485, -1.881), base: V(1.49, 0, -0.94) },
+  { top: V(2.068, 0.485, -1.881), base: V(2.068, 0, -0.94) },
+  { top: V(-2.28, 0.149, 1.62), base: V(-1.44, 0, 0.81) },
+  { top: V(2.903, 0.326, 0.22), base: V(1.97, 0, 0.22) },
+];
+const stool = group(room, 2.903, 0, 0.22);
+ao(stool, 0, 0, 0.91, 0.86);
+for (let x of [-1, 1])
+  for (let z of [-1, 1]) cyl(stool, walnut, x * 0.185, 0.14, z * 0.19, 0.028, 0.021, 0.28);
+cyl(stool, wood, 0, 0.255, 0, 0.31, 0.31, 0.053);
+cyl(stool, sand, 0, 0.299, 0, 0.307, 0.307, 0.054);
+const mouseToy = group(),
+  felt = cloth(0x737e8d),
+  rose = mat(0xfa9182);
+oval(mouseToy, felt, 0, 0, 0, 0.032, 0.029, 0.056);
+oval(mouseToy, felt, 0, -0.003, 0.036, 0.025, 0.022, 0.034);
+for (let s of [-1, 1]) {
+  oval(mouseToy, rose, 0.023 * s, 0.022, 0.027, 0.014, 0.014, 0.006);
+  oval(mouseToy, 0x17171a, 0.015 * s, 0.008, 0.055, 0.004, 0.004, 0.004);
+}
+oval(mouseToy, rose, 0, 0, 0.068, 0.006, 0.006, 0.006);
+line(
+  mouseToy,
+  rose,
+  [V(0, -0.002, -0.05), V(0.012, -0.022, -0.076), V(-0.012, -0.025, -0.123), V(0.01, -0.025, -0.159)],
+  0.0026,
+);
+let mouseMode = false,
+  scamper = 0,
+  mouseDir = 0;
+mouseToy.visible = false;
+const markers = group();
+for (let i = 0; i < 4; i++) {
+  let arc = mesh(
+    markers,
+    new T.RingGeometry(0.285, 0.298, 21, 1, (i * PI) / 2 + 0.13, 1.31),
+    new T.MeshBasicMaterial({ color: 0xfffaf0, transparent: true, opacity: 0.92 }),
+    0,
+    0.008,
+    0,
+    false,
+  );
+  arc.rotation.x = -PI / 2;
+}
+let t = 0,
+  paused = false,
+  keys = new Set(),
+  cats = [],
+  pool = [],
+  selected,
+  manual = false,
+  markTime = -1,
+  vel = V(),
+  ballOwner = null,
+  foodOwner = null,
+  shots = 0,
+  latest = 0;
+let overview = true,
+  camAngle = 0.035,
+  elev = 0.314,
+  zoom = 1.32,
+  follow = V(),
+  safeAngle = 0.85,
+  camDist = 6,
+  wideAngle = 0.025,
+  wideElev = 0.816,
+  wideZoom = 1,
+  still = 0,
+  drag,
+  touches = new Map(),
+  pinch = 0;
+let labels = {
+  boxwalk: '箱を見つけた',
+  boxin: '箱によじ登っています',
+  boxsleep: '箱の中でお昼寝',
+  boxout: '箱から出ています',
+  inspect: '何だろう？',
+  punch: '猫パンチ！',
+  walk: 'おさんぽ中',
+  wait: 'きょろきょろ',
+  sit: 'ひとやすみ',
+  nap: '丸まってお昼寝',
+  stretch: 'ぐーんと伸び',
+  sprint: '全力疾走',
+  manual: 'おさんぽ中',
+  call: '駆け寄っています',
+  greet: 'こっちを見ています',
+  pet: 'ごきげん',
+  sniff: 'くんくん',
+  wash: '前足のお手入れ',
+  eat: 'もぐもぐ',
+  snack: 'おやつの時間',
+  climb: 'ジャンプの準備',
+  perch: '高みの見物',
+  coil: '踏み切り',
+  air: 'ジャンプ！',
+  land: '着地',
+  chase: 'ボールを追跡中',
+  stalk: 'じっと狙っています',
+  bat: 'ちょいちょい',
+  groom: '毛づくろい中',
+  groomed: 'うっとり',
+  spar: '猫パンチ！',
+  pursue: '追いかけっこ',
+  flee: '逃げろ！',
+  meet: 'お友達のところへ',
+};
+const ahead = (p, a, d) => p.clone().add(V(sin(a) * d, 0, cos(a) * d)),
+  yaw = (p, q) => atan2(q.x - p.x, q.z - p.z),
+  range = (p, q) => hypot(p.x - q.x, p.z - q.z);
+const corners = [
+  [0.407, -1.241, 1, -1],
+  [-1.24, -1.56, -1, -1],
+  [-1.63, 1, -1, 1],
+  [2.13, 1.21, 1, 1],
+];
+function within(p) {
+  p.x = cl(p.x, -2.357, 2.28);
+  p.z = cl(p.z, -2.075, 1.895);
+  for (let [x, z, a, b] of corners) {
+    let u = (p.x - x) * a,
+      v = (p.z - z) * b;
+    if (u > 0 && v > 0) {
+      if (u < v) p.x = x;
+      else p.z = z;
+    }
+  }
+  return p;
+}
+function valid(p) {
+  return p.distanceToSquared(within(p.clone())) < 0.00001;
+}
+function steer(p, q) {
+  for (let [x, z, a, b] of corners) {
+    let u = (p.x - x) * a,
+      v = (p.z - z) * b,
+      U = (q.x - x) * a,
+      w = (q.z - z) * b;
+    if ((u > 0 && w > 0 && u * w > v * U) || (v > 0 && U > 0 && v * U > u * w))
+      return V(x - a * 0.103, 0, z - b * 0.103);
+  }
+  return q;
+}
+function randomPoint() {
+  return within(V(rn(-2.33, 2.27), 0, rn(-2, 1.86)));
+}
+function clear(q, r, ignore, partner) {
+  return !cats.some(
+    (o) => o !== ignore && o !== partner && (range(o.p, q) < r || (o.flight && range(o.flight.to, q) < r)),
+  );
+}
+function choose(c, d, a = c.dir, r = 0.35) {
+  let best = null;
+  for (let l of [1, 0.83, 0.65, 0.47])
+    for (let da of [0, 0.39, -0.39, 0.83, -0.83, 1.4, -1.4, 2, -2, 2.6, -2.6, PI]) {
+      let q = ahead(c.p, a + da, d * l);
+      if (valid(q) && steer(c.p, q) === q) {
+        if (clear(q, r, c)) return q;
+        best ??= q;
+      }
+    }
+  return best || V();
+}
+function newCat(id) {
+  let c = makeRig(id);
+  Object.assign(c, {
+    id,
+    plump: [3, 9, 16].includes(id) ? 1 : 0,
+    planted: [],
+    size: id === 0 ? 1 : rn(0.84, 1.075),
+    nature: rn(0.8, 1.22),
+    speed: 0,
+    actual: 0,
+    turn: 0,
+    turnStep: 0,
+    dir: 0,
+    heading: 0,
+    blink: rn(0.75, 4),
+    p: c.root.position,
+    phase: rand(),
+    goal: V(),
+    stepLength: 0.33,
+    offset: rn(0, 27),
+    head: V(),
+    hurry: 0,
+  });
+  c.root.scale.setScalar(c.size);
+  c.shadow = ao(c.root, 0, 0, 0.5, 0.83, 0.44, 0.0037);
+  c.paws = Array.from({ length: 4 }, () => ao(c.root, 0, 0, 0.105, 0.122, 0.6, 0.004));
+  return c;
+}
+function act(c, mode, seconds = 0) {
+  c.mode = mode;
+  c.since = t;
+  c.timer = seconds;
+  c.stuck = 0;
+}
+function go(c, p, m = 'walk') {
+  c.goal.copy(within(p.clone()));
+  c.goal.y = 0;
+  act(c, m);
+}
+function cancelPair(c) {
+  let o = c.partner;
+  if (o) {
+    o.partner = c.partner = null;
+    act(o, 'wait', 0.64);
+  }
+}
+function free(c) {
+  return (
+    !c.partner &&
+    !c.flight &&
+    !c.place &&
+    !c.reserved &&
+    c !== ballOwner &&
+    c !== foodOwner &&
+    ['wait', 'sit', 'sniff', 'walk', 'sprint', 'greet', 'nap', 'stretch', 'wash'].includes(c.mode)
+  );
+}
+function disconnect(c) {
+  if (c === curious) curious = null;
+  if (c.den) unbox(c);
+  c.leaveEarly = false;
+  cancelPair(c);
+  if (c === ballOwner) {
+    ballOwner = null;
+    scamper = 0;
+  }
+  if (c === foodOwner) {
+    foodOwner = null;
+    food.visible = false;
+  }
+  c.reserved = null;
+  c.queue = null;
+}
+function count(n) {
+  n = Math.round(cl(n, 1, 20));
+  while (cats.length > n) {
+    let c = cats.pop();
+    disconnect(c);
+    c.root.visible = false;
+  }
+  while (cats.length < n) {
+    let id = cats.length,
+      c = pool[id] ?? (pool[id] = newCat(id));
+    resetSlip(c);
+    c.ground = null;
+    c.lastDir = null;
+    c.leaveEarly = false;
+    c.backstep = 0;
+    c.planted = [];
+    c.place = c.flight = c.partner = c.queue = c.reserved = null;
+    c.speed = c.actual = c.curl = c.sit = c.stretch = 0;
+    let q = V(-0.05, 0, 0.29);
+    if (id) {
+      for (let i = 0; i < 70; i++) {
+        q = randomPoint();
+        if (clear(q, i < 38 ? 0.65 : 0.48, c)) break;
+      }
+    }
+    c.p.copy(q);
+    c.root.visible = true;
+    c.dir = c.heading = id ? rn(-2.8, 2.8) : 0.83;
+    cats.push(c);
+    if (id === 0) act(c, 'greet', 3.65);
+    else if (id === 3 || id === 12) act(c, 'nap', rn(4, 10));
+    else if (id % 5 === 0) act(c, 'sit', rn(0.4, 3));
+    else if (id === 4) act(c, 'stretch', 3.6);
+    else if (id === 7 || id === 11) jumpUp(c);
+    else if (id === 9) act(c, 'wash', 3.8);
+    else go(c, choose(c, 2.4, c.dir), id % 4 === 2 ? 'sprint' : 'walk');
+    c.root.rotation.y = c.dir;
+    pose(c, 1);
+  }
+  if (!cats.includes(selected)) select(cats[0]);
+  $('amount').value = n;
+  $('number').textContent = n + '匹';
+  $('minus').disabled = n <= 1;
+  $('plus').disabled = n === 20;
+  $('amount').style.setProperty('--part', ((n - 1) * 100) / 19 + '%');
+  still = 0;
+  status();
+}
+function select(c) {
+  if (!c) return;
+  if (selected?.mode === 'manual') act(selected, 'wait', 1.2);
+  selected = c;
+  $('name').textContent = coats[c.id][0];
+  $('fur').setAttribute('fill', '#' + coats[c.id][1].toString(16).padStart(6, '0'));
+  still = 0;
+  manual = false;
+  keys.clear();
+}
+function jumpUp(c) {
+  let spot = spots
+    .filter((q) => !cats.some((o) => o.place === q || o.reserved === q))
+    .sort((a, b) => range(c.p, a.base) - range(c.p, b.base) + 1.6 * (b.top.y - a.top.y))[0];
+  if (!spot) {
+    let q = choose(c, 1.05);
+    launch(c, q, 'hop');
+    return;
+  }
+  c.reserved = spot;
+  go(c, spot.base, 'climb');
+}
+function launch(c, q, style) {
+  prepareJump(c, q, style);
+}
+function drop(c) {
+  let p = c.place.base.clone();
+  for (let i = 0; i < 32 && !clear(p, 0.445, c); i++) {
+    p = within(ahead(c.place.base, i * 2.4, 0.2 + i * 0.013));
+    p.y = 0;
+    if (range(c.p, p) > 1.4) p.copy(c.place.base);
+  }
+  launch(c, p, 'down');
+}
+function finishJump(c) {
+  let style = c.flight.style;
+  c.flight = null;
+  c.reserved = null;
+  if (c.queue) {
+    let f = c.queue;
+    c.queue = null;
+    f();
+    return;
+  }
+  if (c.place) {
+    act(c, 'perch', rn(1.5, 4.5));
+    return;
+  }
+  if (style === 'pounce' && c === ballOwner) {
+    act(c, 'bat', 0.32);
+    return;
+  }
+  act(c, 'wait', rn(0.4, 1.32));
+}
+function beam(c) {
+  let q = choose(c, 3.76, c.dir + rn(-1.36, 1.36));
+  go(c, q, 'sprint');
+}
+function next(c) {
+  if (c.place) {
+    drop(c);
+    return;
+  }
+  let v = rand();
+  if (v < 0.112) jumpUp(c);
+  else if (v < 0.24) beam(c);
+  else if (v < 0.285 && dens.filter((d) => d.owner).length < 2 && seekBox(c)) return;
+  else if (v < 0.317 && !curious) investigate(c);
+  else if (v < 0.422 && pair(c, rand() < 0.44 ? 'pursue' : rand() < 0.48 ? 'spar' : 'groom', false)) return;
+  else if (v < 0.49 && ballOwner === null && c.p.distanceTo(ball.position) < 1.8) playBall(c, rand() < 0.42);
+  else go(c, choose(c, rn(1.04, 3.9), c.dir + rn(-2.9, 2.9)));
+}
+function relax(c) {
+  let a = rand();
+  if (a < 0.16) act(c, 'nap', rn(5.7, 11));
+  else if (a < 0.32) act(c, 'sit', rn(2.6, 5));
+  else if (a < 0.45) act(c, 'wash', rn(2.6, 4.2));
+  else if (a < 0.6) act(c, 'sniff', rn(1.4, 2.9));
+  else if (a < 0.74) act(c, 'stretch', 3.35);
+  else act(c, 'wait', rn(0.64, 2.3));
+}
+function pair(c, style, user = false) {
+  let near = cats
+    .filter(
+      (o) =>
+        o !== c &&
+        o !== curious &&
+        !o.den &&
+        (free(o) || (user && !o.flight && !o.place && !o.reserved && o !== foodOwner && o !== ballOwner)) &&
+        (user || o !== selected || t > latest + 7),
+    )
+    .sort((a, b) => range(a.p, c.p) - range(b.p, c.p));
+  if (!near.length && user) {
+    let waiting = cats.find((o) => o !== c && o !== curious && !o.den && !o.partner && !o.flight && !o.place);
+    if (waiting) {
+      disconnect(waiting);
+      near = [waiting];
+    }
+  }
+  if (!near.length) return false;
+  let o = near[0];
+  if (!user && range(o.p, c.p) > 2) return false;
+  cancelPair(o);
+  c.partner = o;
+  o.partner = c;
+  c.social = o.social = style;
+  c.lead = true;
+  o.lead = false;
+  if (style === 'pursue') {
+    go(o, choose(o, 3.6, yaw(c.p, o.p)), 'flee');
+    go(c, o.p, 'pursue');
+    return true;
+  }
+  let center = c.p.clone().lerp(o.p, 0.41),
+    a = yaw(c.p, o.p),
+    gap = (style === 'spar' ? 0.516 : 0.377) * (c.size + o.size) * 0.25;
+  for (let i = 0; i < 36; i++) {
+    let p = within(ahead(center, i * 2.38, i * 0.022)),
+      q = ahead(p, a, -gap),
+      r = ahead(p, a, gap);
+    if (valid(q) && valid(r) && clear(q, 0.369, c, o) && clear(r, 0.369, c, o)) {
+      go(c, q, 'meet');
+      go(o, r, 'meet');
+      return true;
+    }
+  }
+  c.partner = o.partner = null;
+  return false;
+}
+function playBall(c, prey = false) {
+  mouseMode = prey;
+  mouseToy.visible = prey;
+  ball.visible = !prey;
+  if (ballOwner && ballOwner !== c) {
+    let o = ballOwner;
+    if (!o.flight) act(o, 'wait', 0.58);
+  }
+  ballOwner = c;
+  shots = 2;
+  let q = choose(c, 1.44, overview ? c.dir + rn(-0.56, 0.56) : camAngle + (rand() > 0.5 ? 1.5 : -1.5)),
+    a = yaw(c.p, q);
+  ball.position.copy(ahead(c.p, a, 0.339));
+  ball.position.y = 0.125;
+  vel.set(sin(a) * 0.94, 0.34, cos(a) * 0.94);
+  go(c, q, 'chase');
+  if (prey) {
+    scamper = t + 0.77;
+    mouseDir = a;
+    ball.position.y = 0.03;
+    vel.set(0, 0, 0);
+  }
+}
+function snack(c) {
+  if (foodOwner && foodOwner !== c) act(foodOwner, 'wait', 0.75);
+  foodOwner = c;
+  food.visible = true;
+  bits.scale.setScalar(1);
+  food.position.copy(choose(c, 0.781, overview ? c.dir : camAngle + 0.7, 0.47));
+  go(c, food.position, 'snack');
+}
+function bounce() {
+  let c = ballOwner;
+  if (!c) return;
+  let q = choose(c, 1.15, c.dir + rn(-0.9, 0.9)),
+    a = yaw(c.p, q);
+  if (mouseMode) {
+    mouseDir = a;
+    scamper = t + 0.85;
+  } else vel.set(sin(a) * 1.68, 0.41, cos(a) * 1.68);
+  if (shots-- > 0) go(c, q, 'chase');
+  else {
+    ballOwner = null;
+    act(c, 'wait', 1.6);
+  }
+}
+function throwStep(dt) {
+  if (mouseMode) {
+    if (t < scamper) {
+      let a = mouseDir + sin(t * 14) * 0.78,
+        q = ahead(ball.position, a, dt * 1.45);
+      if (!valid(q)) {
+        mouseDir += 2.18;
+        q.copy(ball.position);
+      }
+      ball.position.copy(q);
+      mouseToy.rotation.y = a;
+    }
+    mouseToy.position.copy(ball.position);
+    mouseToy.rotation.z = 0.095 * sin(21 * t);
+  } else if (vel.lengthSq() > 0.00001 || ball.position.y > 0.041) {
+    let p = ball.position;
+    p.addScaledVector(vel, dt);
+    vel.y -= dt * 5.4;
+    if (p.y < 0.04) {
+      p.y = 0.04;
+      vel.y = abs(vel.y) > 0.3 ? -vel.y * 0.47 : 0;
+    }
+    let q = within(p.clone());
+    if (q.x !== p.x) vel.x *= -0.75;
+    if (q.z !== p.z) vel.z *= -0.75;
+    p.copy(q);
+    let drag = Math.exp(-dt * (p.y <= 0.04 ? 2.59 : 0.65));
+    vel.x *= drag;
+    vel.z *= drag;
+    ball.rotation.x += vel.z * dt * 23;
+    ball.rotation.z -= vel.x * dt * 23;
+  }
+  ballAO.position.set(ball.position.x, 0.003, ball.position.z);
+  ballAO.material.opacity = 0.64 - sm(0.05, 0.35, ball.position.y) * 0.45;
+}
+function tick(c, dt) {
+  let age = t - c.since,
+    p = c.p,
+    o = c.partner,
+    m = c.mode,
+    want = 0,
+    drive = false,
+    dist = 0,
+    resting = 0;
+  if (tucked(c)) {
+    denTick(c);
+    return;
+  }
+  if (m === 'inspect') {
+    c.heading = yaw(c.p, visitor.position);
+    if (abs(ang(c.heading - c.dir)) < 0.044 && c.curl < 0.08 && c.sit < 0.08 && c.stretch < 0.08)
+      act(c, 'punch', 6.45);
+  } else if (m === 'punch' && age < c.timer) {
+    let amount = sm(1.17, 1.4, age) * sm(2.17, 1.82, age);
+    c.backstep = amount * c.backoff;
+    p.copy(ahead(c.punchFrom, c.heading, -c.size * c.backstep));
+  } else if (c.flight) {
+    jumpTick(c, dt);
+  } else if (m === 'manual') {
+    want = c.hurry ? 1.85 : 0.58;
+    drive = true;
+  } else if (
+    ['walk', 'call', 'snack', 'chase', 'sprint', 'climb', 'boxwalk', 'meet', 'pursue', 'flee'].includes(m)
+  ) {
+    if (m === 'chase') {
+      c.goal.copy(ball.position);
+      c.goal.y = 0;
+    }
+    if (m === 'pursue') c.goal.copy(o.p);
+    let dest = steer(p, c.goal);
+    dist = range(p, c.goal);
+    let stop =
+      m === 'snack'
+        ? 0.297 * c.size
+        : m === 'chase'
+          ? 0.818 * c.size
+          : m === 'pursue'
+            ? 0.54
+            : m === 'meet' || m === 'boxwalk'
+              ? 0
+              : 0.025;
+    let almost = dist <= stop + (m === 'meet' || m === 'boxwalk' ? 0.014 : 0.023);
+    c.heading = courseYaw(c, dest);
+    if ((age > 14 || c.stuck > 1.6) && m === 'climb') {
+      c.reserved = null;
+      launch(c, choose(c, 1.15), 'hop');
+    } else if (age > 14 || c.stuck > 1.6) {
+      disconnect(c);
+      act(c, 'wait', 0.55);
+    } else if (m === 'meet') {
+      if (almost) c.heading = yaw(p, o.p);
+      if (
+        almost &&
+        range(o.p, o.goal) < 0.023 &&
+        abs(ang(c.heading - c.dir)) < 0.22 &&
+        abs(ang(yaw(o.p, p) - o.dir)) < 0.22
+      ) {
+        let duration = c.social === 'spar' ? 4.28 : 4.44;
+        for (let k of [c, o]) act(k, k.social === 'spar' ? 'spar' : k.lead ? 'groom' : 'groomed', duration);
+      } else if (!almost) {
+        want = min(0.78, dist * 6);
+        drive = true;
+      }
+    } else if (almost && m !== 'pursue') {
+      if (m === 'snack') {
+        if (abs(ang(c.heading - c.dir)) < 0.23) act(c, 'eat', 4.4);
+      } else if (m === 'chase') {
+        if (!mouseMode || t >= scamper) act(c, 'stalk', rn(0.86, 1.45));
+      } else if (m === 'boxwalk') {
+        let d = c.den;
+        c.heading = d.dir;
+        if (abs(ang(c.dir - d.dir)) < 0.036 && c.speed < 0.07) {
+          c.ground = null;
+          c.dir = d.dir;
+          c.speed = c.actual = 0;
+          c.denStart = range(c.p, d.center);
+          act(c, 'boxin', 2.13);
+        }
+      } else if (m === 'climb') launch(c, c.reserved.top, 'up');
+      else if (m === 'call') act(c, 'greet', 2.85);
+      else if (m === 'flee') {
+        cancelPair(c);
+        act(c, 'sniff', 1.5);
+      } else relax(c);
+    } else {
+      let pace =
+        m === 'walk'
+          ? 0.466 * c.nature
+          : m === 'sprint'
+            ? 1.95
+            : m === 'flee'
+              ? 1.36
+              : m === 'pursue'
+                ? 1.65
+                : m === 'chase'
+                  ? 1.13
+                  : 0.79;
+      want = min(pace, max(0, dist - stop) * 5.9);
+      drive = true;
+    }
+  } else if (m === 'perch') {
+    c.heading = yaw(p, c.place.base);
+    if (age > c.timer) drop(c);
+  } else if (m === 'stalk') {
+    c.heading = yaw(p, ball.position);
+    if (age > c.timer && abs(ang(c.dir - c.heading)) < 0.21) {
+      let q = ahead(ball.position, c.heading, -0.209 * c.size);
+      q.y = 0;
+      if (range(p, q) < 0.215) act(c, 'bat', 0.33);
+      else launch(c, within(q), 'pounce');
+    }
+  } else if (age > c.timer) {
+    if (o) {
+      let spar = m === 'spar';
+      cancelPair(c);
+      if (spar) beam(c);
+      else act(c, 'sit', 1.67);
+    } else if (m === 'punch') {
+      curious = null;
+      c.backstep = 0;
+      act(c, 'wait', 1.46);
+    } else if (m === 'bat') bounce();
+    else if (m === 'eat') {
+      foodOwner = null;
+      food.visible = false;
+      act(c, 'wash', 3.28);
+    } else if (m === 'nap') act(c, 'stretch', 3.9);
+    else if (m === 'pet') act(c, 'sit', 2.56);
+    else next(c);
+  }
+  if (c.mode === 'eat') bits.scale.y = cl(1 - age / 4.37);
+  if ((c.mode === 'pet' && !overview) || (c.mode === 'greet' && c === selected && !overview && t > 4.8))
+    c.heading = camAngle;
+  if (drive && !c.flight) {
+    let crowd = min(c.plus, c.minus);
+    want *= c.give * (1 - 0.68 * sm(0.034, 0.145, crowd));
+  }
+  let diff = ang(c.heading - c.dir),
+    rate = c.mode === 'pet' ? 2.47 : mix(5.6, 3.5, cl(c.speed / 1.5));
+  let delta = cl(diff, -rate * dt, rate * dt) * (1 - 0.9 * cl((c.curl || 0) + (c.sit || 0)));
+  c.dir += delta;
+  c.root.rotation.y = c.dir;
+  c.turn = damp(c.turn, (delta / dt) * 0.29, 13, dt);
+  c.turnStep += dt * 13;
+  want *=
+    sm(1.62, 0.24, abs(diff)) * (1 - cl((c.curl || 0) + (c.sit || 0) + (c.stretch || 0) + (c.bend || 0)));
+  c.speed = damp(c.speed, want, want > c.speed ? 6 : 16, dt);
+  let lateral = roomStep(c, dt, drive, dist);
+  if (!c.flight && !c.place && c.speed > 0.001) {
+    let q = ahead(p, c.dir, c.speed * dt);
+    q.x += cos(c.dir) * lateral;
+    q.z -= sin(c.dir) * lateral;
+    within(q);
+    if (range(p, q) < (c.speed * dt + abs(lateral)) * 1.25) p.copy(q);
+  }
+}
+function update(dt) {
+  t += dt;
+  throwStep(dt);
+  toyStep(dt);
+  if (mark.visible) {
+    mark.material.opacity = cl(1 - (t - markTime) / 1.07);
+    mark.scale.setScalar(1 + t - markTime);
+    if (t - markTime > 1.1) mark.visible = false;
+  }
+  let input = (a, b) => +(keys.has(a) || keys.has(b));
+  let dx = input('KeyD', 'ArrowRight') - input('KeyA', 'ArrowLeft'),
+    dz = input('KeyS', 'ArrowDown') - input('KeyW', 'ArrowUp');
+  let c = selected;
+  if ((dx || dz) && !c.flight) {
+    if (tucked(c)) exitDen(c);
+    else if (c.place) drop(c);
+    else {
+      if (c.mode !== 'manual') {
+        disconnect(c);
+        act(c, 'manual');
+      }
+      c.heading = (overview ? wideAngle : camAngle) + atan2(dx, dz);
+      c.hurry = input('ShiftLeft', 'ShiftRight');
+      manual = true;
+    }
+  } else if (manual) {
+    manual = false;
+    if (c.mode === 'manual') act(c, 'wait', 2.5);
+  }
+  stepGroup(dt);
+}
+function stepGroup(dt) {
+  planRoutes();
+  for (let a of cats) {
+    a.px = a.p.x;
+    a.pz = a.p.z;
+    tick(a, dt);
+  }
+  separate(dt);
+  for (let a of cats) {
+    let speed = a.flight ? 0 : min(a.speed, hypot(a.p.x - a.px, a.p.z - a.pz) / dt);
+    a.actual = damp(a.actual, speed, 19, dt);
+    strideTick(a, dt, speed);
+    if (a.speed > 0.18 && speed < 0.07) a.stuck += dt;
+    else a.stuck = max(0, a.stuck - dt * 0.38);
+  }
+}

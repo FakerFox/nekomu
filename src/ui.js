@@ -1,0 +1,494 @@
+function focusMode(on) {
+  overview = !on;
+  if (on) {
+    camAngle = selected.dir - 0.69;
+    elev = 0.285;
+    zoom = 1.33;
+  } else {
+    wideAngle = 0.025;
+    wideElev = 0.816;
+    wideZoom = 1;
+  }
+  $('all').classList.toggle('active', !on);
+  $('one').classList.toggle('active', on);
+  still = 0;
+}
+function pause(v) {
+  paused = v;
+  still = 0;
+  $('pause').title = v ? '再開' : '一時停止';
+  $('pause').setAttribute('aria-label', $('pause').title);
+  $('pause').classList.toggle('paused', v);
+  keys.clear();
+  status();
+}
+function doAction(id, point) {
+  let c = selected;
+  pause(false);
+  latest = t;
+  function command() {
+    if (!cats.includes(c)) return;
+    if (c.flight) {
+      c.queue = command;
+      return;
+    }
+    if (tucked(c)) {
+      if (id === 'sleep' && c.mode === 'boxsleep') {
+        c.since = t;
+        return;
+      }
+      exitDen(c, id === 'box' ? null : command);
+      return;
+    }
+    disconnect(c);
+    if (c.place) {
+      drop(c);
+      if (id !== 'jump') c.queue = command;
+      return;
+    }
+    if (id === 'punch') investigate(c);
+    if (id === 'box' && !seekBox(c, point)) {
+      act(c, 'wait', 1.7);
+      notify('この箱は使用中です');
+    }
+    if (id === 'jump') jumpUp(c);
+    if (id === 'ball' || id === 'mouse') playBall(c, id === 'mouse');
+    if (id === 'feed') snack(c);
+    if (id === 'pet') {
+      act(c, 'pet', 3.2);
+      $('heart')
+        .getAnimations()
+        .forEach((a) => a.cancel());
+      $('heart').animate(
+        [
+          { opacity: 0, transform: 'translateY(10px) scale(.5)' },
+          { opacity: 1, offset: 0.25, transform: 'scale(1.12)' },
+          { opacity: 0, transform: 'translateY(-64px) scale(.9)' },
+        ],
+        { duration: 1400 },
+      );
+    }
+    if (id === 'sleep') act(c, 'nap', 10);
+    if (id === 'stretch') act(c, 'stretch', 3.9);
+    if (id === 'sprint') beam(c);
+    if (id === 'walk') {
+      go(c, point);
+      markTime = t;
+      mark.visible = true;
+      mark.position.copy(c.goal);
+      mark.position.y = 0.007;
+    }
+    if (id === 'call') go(c, choose(c, 0.87, overview ? wideAngle : camAngle), 'call');
+    if (['groom', 'spar', 'pursue'].includes(id)) {
+      if (!pair(c, id, true)) {
+        if (id === 'groom') act(c, 'wash', 4.7);
+        else {
+          act(c, 'wait', 1.6);
+          notify('遊べる相手が近くにいません');
+        }
+      }
+    }
+  }
+  command();
+  status();
+}
+let timeout;
+function notify(msg) {
+  $('toast').textContent = msg;
+  $('toast').hidden = false;
+  clearTimeout(timeout);
+  timeout = setTimeout(() => ($('toast').hidden = true), 2100);
+}
+function status() {
+  let c = selected,
+    msg = paused ? '一時停止中' : labels[c.mode];
+  if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
+  if (c.mode === 'air')
+    msg =
+      c.flight?.style === 'pounce'
+        ? '飛びかかり！'
+        : c.flight?.style === 'down'
+          ? '飛び降り！'
+          : 'ジャンプ！';
+  if (c.partner)
+    msg =
+      coats[c.partner.id][0] +
+      'と' +
+      ({
+        meet: '合流中',
+        spar: '小競り合い',
+        pursue: '追いっこ',
+        flee: '追いっこ',
+        groom: '毛づくろい',
+        groomed: '毛づくろい',
+      }[c.mode] || '遊んでいます');
+  if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
+  if (c.mode === 'punch')
+    msg =
+      t - c.since < 0.88
+        ? '何だろう？'
+        : t - c.since < 1.22
+          ? 'ちょん…'
+          : t - c.since < 2.24
+            ? 'びっくり！'
+            : '猫パンチ！';
+  let boxLabel = tucked(c) ? '箱から出る' : '箱に入る';
+  if ($('boxText').textContent !== boxLabel) $('boxText').textContent = boxLabel;
+  if (paused) msg = '一時停止中';
+  if ($('state').textContent !== msg) $('state').textContent = msg;
+  for (let b of document.querySelectorAll('nav button')) {
+    b.classList.toggle(
+      'on',
+      b.dataset.mode.split(' ').includes(c.mode) || (c.mode === 'meet' && b.id === c.social),
+    );
+    if (b.id === 'mouse' || b.id === 'ball')
+      b.classList.toggle('on', ballOwner === c && (b.id === 'mouse') === mouseMode);
+    if (['spar', 'pursue'].includes(b.id)) b.disabled = cats.length < 2;
+  }
+  let jumpLabel = c.place ? '飛び降り' : 'ジャンプ';
+  if ($('jumpText').textContent !== jumpLabel) $('jumpText').textContent = jumpLabel;
+}
+let targetCam = V(),
+  autoAngle = 0,
+  resetView = true;
+function view(dt) {
+  let c = selected,
+    p = c.p,
+    aspect = camera.aspect;
+  let a = overview ? wideAngle : camAngle,
+    focus = V(),
+    rise,
+    dist;
+  if (overview) {
+    let portrait = aspect < 0.9;
+    rise = wideElev + (portrait ? 0.26 : 0);
+    rise = cl(rise, 0.42, 1.5);
+    let step = Math.abs(sin(a * 2));
+    dist = wideZoom * max(3.58 + 4.69 * sin(rise) + 1.14 * step, (8.59 + 1.26 * step) / aspect);
+    if (portrait) dist = max(dist, (9.22 / aspect) * wideZoom);
+    focus.set(0, 0.036, 0.324);
+  } else {
+    focus
+      .set(0, 0.188 - 0.081 * c.curl - 0.034 * c.bend + 0.018 * c.sit, 0.045)
+      .applyQuaternion(c.root.quaternion)
+      .multiplyScalar(c.size)
+      .add(p);
+    dist = zoom * max(1, 0.94 / aspect);
+    if (c.partner) {
+      let d = range(p, c.partner.p);
+      focus.lerp(c.partner.p, 0.5 * min(1, 1.69 / max(0.001, d)));
+      focus.y = 0.163;
+      dist = max(dist, (1 + min(1.8, d) * 1.24) * max(1, 1.2 / aspect));
+    }
+    if (c === ballOwner) {
+      let d = range(p, ball.position);
+      focus.lerp(ball.position, 0.39 * min(1, 1.43 / max(0.01, d)));
+      focus.y = max(0.15, focus.y);
+      dist = max(dist, (1.21 + min(1.46, d) * 1.11) * max(1, 1.12 / aspect));
+    }
+    if (c === curious) {
+      focus.lerp(visitor.position, 0.24);
+      focus.y = 0.186;
+    }
+    if (c === foodOwner) {
+      focus.lerp(food.position, 0.21);
+      focus.y = 0.155;
+      dist = max(dist, 1.38);
+    }
+    if (c.flight || c.mode === 'climb' || c.mode === 'perch') {
+      let spot = c.reserved || c.place;
+      if (spot && c.mode !== 'climb') {
+        focus.lerp(spot.base, 0.18);
+        focus.y = mix(0.42, focus.y, 0.57);
+      }
+      dist = max(dist, 2.29 * max(1, 1.12 / aspect));
+    }
+    dist = max(dist, (0.97 + 0.76 * c.actual) * max(1, 0.91 / aspect) * min(zoom / 1.3, 1));
+    rise = elev + 0.13 * cl(dist - 1.25);
+    if (tucked(c)) {
+      rise = max(rise, 0.6 + 0.47 * c.curl);
+      dist = max(dist, 1.07);
+    }
+    let obstacles = [
+      [-3.34, -2.74, -1.26, 0.76, 1.22],
+      [0.64, 2.92, -2.56, -1.55, c.place || c.flight?.style === 'up' ? 0.58 : 1.02],
+      [-0.6, 1.4, 2.24, 2.8, 1.31],
+      [-2.37, -1.52, -2.51, -1.82, 1.14],
+      [2.35, 3.3, 1.38, 2.43, 1.36],
+      [2.56, 3.23, -0.123, 0.58, 0.34],
+    ];
+    for (let d = 0.16; d < dist + 0.04; d += 0.06) {
+      let X = focus.x + d * sin(a),
+        Z = focus.z + d * cos(a);
+      if (abs(X) > 3.19 || abs(Z) > 2.7) {
+        rise = max(rise, Math.acos(cl((d - 0.09) / dist)));
+        break;
+      }
+      for (let [l, r, b, h, y] of obstacles)
+        if (X > l && X < r && Z > b && Z < h)
+          rise = max(rise, min(atan2(y - focus.y, d), Math.acos(cl((d - 0.09) / dist))));
+    }
+  }
+  let k = resetView ? 1 : 1 - Math.exp(-dt * 9);
+  follow.lerp(focus, k);
+  camDist = mix(camDist, dist, resetView ? 1 : 1 - Math.exp(-dt * (dist > camDist ? 8 : 5)));
+  safeAngle = mix(safeAngle, rise, k);
+  autoAngle += ang(a - autoAngle) * k;
+  camera.position
+    .set(sin(autoAngle) * cos(safeAngle), sin(safeAngle), cos(autoAngle) * cos(safeAngle))
+    .multiplyScalar(camDist)
+    .add(follow);
+  camera.lookAt(follow);
+  camera.updateMatrixWorld();
+  resetView = false;
+  for (let o of room.children) {
+    if (o.userData.skip) continue;
+    let x = o.position.x,
+      z = o.position.z;
+    let near =
+      (z > 2.19 && camera.position.z > 2.16) ||
+      (z < -2.47 && camera.position.z < -2.45) ||
+      (x > 3.2 && camera.position.x > 3.17) ||
+      (x < -2.72 && camera.position.x < -2.7);
+    o.visible = !(near && camDist > 2.33);
+  }
+  for (let a of cats) {
+    let d = camera.position.distanceTo(a.p);
+    let fine = d < 1.68 || (a === c && d < 3.55) || (a === c.partner && d < 3.55);
+    a.model.geometry = fine ? modelHigh : modelLow;
+    a.hair.visible = fine && (a === c || d < 1.29);
+    let h = a.flight?.ready ? (a.p.y - (a.mode === 'land' ? a.flight.to.y : a.flight.from.y)) / a.size : 0;
+    a.shadow.position.y = 0.004 - h;
+    a.shadow.visible = !a.flight || a.mode !== 'air' || a.flight.style === 'pounce';
+    for (let paw of a.paws) {
+      paw.visible = !a.flight || a.mode !== 'air';
+      paw.position.y = 0.004 - h;
+    }
+  }
+  markers.visible = overview;
+  markers.position.copy(p);
+  markers.scale.setScalar(c.size);
+  let anchor = c.head
+    .clone()
+    .multiplyScalar(c.size)
+    .applyQuaternion(c.root.quaternion)
+    .add(p)
+    .add(V(0, 0.145, 0))
+    .project(camera);
+  for (let el of [$('heart'), $('pin')]) {
+    el.style.left = (anchor.x + 1) * 50 + '%';
+    el.style.top = (1 - anchor.y) * 50 + '%';
+  }
+  $('pin').hidden = !overview || abs(anchor.x) > 1 || abs(anchor.y) > 1;
+}
+function resize() {
+  renderer.setPixelRatio(min(1.55, devicePixelRatio, 2000 / innerWidth));
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.near = 0.058;
+  camera.far = 68;
+  camera.updateProjectionMatrix();
+  still = 0;
+}
+addEventListener('resize', resize);
+resize();
+$('pause').onclick = () => pause(!paused);
+for (let b of document.querySelectorAll('nav button')) b.onclick = () => doAction(b.id);
+$('help').onclick = () => $('guide').showModal();
+$('close').onclick = () => $('guide').close();
+$('home').onclick = () => focusMode(!overview);
+$('all').onclick = () => focusMode(false);
+$('one').onclick = () => focusMode(true);
+$('amount').oninput = (e) => count(+e.target.value);
+$('minus').onclick = () => count(cats.length - 1);
+$('plus').onclick = () => count(cats.length + 1);
+$('next').onclick = () => select(cats[(selected.id + 1) % cats.length]);
+$('prev').onclick = () => select(cats[(selected.id + cats.length - 1) % cats.length]);
+$('full').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    $('full').hidden = true;
+  }
+};
+if (!document.fullscreenEnabled) $('full').hidden = true;
+addEventListener('keydown', (e) => {
+  if (review) {
+    if (e.code === 'Escape') endReview();
+    else if (e.code === 'Space' && !e.repeat && e.target !== $('dots')) {
+      e.preventDefault();
+      $('demoPlay').click();
+    } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      seekReview(Math.floor(review.at) + (e.code === 'ArrowLeft' ? -1 : 1));
+    }
+    return;
+  }
+  if ($('guide').open || (e.target.type === 'range' && e.code.startsWith('Arrow'))) return;
+  if (e.code === 'Space' && e.target.tagName !== 'BUTTON') {
+    e.preventDefault();
+    if (!e.repeat) pause(!paused);
+  }
+  if (e.code === 'KeyV' && !e.repeat) focusMode(overview);
+  if (e.code === 'KeyJ' && !e.repeat) doAction('jump');
+  if (/^(Arrow|Key[WASD]|Shift)/.test(e.code)) {
+    e.preventDefault();
+    if (paused) pause(false);
+    keys.add(e.code);
+  }
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => {
+  keys.clear();
+  drag = null;
+  touches.clear();
+});
+function changeZoom(v) {
+  if (review) {
+    review.zoom = cl(v, 0.53, 1.7);
+    return;
+  }
+  if (overview) wideZoom = cl(v, 0.39, 1.37);
+  else zoom = cl(v, 0.66, 3.35);
+  still = 0;
+}
+canvas.onwheel = (e) => {
+  e.preventDefault();
+  changeZoom((review ? review.zoom : overview ? wideZoom : zoom) * Math.exp(e.deltaY * 0.001));
+};
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId, e);
+  drag = {
+    x: e.clientX,
+    y: e.clientY,
+    angle: review ? review.angle : overview ? wideAngle : camAngle,
+    elev: review ? review.elevation : overview ? wideElev : elev,
+    moved: false,
+  };
+  if (touches.size === 2) {
+    let [a, b] = touches.values();
+    pinch =
+      hypot(a.clientX - b.clientX, a.clientY - b.clientY) *
+      (review ? review.zoom : overview ? wideZoom : zoom);
+    drag.moved = true;
+  }
+};
+canvas.onpointermove = (e) => {
+  if (!touches.has(e.pointerId) || !drag) return;
+  still = 0;
+  touches.set(e.pointerId, e);
+  if (touches.size === 2) {
+    let [a, b] = touches.values();
+    changeZoom(pinch / hypot(a.clientX - b.clientX, a.clientY - b.clientY));
+    return;
+  }
+  let dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y;
+  if (hypot(dx, dy) > 4) drag.moved = true;
+  if (drag.moved) {
+    if (review) {
+      review.angle = drag.angle - dx * 0.007;
+      review.elevation = cl(drag.elev + dy * 0.006, review.jump ? 0.016 : 0.15, PI * 0.5);
+    } else if (overview) {
+      wideAngle = drag.angle - dx * 0.006;
+      wideElev = cl(drag.elev + dy * 0.004, 0.44, 1.45);
+    } else {
+      camAngle = drag.angle - dx * 0.007;
+      elev = cl(drag.elev + dy * 0.005, 0.03, 1.409);
+    }
+  }
+};
+canvas.onpointercancel = (e) => {
+  touches.delete(e.pointerId);
+  drag = null;
+};
+canvas.onpointerup = (e) => {
+  touches.delete(e.pointerId);
+  let click = drag && !drag.moved;
+  drag = null;
+  if (!click) return;
+  if (review) {
+    $('demoPlay').click();
+    return;
+  }
+  const ray = new T.Raycaster();
+  ray.setFromCamera(
+    new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
+    camera,
+  );
+  let hit = null,
+    best = 1e6;
+  for (let c of cats) {
+    let d = 1;
+    for (let pt of [c.head, V(0, 0.172, 0.084), V(0, 0.147, -0.095), V(0, 0.066, 0.033)])
+      d = min(
+        d,
+        ray.ray.distanceToPoint(
+          pt.clone().multiplyScalar(c.size).applyQuaternion(c.root.quaternion).add(c.p),
+        ),
+      );
+    if (d < (overview ? 0.172 : 0.117) * c.size && d < best) {
+      hit = c;
+      best = d;
+    }
+  }
+  if (hit) {
+    if (hit === selected) {
+      if (overview) focusMode(true);
+      else doAction('pet');
+    } else select(hit);
+    return;
+  }
+  if (visitor.visible && ray.intersectObject(visitor, true).length) return doAction('punch');
+  for (let d of dens)
+    if (ray.intersectObject(d.g, true).some((h) => h.object.castShadow)) {
+      if (d.owner) select(d.owner);
+      else doAction('box', d);
+      return;
+    }
+  if (ray.ray.distanceToPoint(ball.position) < 0.069) return doAction(mouseMode ? 'mouse' : 'ball');
+  let h = ray.intersectObject(floor)[0];
+  if (h) doAction('walk', h.point);
+};
+let playback = 1;
+$('rate').onclick = () => {
+  playback = playback === 1 ? 0.5 : playback === 0.5 ? 0.25 : 1;
+  $('rate').textContent = playback + '×';
+};
+let last = 0;
+function loop(ms) {
+  let dt = min(0.091, max(0.0001, (ms - last) / 1000));
+  last = ms;
+  if (review) {
+    showReview(dt);
+    requestAnimationFrame(loop);
+    return;
+  }
+  if (!paused && !$('guide').open) {
+    still = 0;
+    for (let n = max(1, Math.ceil(dt / 0.017)), i = 0; i < n; i++) update((dt * playback) / n);
+    for (let c of cats) pose(c, dt * playback);
+  }
+  if (still < 1.62) {
+    view(dt);
+    status();
+    renderer.render(scene, camera);
+    still += dt;
+  }
+  requestAnimationFrame(loop);
+}
+seed = 352848;
+count(20);
+seekBox(cats[6]);
+focusMode(false);
+view(0.1);
+status();
+renderer.render(scene, camera);
+seed = Math.floor(Math.random() * 4294967296);
+$('loading').remove();
+requestAnimationFrame((ms) => {
+  last = ms;
+  loop(ms);
+});

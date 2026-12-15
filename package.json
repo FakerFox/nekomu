@@ -1,0 +1,22 @@
+{
+  "name": "nekomu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Three.js で猫の歩行、跳躍、すれ違いを観察できるブラウザーシミュレーター",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test test/build.test.mjs",
+    "test:browser": "npm run build && node test/browser.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "three": "0.175.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  }
+}

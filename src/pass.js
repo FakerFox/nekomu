@@ -1,0 +1,282 @@
+// The reference course is independent of the moving waist. A step round
+// a neighbour does not become a new heading to steer the whole animal by.
+const walkingModes = new Set([
+  'walk',
+  'manual',
+  'call',
+  'climb',
+  'boxwalk',
+  'sprint',
+  'chase',
+  'snack',
+  'flee',
+  'pursue',
+  'meet',
+]);
+function resetSlip(c) {
+  c.lane = c.slipRate = c.shoulderX = c.hipX = c.faceX = c.side = c.arc = c.give = 0;
+  c.warnTail = 0;
+  c.tailLift = 0;
+  c.passKey = -1;
+  c.passSign = 0;
+  c.lastPass = -2;
+}
+function planRoutes() {
+  // Take one snapshot before any cat moves. All predictions use that same instant.
+  for (let c of cats) {
+    let co = (c.co = cos(c.dir)),
+      si = (c.si = sin(c.dir));
+    c.rx = c.p.x - co * c.lane;
+    c.rz = c.p.z + si * c.lane;
+    c.travelling = walkingModes.has(c.mode) && !c.flight && !c.place;
+    c.pace = c.travelling ? c.speed : 0;
+    c.side = 0;
+    c.give = 1;
+    c.rank = 0;
+    c.warnTail = 0;
+    c.plus = c.minus = 0;
+    c.girth = c.size * (0.075 + 0.014 * c.plump);
+  }
+  for (let i = 0; i < cats.length; i++) {
+    let a = cats[i];
+    if (a.flight || a.place || tucked(a)) continue;
+    for (let k = 0; k < i; k++) {
+      let b = cats[k];
+      if (b === a.partner || b.flight || b.place || tucked(b) || !(a.travelling || b.travelling)) continue;
+      let x = b.rx - a.rx,
+        z = b.rz - a.rz;
+      if (x * x + z * z > 3.31) continue;
+      let dot = a.si * b.si + a.co * b.co,
+        cross = a.co * b.si - a.si * b.co;
+      let f = a.si * x + a.co * z,
+        r = a.co * x - a.si * z,
+        g = -b.si * x - b.co * z,
+        l = -b.co * x + b.si * z;
+      if (f < 0.02) a.warnTail = max(a.warnTail, sm(0.61, 0.23, hypot(f + 0.3, r)) * sm(0.05, -0.18, f));
+      if (g < 0.02) b.warnTail = max(b.warnTail, sm(0.61, 0.23, hypot(g + 0.3, l)) * sm(0.05, -0.18, g));
+      let both = a.pace > 0.075 && b.pace > 0.075;
+      if (both && dot < -0.838) {
+        // Signed miss distance from the predicted paths. Both use the
+        // same handedness in their own frame, even at exact symmetry.
+        let vx = a.si * a.pace - b.si * b.pace,
+          vz = a.co * a.pace - b.co * b.pace,
+          closing = hypot(vx, vz);
+        let far = (x * vx + z * vz) / closing,
+          across = (x * vz - z * vx) / closing;
+        let space = a.girth + b.girth + 0.013 * sm(1, 3, closing) + 0.035 * abs(cross);
+        let window = 0.503 * (a.size + b.size) + 0.21 * cl(closing - 1, 0, 2.6);
+        if (far > window || far < -0.41 || abs(across) > space + 0.018) continue;
+        let sign =
+          abs(across) > 0.012
+            ? across > 0
+              ? -1
+              : 1
+            : a.passKey === b.id && t - a.lastPass < 0.32
+              ? a.passSign
+              : b.passKey === a.id && t - b.lastPass < 0.32
+                ? b.passSign
+                : (a.id + b.id) & 1
+                  ? 1
+                  : -1;
+        let pass = sm(window, 0.57 * (a.size + b.size) * 0.5, far) * sm(-0.391, -0.14, far);
+        let need = max(0, space + sign * across) * pass;
+        let share = cl(
+          0.5 + (0.14 * (a.pace - b.pace)) / closing + 0.046 * sin(9 * a.id + 2 * b.id),
+          0.361,
+          0.639,
+        );
+        offer(a, b, sign * need * share, far);
+        offer(b, a, sign * need * (1 - share), far);
+      } else if (both && abs(cross) > 0.37) {
+        // Crossing traffic: the later walker threads behind the other's
+        // haunches. Do not let both turn into each other's path.
+        let v = -r / cross,
+          u = f + dot * v;
+        if (min(u, v) < -0.46 || max(u, v) > 1.45) continue;
+        let gap = u / a.pace - v / b.pace;
+        if (abs(gap) > 0.92 + 0.32 / min(a.pace, b.pace)) continue;
+        if (gap > 0.085 || (gap >= -0.085 && a.id > b.id)) yieldBehind(a, b, u, v, cross);
+        else yieldBehind(b, a, v, u, -cross);
+      } else {
+        if (a.travelling) passObject(a, b, f, r, dot, cross);
+        if (b.travelling) passObject(b, a, g, l, dot, -cross);
+      }
+    }
+  }
+}
+function offer(c, o, x, front) {
+  if (abs(x) < 0.00025) return;
+  if (x > 0) c.plus = max(c.plus, x);
+  else c.minus = max(c.minus, -x);
+  let weight = abs(x) / (max(0, front) + 0.157);
+  if (c.passKey === o.id && t - c.lastPass < 0.27) weight *= 1.26;
+  if (weight > c.rank) {
+    c.rank = weight;
+    c.side = x;
+    c.passKey = o.id;
+    c.passSign = x > 0 ? 1 : -1;
+    c.lastPass = t;
+  }
+}
+function yieldBehind(c, b, d, e, cross) {
+  let s = abs(cross),
+    size = c.size,
+    breadth = (c.girth + b.girth) / s;
+  let offset = cl(0.078 * size * s, 0.034, 0.108),
+    room = 0.245 * size + breadth;
+  let limit = 0.133 * b.size + breadth - offset / s;
+  let time = (limit + e) / max(0.11, b.pace);
+  if (e < -0.41 || d < -0.2 || d > room + max(0.63, 0.79 * c.pace)) return;
+  let along = d - room;
+  let approach = sm(room + max(0.63, 0.68 * c.pace), room + 0.032, d);
+  let block = sm(0.02, 0.29, time) * sm(-0.07, 0.18, d);
+  let safe = max(0.025, along + 0.015) / max(0.035, time);
+  let scale = cl(safe / max(0.2, c.pace), 0.06, 1);
+  let brake = approach * block * (1 - scale);
+  let side = -Math.sign(cross) * offset * approach * sm(-0.4, -0.11, e) * sm(-0.16, 0.096, d);
+  offer(c, b, side, d);
+  c.give = min(c.give, 1 - brake);
+}
+function passObject(c, b, f, r, dot, cross) {
+  let following = b.pace > 0.075 && dot > 0.8;
+  if (following && ((b.pace > c.pace + 0.04 && f < 0.18) || (b.pace >= c.pace - 0.042 && f > 0.45))) return;
+  let sleeper = b.curl > 0.37;
+  let w = (sleeper ? 0.168 : b.girth / b.size + 0.184 * abs(cross)) * b.size;
+  let len = (sleeper ? 0.16 : b.girth / b.size + 0.185 * abs(dot)) * b.size;
+  let lateral = r + (sleeper ? 0 : 0.041 * cross * b.size);
+  let clearance = w + c.girth + 0.009;
+  let start = 0.61 + len + clearance * 0.71 + 0.18 * max(0, c.pace - 0.55);
+  if (f > start || f < -0.27 - len || abs(lateral) > clearance + 0.026) return;
+  let sign =
+    abs(lateral) > 0.026
+      ? lateral < 0
+        ? 1
+        : -1
+      : c.passKey === b.id && t - c.lastPass < 0.4
+        ? c.passSign
+        : (c.id + b.id) % 2
+          ? 1
+          : -1;
+  let need = max(0, clearance + sign * lateral);
+  if (!need) return;
+  let ahead = sm(start, len + 0.22, f),
+    past = sm(-len - 0.194, -len + 0.12, f);
+  let x = sign * need * ahead * past;
+  let target = V(c.rx + c.si * 0.24 + c.co * x, 0, c.rz + c.co * 0.24 - c.si * x);
+  if (!valid(target) && abs(lateral) < 0.12) {
+    let opp = -sign * (clearance - sign * lateral) * ahead * past;
+    let alternate = V(c.rx + c.si * 0.24 + c.co * opp, 0, c.rz + c.co * 0.24 - c.si * opp);
+    if (valid(alternate)) x = opp;
+  }
+  offer(c, b, x, f);
+  if (f > 0.02) c.give = min(c.give, 1 - 0.28 * sm(0.086, 0.238, need) * ahead * past);
+}
+function roomStep(c, dt, drive, dist) {
+  let old = c.lane,
+    S = c.size;
+  let active = drive && c.travelling && abs(ang(c.heading - c.dir)) < 0.94;
+  let fade = c.mode === 'manual' ? 1 : sm(0.065, 0.415, dist);
+  let k = cl(c.speed / (0.46 * S), 0.79, 2.93),
+    target = active ? cl(c.side, -0.315, 0.315) * fade : 0;
+  // Travel of the head, rib cage, waist and pelvis is staggered.
+  // Each displacement is lateral in the local frame and measured in metres.
+  let front = old + c.shoulderX * S,
+    back = old + c.hipX * S,
+    nose = old + c.faceX * S;
+  let step = dt * k;
+  nose = damp(nose, target, 22, step);
+  front = damp(front, nose, 18, step);
+  let mid = damp(old, front, 6.85, step);
+  back = damp(back, mid, 5.57, step);
+  let d = cl(mid - old, -dt * 0.58 * k, dt * 0.58 * k);
+  mid = old + d;
+  c.shoulderX = cl((front - mid) / S, -0.044, 0.044);
+  c.hipX = cl((back - mid) / S, -0.042, 0.042);
+  c.faceX = cl((nose - mid) / S, -0.07, 0.07);
+  c.arc = cl((c.shoulderX - c.hipX) / 0.248, -0.29, 0.29);
+  c.slipRate = damp(c.slipRate, active ? d / dt : 0, 20, dt);
+  if (!active || c.speed < 0.02) {
+    c.lane = damp(old, 0, 10, dt);
+    return 0;
+  }
+  c.lane = mid;
+  return d;
+}
+function courseYaw(c, p) {
+  return atan2(p.x - c.rx, p.z - c.rz);
+}
+function contactBody(c) {
+  let S = c.size,
+    si = sin(c.dir) * S,
+    co = cos(c.dir) * S,
+    r = c.plump * 0.012;
+  let points = c.contacts ?? (c.contacts = Array.from({ length: 7 }, () => ({})));
+  function disc(i, x, z, r) {
+    let p = points[i];
+    p.x = si * z + co * x;
+    p.z = co * z - si * x;
+    p.r = r * S;
+  }
+  if (c.curl > 0.55) {
+    disc(0, 0.018, 0, 0.151 + r);
+    c.nDiscs = 1;
+    return;
+  }
+  let f = c.shoulderX,
+    h = c.hipX,
+    n = c.faceX;
+  c.nDiscs = 7;
+  disc(0, h, -0.133, 0.069 + r);
+  disc(1, h * 0.55, -0.076, 0.063 + r);
+  disc(2, 0, -0.013, 0.058 + r);
+  disc(3, f * 0.52, 0.052, 0.062 + r);
+  disc(4, f, 0.111 - 0.05 * c.sit, 0.067 + r * 0.74);
+  disc(5, (f + n) * 0.5, 0.168 - 0.048 * c.sit, 0.051);
+  disc(6, n + 0.027 * cl(c.look || 0, -1, 1), 0.223 + 0.022 * cl(c.actual / 0.45) - 0.074 * c.sit, 0.057);
+}
+function separate(dt) {
+  for (let a of cats) contactBody(a);
+  for (let loop = 0; loop < 2; loop++)
+    for (let i = 0; i < cats.length; i++)
+      for (let k = 0; k < i; k++) {
+        let a = cats[i],
+          b = cats[k];
+        if (a === b.partner || a.place || b.place || abs(a.p.y - b.p.y) > 0.145 || range(a.p, b.p) > 0.709)
+          continue;
+        let x = a.p.x - b.p.x,
+          z = a.p.z - b.p.z,
+          depth = 0,
+          dx = 0,
+          dz = 0;
+        for (let j = 0; j < a.nDiscs; j++)
+          for (let l = 0; l < b.nDiscs; l++) {
+            let A = a.contacts[j],
+              B = b.contacts[l],
+              u = x + A.x - B.x,
+              v = z + A.z - B.z,
+              r = A.r + B.r;
+            let q = u * u + v * v;
+            if (q >= r * r) continue;
+            let d = max(0.00001, sqrt(q));
+            if (r - d > depth) {
+              depth = r - d;
+              dx = q > 1e-10 ? u / d : 1;
+              dz = v / d;
+            }
+          }
+        if (!depth) continue;
+        let A = a.flight || tucked(a) || a === curious ? 0 : a.partner ? 0.1 : a.travelling ? 1 : 0.025;
+        let B = b.flight || tucked(b) || b === curious ? 0 : b.partner ? 0.1 : b.travelling ? 1 : 0.025;
+        let delta = min(dt * 0.52, depth) / max(0.01, A + B);
+        if (A) {
+          a.p.x += dx * delta * A;
+          a.p.z += dz * delta * A;
+          within(a.p);
+        }
+        if (B) {
+          b.p.x -= dx * delta * B;
+          b.p.z -= dz * delta * B;
+          within(b.p);
+        }
+      }
+}

@@ -1,0 +1,50 @@
+# nekomu
+
+こむぎと仲間たちが自由に過ごす部屋を、ブラウザーで観察できる猫のシミュレーターです。1匹から20匹まで、猫の数を変えられます。猫の体、家具、小物は Three.js で生成しています。
+
+「動きを見る」で飛び乗りを選ぶと、前足と後ろ足の軌跡が表示されます。後ろ足がまだ床を押している間に、前足がどこまで上がるかをコマ送りで観察できます。[動きの研究ノート](docs/motion-notes.md)には、実写から読み取ったこと、検証中の仮説、実装上の判断を記録しています。
+
+## 起動
+
+Node.js 20 以上と npm を使います。
+
+```sh
+git clone https://github.com/espresso3389/nekomu.git
+cd nekomu
+npm ci
+npm run build
+```
+
+生成された `dist/nekomu.html` を WebGL 2 対応の Chrome または Edge で開きます。ビルド後はこのファイルだけでオフラインでも動きます。ソースを編集したときは、もう一度 `npm run build` を実行してページを再読み込みしてください。
+
+## 操作
+
+| 操作 | 動作 |
+| --- | --- |
+| 猫をクリック、またはタップ | 猫を選択。もう一度選ぶと追尾 |
+| 床をクリック、またはタップ | 選んだ猫の行き先を指定 |
+| 矢印キー・WASD、Shift | 選んだ猫を移動。Shift を押しながら走る |
+| J、V | ジャンプ・飛び降り、全体表示・追尾の切り替え |
+| ドラッグ、ホイール・ピンチ | 視点の変更、拡大・縮小 |
+| 「動きを見る」 | 飛び乗り、飛び降り、幅跳び、すれ違いを繰り返し再生 |
+| 観察中の左右キー、Space、Esc | コマ送り、再生・停止、部屋に戻る |
+
+## ソースの構成
+
+| ファイル | 担当 |
+| --- | --- |
+| [scene.js](src/scene.js)、[room.js](src/room.js) | 描画、照明、家具 |
+| [shape.js](src/shape.js)、[skin.js](src/skin.js)、[face.js](src/face.js) | 体形、骨格、毛色、顔 |
+| [travel.js](src/travel.js)、[jump.js](src/jump.js)、[pose.js](src/pose.js) | 足の接地、跳躍、各関節の姿勢 |
+| [behavior.js](src/behavior.js)、[pass.js](src/pass.js)、[objects.js](src/objects.js) | 行動の選択、すれ違い、箱やおもちゃとの接触 |
+| [replay.js](src/replay.js)、[ui.js](src/ui.js) | スロー再生、カメラ、操作、更新ループ |
+| [index.html](src/index.html)、[style.css](src/style.css) | 画面と操作パネル |
+
+JavaScript ファイルはシーン、時刻、猫の状態を共有します。[ビルドスクリプト](scripts/build.mjs) が初期化順に連結し、esbuild で Three.js と一緒にまとめて HTML に埋め込みます。ファイルを追加したときは `parts` の並びも更新してください。
+
+## テスト
+
+- `npm test` でビルド結果、操作パネル、ドキュメント内の相対リンクを検査します。
+- `npm run test:browser` でインストール済みの Chrome を起動し、オフラインで動作を確認します。ジャンプの各段階、コマ送り、すれ違い、猫の数の変更、スマートフォン幅での画面切り替えを確認します。Edge を使う場合は環境変数 `BROWSER_CHANNEL` を `msedge` に設定します。
+
+動きを変更したときは、[研究ノート](docs/motion-notes.md)の手順で見た目も確認し、判断を変えた理由と次の確認点を追記してください。

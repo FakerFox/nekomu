@@ -74,8 +74,9 @@ function pose(c, dt) {
   let motion = fade('motion', max(moving, 0.59 * cl(abs(c.yawRate) / 3)), 12),
     curl = fade('curl', +sleep, 3.25),
     sit = fade('sit', +['sit', 'wash', 'scratch', 'groom', 'groomed'].includes(mode), 5.3);
-  let pet = fade('happy', +(mode === 'pet' || mode === 'groomed'), 6),
+  let pet = fade('happy', +(mode === 'pet' || mode === 'tail' || mode === 'groomed'), 6),
     eat = fade('bend', mode === 'eat' ? 1 : mode === 'sniff' ? 1.15 : 0);
+  const rest = restFrame(c, age, dt);
   let stretch = fade(
     'stretch',
     mode === 'stretch' ? sm(0, 0.78, age) * sm(c.timer, c.timer - 0.75, age) : 0,
@@ -239,6 +240,11 @@ function pose(c, dt) {
       0.039 * sin(cyc + i * 1.8) * stride -
       0.115 * tor * motion +
       hand * (0.18 * scratch + 0.048 * wash);
+    if (rest) {
+      reclineSpine(rest, i, p);
+      roll = mix(roll, rest.angle[i], rest.down);
+      yaw *= 1 - rest.down;
+    }
     pivot(
       m[i],
       V(0, y, z),
@@ -373,6 +379,7 @@ function pose(c, dt) {
       0.32 * receive +
       0.24 * curl,
   );
+  if (rest) restHead(rest, chest, hp, headQ);
   c.head.copy(hp);
   m[39].compose(hp, headQ, V(0.926, 0.937, 0.956));
   let neckMid = V().lerpVectors(chest, hp, 0.516);
@@ -382,6 +389,7 @@ function pose(c, dt) {
   pivot(m[47], V(0, 0.289, 0.204), headBack, headQ, V(0.955, 0.953, 0.956));
   let dir = hp.clone().sub(chest).normalize();
   let nq = rot(-Math.asin(cl(dir.y, -1, 1)) + 0.56, atan2(dir.x, dir.z), 0);
+  if (rest) restNeck(rest, dir, nq);
   pivot(m[3], V(0, 0.257, 0.159), neckMid, nq, V(0.92, 0.947, cl(chest.distanceTo(hp) / 0.112, 0.81, 1.42)));
   if (t > c.blink) c.blink = t + rn(2.3, 6.9);
   let closed = max(
@@ -392,6 +400,7 @@ function pose(c, dt) {
     stretch * 0.81,
     wash * 0.69,
     scratch * 0.85,
+    rest?.closed || 0,
   );
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
@@ -401,9 +410,10 @@ function pose(c, dt) {
       p,
       p,
       rot(
-        -duel * 0.77,
-        -s * (0.18 * sin(tm * 3 + i) + 0.72 * duel),
-        -s * (0.085 + 0.21 * curl + 0.19 * pet + 0.94 * duel + 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)),
+        -duel * 0.77 + (rest?.ears[i].x || 0),
+        -s * (0.18 * sin(tm * 3 + i) + 0.72 * duel) + (rest?.ears[i].y || 0),
+        -s * (0.085 + 0.21 * curl + 0.19 * pet + 0.94 * duel + 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
+          (rest?.ears[i].z || 0),
       ),
     ).premultiply(m[39]);
     p = eyes[i].position;
@@ -601,10 +611,13 @@ function pose(c, dt) {
     }
     ankle.lerp(spiral(front ? 0.102 : -0.135, s * 0.046, 0.04), curl);
     mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079), curl);
-    segment(m[b], ref[0], ref[1], root, mid);
-    segment(m[b + 1], ref[1], ref[2], mid, ankle, 1 + 0.09 * scratching);
-    segment(m[b + 2], ref[2], ref[3], ankle, toe, 1 + 0.08 * scratching);
-    pivot(m[b + 3], ref[3], toe, pawQ);
+    if (rest) restLeg(rest, m, b, ref, front, s, root, mid, ankle, toe, pawQ);
+    else {
+      segment(m[b], ref[0], ref[1], root, mid);
+      segment(m[b + 1], ref[1], ref[2], mid, ankle, 1 + 0.09 * scratching);
+      segment(m[b + 2], ref[2], ref[3], ankle, toe, 1 + 0.08 * scratching);
+      pivot(m[b + 3], ref[3], toe, pawQ);
+    }
     let sh = c.paws[l];
     sh.position.set(toe.x, 0.004, toe.z + 0.004);
     sh.material.opacity = 0.75 * cl(1 - (toe.y - 0.019 - (g.floor ?? 0)) / 0.047);
@@ -613,6 +626,7 @@ function pose(c, dt) {
     trail = fade('trail', tor, 3.7),
     low = cl(curl + sit + aim + 0.6 * stretch);
   let tailLift = fade('tailLift', c.warnTail || 0, 9) * sideWeight * motion * (1 - sprint);
+  const pleased = pet * (1 - cl(motion + jump + curl + sit + aim));
   for (let k = 0; k <= 16; k++) {
     let f = k / 16,
       angle =
@@ -635,11 +649,15 @@ function pose(c, dt) {
     yaw -= turnArc * (0.84 - 0.56 * f);
     yaw += curiousPose * 0.66 * sin(tm * 6 - 4 * f) * f + duel * 0.55 * sin(tm * 5 - f * 2);
     yaw = mix(yaw, 1.6 + 2.93 * f, curl);
+    if (rest || pleased > 0.001) {
+      ({ angle, yaw } = relaxedTail(rest, pleased, angle, yaw, tm, f));
+    }
     let q = rot(angle, -yaw, 0);
     if (k) base.add(V(0, 0, -0.35 / 16).applyQuaternion(q));
     let ground = J && !J.air ? ((J.bend ? j.from.y : j.to.y) - c.p.y) / c.size : 0;
     base.y = max(0.021 + ground, base.y);
     pivot(m[22 + k], V(0, 0, -0.35 * f), base, q);
   }
-  c.shadow.material.opacity = 0.43 + 0.23 * curl + 0.1 * aim;
+  c.shadow.position.x = rest ? waist.x * rest.down : 0;
+  c.shadow.material.opacity = 0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0);
 }

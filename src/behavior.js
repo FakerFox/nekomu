@@ -84,6 +84,9 @@ let labels = {
   wait: 'きょろきょろ',
   sit: 'ひとやすみ',
   nap: '丸まってお昼寝',
+  listen: '寝転んで聞き耳',
+  roll: '仰向けでごろごろ',
+  tail: 'しっぽをゆらゆら',
   stretch: 'ぐーんと伸び',
   sprint: '全力疾走',
   manual: 'おさんぽ中',
@@ -194,6 +197,10 @@ function newCat(id) {
   return c;
 }
 function act(c, mode, seconds = 0) {
+  if (mode === 'listen' || mode === 'roll') {
+    c.heading = c.dir;
+    c.speed = 0;
+  }
   if (mode === 'wash' || mode === 'scratch') {
     // Keep one side throughout a bout, including when a command is repeated.
     if (c.mode !== mode && !(c.wash > 0.02 || c.scratch > 0.02)) {
@@ -266,6 +273,7 @@ function count(n) {
     c.place = c.flight = c.partner = c.queue = c.reserved = null;
     c.speed = c.actual = c.curl = c.sit = c.stretch = 0;
     c.scratch = c.wash = c.careTime = 0;
+    c.rolling = c.recline = c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
     let q = V(-0.05, 0, 0.29);
     if (id) {
       for (let i = 0; i < 70; i++) {
@@ -405,7 +413,9 @@ function next(c) {
 }
 function relax(c) {
   let a = rand();
-  if (a < 0.16) act(c, 'nap', rn(5.7, 11));
+  if (a < 0.065 && clear(c.p, 0.52, c)) act(c, 'roll', 6.1);
+  else if (a < 0.14) act(c, 'listen', 7.4);
+  else if (a < 0.255) act(c, 'nap', rn(5.7, 11));
   else if (a < 0.32) act(c, 'sit', rn(2.6, 5));
   else if (a < 0.45) act(c, 'wash', rn(2.6, 4.2));
   else if (a < 0.53) act(c, 'scratch', rn(3.1, 3.9));

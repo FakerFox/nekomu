@@ -74,6 +74,15 @@ function doAction(id, point) {
         { duration: 1400 },
       );
     }
+    if (id === 'listen' || id === 'roll' || id === 'tail') {
+      focusMode(true);
+      camAngle = c.dir + (c.id % 2 ? -1 : 1) * (id === 'tail' ? 1.95 : 1.08);
+      elev = id === 'roll' ? 0.58 : 0.34;
+      if (id === 'tail') {
+        act(c, 'tail', 5.6);
+        c.heading = c.dir;
+      } else act(c, id, id === 'listen' ? 7.4 : 6.1);
+    }
     if (id === 'sleep') act(c, 'nap', 10);
     if (id === 'wash') act(c, 'wash', 4.7);
     if (id === 'scratch') act(c, 'scratch', 3.65);
@@ -208,6 +217,12 @@ function view(dt) {
       focus.lerp(food.position, 0.21);
       focus.y = 0.155;
       dist = max(dist, 1.38);
+    }
+    if (c.recline) focus.y -= 0.076 * c.recline;
+    if (c.mode === 'tail') {
+      focus.lerp(ahead(p, c.dir, -0.18), 0.34);
+      focus.y = 0.27 * c.size;
+      dist = max(dist, 1.6 * c.size);
     }
     if (c.flight || c.mode === 'climb' || c.mode === 'perch') {
       let spot = c.reserved || c.place;

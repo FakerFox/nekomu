@@ -179,6 +179,12 @@ try {
   await page.keyboard.press('j');
   await waitForState('飛び降り！');
   await waitForState('着地');
+  await extra('listen');
+  await waitForState('寝転んで聞き耳');
+  await extra('roll');
+  await waitForState('仰向けでごろごろ');
+  await extra('tail');
+  await waitForState('しっぽをゆらゆら');
   assert.match(await page.getAttribute('.glass.notesLink', 'href'), /github\.io\/nekomu\/notes\/$/);
 
   const notebook = new URL('../dist/site/notes/index.html', import.meta.url);

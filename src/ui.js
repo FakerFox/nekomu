@@ -40,7 +40,20 @@ function doAction(id, point) {
       exitDen(c, id === 'box' ? null : command);
       return;
     }
+    if (id === 'knock') {
+      if (point.state === 'falling' || point.state === 'down') return notify('落ち着くまで少し待ってね');
+      if (c.place !== point.spot && c.reserved !== point.spot && !available(point.spot))
+        return notify('この本棚は使用中です');
+    }
     disconnect(c);
+    if (id === 'knock' && (!c.place || c.place === point.spot)) {
+      if (point.state === 'spent') resetProps(point);
+      if (c.place) startKnock(c, point);
+      else jumpUp(c, point.spot, cat => startKnock(cat, point));
+      watchShelf(c, point.spot);
+      if (c === selected) camAngle = point.spot.shelf.rotation.y - Math.sign(point.home.x) * 0.61;
+      return;
+    }
     if (id === 'shelf' && c.place === point) return drop(c);
     if (c.place) {
       drop(c);
@@ -122,6 +135,12 @@ function status() {
   if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
   if (c.mode === 'climb' && c.reserved?.shelf) msg = '本棚に向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
+  if (c.mode === 'knock') {
+    const prop = c.knockProp;
+    msg = prop.state === 'ready' ? prop.title + 'をちょいちょい'
+      : prop.state === 'falling' ? prop.title + 'が落ちた！'
+      : prop.id === 'toy' ? '転がるひよこをじーっ' : prop.title + 'が壊れた！';
+  }
   if (c.mode === 'air')
     msg =
       c.flight?.style === 'pounce'
@@ -219,6 +238,14 @@ function view(dt) {
       dist = max(dist, 1.38);
     }
     if (c.recline) focus.y -= 0.076 * c.recline;
+    if (c.mode === 'knock') {
+      const prop = c.knockProp;
+      const track = c.knockAt === null ? 0 : sm(1.16, 2.05, t - c.knockAt);
+      const target = prop.group.getWorldPosition(V());
+      focus.lerp(target, 0.37 + 0.15 * track);
+      focus.y = mix(1.02, 0.43, track);
+      dist = max(dist, (1.52 + track * (prop.id === 'toy' ? 2.48 : 1.76)) * max(1, 0.92 / aspect));
+    }
     if (c.mode === 'tail') {
       focus.lerp(ahead(p, c.dir, -0.18), 0.34);
       focus.y = 0.27 * c.size;
@@ -347,7 +374,13 @@ $('extras').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   if (!button) return;
   closeExtras();
-  if (button.dataset.shelf) doAction('shelf', shelfSpots[Number(button.dataset.shelf)]);
+  if (button.id === 'tidy') {
+    resetProps();
+    for (const c of cats) c.onPerch = null;
+    still = 0;
+    notify('棚の小物を元に戻しました');
+  } else if (button.dataset.prop) doAction('knock', shelfProps.find(p => p.id === button.dataset.prop));
+  else if (button.dataset.shelf) doAction('shelf', shelfSpots[Number(button.dataset.shelf)]);
   else doAction(button.id);
 });
 $('help').onclick = () => $('guide').showModal();
@@ -502,6 +535,10 @@ canvas.onpointerup = (e) => {
     return;
   }
   if (visitor.visible && ray.intersectObject(visitor, true).length) return doAction('punch');
+  for (const prop of shelfProps) {
+    if (prop.state === 'ready' && prop.spot.shelf.visible && ray.intersectObject(prop.group, true).length)
+      return doAction('knock', prop);
+  }
   for (const spot of shelfSpots) {
     if (spot.shelf.visible && ray.intersectObject(spot.shelf, true).some(h => h.object.castShadow)) {
       return doAction('shelf', spot);

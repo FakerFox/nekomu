@@ -267,7 +267,7 @@ function pose(c, dt) {
   if (c.alertUntil > t && !gaze && !watch) goalYaw = cl(ang(yaw(c.p, c.alertPoint) - c.dir), -1.13, 1.13);
   const lead = sm(0.035, 0.32, abs(c.turnError)) * sideWeight;
   goalYaw = mix(goalYaw, cl(c.turnError, -1.22, 1.22), lead);
-  if (action || D) goalYaw = 0;
+  if (action || D) goalYaw = action?.gaze ?? 0;
   let look = fade(
     'look',
     goalYaw * (1 - cl(curl + aim + duel + stretch + wash + scratch + groom + receive + eat * 0.75)),
@@ -275,7 +275,7 @@ function pose(c, dt) {
   );
   let pitch = fade(
     'pitch',
-    (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2)) : watch ? 0.36 : 0.04 + 0.06 * sin(tm * 2.15)) +
+    (action?.pitch ?? (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2)) : watch ? 0.36 : 0.04 + 0.06 * sin(tm * 2.15))) +
       0.66 * eat -
       0.25 * pet +
       0.12 * stretch +

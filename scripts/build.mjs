@@ -9,7 +9,7 @@ const read = path => readFile(new URL(path, root), 'utf8');
 // initialization order so esbuild sees one module with a private scope.
 const parts = [
   'scene', 'face', 'shape', 'skin', 'travel', 'room', 'jump',
-  'rest', 'pose', 'behavior', 'pass', 'objects', 'replay', 'ui',
+  'rest', 'pose', 'behavior', 'pass', 'objects', 'props', 'replay', 'ui',
 ];
 const sources = await Promise.all(parts.map(name => read(`src/${name}.js`)));
 const result = await build({

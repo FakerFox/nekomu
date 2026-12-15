@@ -667,6 +667,8 @@ aside {
   min-width: 80px;
 }
 .options button:hover { background: #ebc199 }
+#tidy { margin-top: 8px; width: 100%; background: transparent; color: #904725 }
+#tidy:hover { background: #fbefdf }
 .options button:focus-visible { outline: 2px solid #ad5123 }
 @media (max-width:949px), (max-height:530px) {
   #extras {

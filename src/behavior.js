@@ -239,6 +239,7 @@ function free(c) {
 }
 function disconnect(c) {
   c.onPerch = null;
+  c.knockProp = null;
   if (c === curious) curious = null;
   if (c.den) unbox(c);
   c.leaveEarly = false;
@@ -382,7 +383,13 @@ function finishJump(c) {
   }
   if (c.place) {
     act(c, c.place === bedSpot ? 'bedrest' : 'perch', c.place.shelf ? rn(3.6, 7) : rn(1.5, 4.5));
-    if (c.place.shelf) onPerch?.(c);
+    if (c.place.shelf) {
+      if (onPerch) onPerch(c);
+      else if (c !== selected && rand() < 0.22) {
+        const options = shelfProps.filter(p => p.spot === c.place && p.state === 'ready');
+        if (options.length) startKnock(c, options[Math.floor(rand() * options.length)]);
+      }
+    }
     return;
   }
   if (style === 'pounce' && c === ballOwner) {
@@ -675,6 +682,8 @@ function tick(c, dt) {
       want = min(pace, max(0, dist - stop) * 5.9);
       drive = true;
     }
+  } else if (m === 'knock') {
+    knockTick(c, age);
   } else if (m === 'perch' || m === 'bedrest') {
     c.heading = yaw(p, c.place.base);
     if (age > c.timer) drop(c);
@@ -753,6 +762,7 @@ function update(dt) {
     if (c.mode === 'manual') act(c, 'wait', 2.5);
   }
   stepGroup(dt);
+  stepProps(dt);
 }
 function stepGroup(dt) {
   planRoutes();

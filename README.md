@@ -45,6 +45,7 @@ npm run build
 | 「本棚」または棚をタップ | 左と手前の本棚を指定して飛び乗る。天板で「飛び降り」または J キーを押すと床に戻る |
 | 「本棚」→「猫パンチで落とす」 | 鉢植えや写真立ては落ちて壊れ、ひよこは弾んで転がる。棚の小物も直接タップできる。「小物を元に戻す」で片付ける |
 | 「くつろぐ」 | 横になって聞き耳を立てる、仰向けでごろごろする、しっぽを揺らす。なでたときも尾の先が動く |
+| 「猫じゃらし」 | 「頬をなでる」で羽根にすり寄る。「猫パンチ」では動く羽根を狙う。追尾中にドラッグして羽根を動かし、離すと自動で揺れる |
 | B、または赤いベッドをタップ | 低い縁を歩いてまたぐ。ベッドにいるときは B で降りる |
 | G、K | 自分の前足をなめる、片方の後ろ足で肩の後ろをかく |
 | 「猫パンチ」 | 揺れるおもちゃにそっと触れ、上から叩く動きと横から払う動きを試す |
@@ -62,6 +63,7 @@ npm run build
 | [scene.js](src/scene.js)、[room.js](src/room.js) | 描画、照明、家具 |
 | [shape.js](src/shape.js)、[skin.js](src/skin.js)、[face.js](src/face.js) | 体形、骨格、毛色、顔 |
 | [travel.js](src/travel.js)、[jump.js](src/jump.js)、[pose.js](src/pose.js) | 足の接地、跳躍、各関節の姿勢 |
+| [rest.js](src/rest.js)、[props.js](src/props.js)、[wand.js](src/wand.js) | 寝転ぶ姿勢と尻尾、棚の小物と落下、猫じゃらしへの反応 |
 | [behavior.js](src/behavior.js)、[pass.js](src/pass.js)、[objects.js](src/objects.js) | 行動の選択、方向転換、すれ違い、箱やおもちゃとの接触 |
 | [replay.js](src/replay.js)、[ui.js](src/ui.js) | スロー再生、カメラ、操作、更新ループ |
 | [index.html](src/index.html)、[style.css](src/style.css) | 画面と操作パネル |
@@ -73,7 +75,12 @@ JavaScript ファイルはシーン、時刻、猫の状態を共有します。
 - `npm test` でビルド結果、操作パネル、ドキュメント内の相対リンクを検査します。
 - `npm run test:browser` でインストール済みの Chrome を起動し、オフラインで動作を確認します。ジャンプや方向転換のコマ送り、後ろ足の骨格表示、前足なめと背中かき、すれ違い、猫の数の変更、スマートフォン幅の操作を確認します。Edge を使う場合は環境変数 `BROWSER_CHANNEL` を `msedge` に設定します。
 
-動きを変更したときは、[研究ノート](docs/motion-notes.md)の手順で見た目も確認し、判断を変えた理由と次の確認点を追記してください。
+## 動作の改善を記録する
+
+1. 見たい動きごとに [Issue を作る](https://github.com/espresso3389/nekomu/issues/new?template=motion.md)。実写があれば撮影方向、該当する秒数、観察したことを書く。推測や演出上の判断は仮説として分けておく。
+2. 現在の動きと原因の見立て、変更案、確認方法を Issue に残す。並行して作業するときは、共有する姿勢・行動の処理を誰が編集するか、先に決めておく。
+3. 変更後は `npm test` と `npm run test:browser` を実行し、見た目も確認する。Issue に確認結果と残る制約を書き、今後も参照したい判断は[研究ノート](docs/motion-notes.md)に追記する。
+4. 実装を終えた Issue の番号をコミット本文に `Closes #番号` の形で記載する。`main` にプッシュしたら、Issue の完了と GitHub Pages への反映を確認する。
 
 ## ライセンス
 

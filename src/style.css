@@ -509,6 +509,17 @@ aside {
     display: none;
   }
 }
+@media (max-width: 430px) {
+  header section { max-width: max(81px, calc(100vw - 290px)) }
+  #state { line-height: 1.15; letter-spacing: 0 }
+}
+@media (max-width: 380px) {
+  header section { max-width: max(81px, calc(100vw - 254px)) }
+}
+@media (max-width: 350px) {
+  header svg { display: none }
+  header section { max-width: 94px }
+}
 @media (max-height: 500px) {
   #rate {
     font-size: 10px;
@@ -655,6 +666,7 @@ aside {
 }
 .options div { display: flex; gap: 6px }
 .options div + strong { margin-top: 16px }
+.options small { display: block; margin-top: 10px; color: #77563d; font-size: 11px; white-space: normal }
 .options button {
   color: #63351b;
   background: #f5e6d1;

@@ -194,6 +194,21 @@ try {
   await waitForState('写真立てが壊れた！');
   await extra('tidy');
   assert.equal(await page.innerText('#toast'), '棚の小物を元に戻しました');
+  await extra('wand');
+  await waitForState('頬をすりすり');
+  await extra('flick');
+  await waitForState('羽根に猫パンチ！');
+  await page.mouse.move(195, 445);
+  await page.mouse.down();
+  await page.mouse.move(179, 250, { steps: 4 });
+  await page.mouse.up();
+  await page.click('#pet');
+  await waitForState('ごきげん');
+  await extra('flick');
+  await page.click('#plus');
+  await page.click('#next');
+  await page.click('#prev');
+  await waitForState('きょろきょろ');
   assert.match(await page.getAttribute('.glass.notesLink', 'href'), /github\.io\/nekomu\/notes\/$/);
 
   const notebook = new URL('../dist/site/notes/index.html', import.meta.url);

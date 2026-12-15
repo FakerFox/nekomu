@@ -87,6 +87,8 @@ let labels = {
   listen: '寝転んで聞き耳',
   roll: '仰向けでごろごろ',
   tail: 'しっぽをゆらゆら',
+  wand: '羽根を目で追う',
+  flick: '羽根にくぎづけ',
   stretch: 'ぐーんと伸び',
   sprint: '全力疾走',
   manual: 'おさんぽ中',
@@ -197,6 +199,7 @@ function newCat(id) {
   return c;
 }
 function act(c, mode, seconds = 0) {
+  if (c.feather && mode !== 'wand' && mode !== 'flick') endWand(c);
   if (mode === 'listen' || mode === 'roll') {
     c.heading = c.dir;
     c.speed = 0;
@@ -238,6 +241,7 @@ function free(c) {
   );
 }
 function disconnect(c) {
+  endWand(c);
   c.onPerch = null;
   c.knockProp = null;
   if (c === curious) curious = null;
@@ -275,6 +279,7 @@ function count(n) {
     c.speed = c.actual = c.curl = c.sit = c.stretch = 0;
     c.scratch = c.wash = c.careTime = 0;
     c.rolling = c.recline = c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
+    c.nuzzle = 0;
     let q = V(-0.05, 0, 0.29);
     if (id) {
       for (let i = 0; i < 70; i++) {
@@ -307,6 +312,7 @@ function count(n) {
 }
 function select(c) {
   if (!c) return;
+  if (wandCat && c !== wandCat) act(wandCat, 'wait', 1.2);
   if (selected?.mode === 'manual') act(selected, 'wait', 1.2);
   selected = c;
   $('name').textContent = coats[c.id][0];
@@ -386,7 +392,7 @@ function finishJump(c) {
     if (c.place.shelf) {
       if (onPerch) onPerch(c);
       else if (c !== selected && rand() < 0.22) {
-        const options = shelfProps.filter(p => p.spot === c.place && p.state === 'ready');
+        const options = shelfProps.filter((p) => p.spot === c.place && p.state === 'ready');
         if (options.length) startKnock(c, options[Math.floor(rand() * options.length)]);
       }
     }
@@ -763,6 +769,7 @@ function update(dt) {
   }
   stepGroup(dt);
   stepProps(dt);
+  if (wandCat) updateWand(wandCat, dt);
 }
 function stepGroup(dt) {
   planRoutes();

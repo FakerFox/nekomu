@@ -275,7 +275,8 @@ function pose(c, dt) {
   );
   let pitch = fade(
     'pitch',
-    (action?.pitch ?? (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2)) : watch ? 0.36 : 0.04 + 0.06 * sin(tm * 2.15))) +
+    (action?.pitch ??
+      (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2)) : watch ? 0.36 : 0.04 + 0.06 * sin(tm * 2.15))) +
       0.66 * eat -
       0.25 * pet +
       0.12 * stretch +
@@ -363,6 +364,9 @@ function pose(c, dt) {
   mixVec(hp, spiral(0.225, 0.035, 0.084), curl);
   hp.x += (c.faceX - c.shoulderX) * sideWeight;
   hp.z -= 0.033 * turnArc ** 2;
+  const nuzzle = fade('nuzzle', action?.cheek || 0, 12);
+  hp.x -= 0.022 * nuzzle;
+  hp.y += 0.009 * nuzzle;
   look = look * (1 - 0.67 * cl(abs(turnArc) * 6)) + 0.43 * turnArc;
   let headQ = rot(
     mix(
@@ -393,6 +397,7 @@ function pose(c, dt) {
   pivot(m[3], V(0, 0.257, 0.159), neckMid, nq, V(0.92, 0.947, cl(chest.distanceTo(hp) / 0.112, 0.81, 1.42)));
   if (t > c.blink) c.blink = t + rn(2.3, 6.9);
   let closed = max(
+    nuzzle * 0.96,
     sm(0.158, 0.024, abs(c.blink - t - 0.19)),
     pet * 0.96,
     curl,
@@ -410,7 +415,7 @@ function pose(c, dt) {
       p,
       p,
       rot(
-        -duel * 0.77 + (rest?.ears[i].x || 0),
+        -duel * 0.77 + (rest?.ears[i].x || 0) - 0.23 * nuzzle,
         -s * (0.18 * sin(tm * 3 + i) + 0.72 * duel) + (rest?.ears[i].y || 0),
         -s * (0.085 + 0.21 * curl + 0.19 * pet + 0.94 * duel + 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
           (rest?.ears[i].z || 0),
@@ -626,7 +631,7 @@ function pose(c, dt) {
     trail = fade('trail', tor, 3.7),
     low = cl(curl + sit + aim + 0.6 * stretch);
   let tailLift = fade('tailLift', c.warnTail || 0, 9) * sideWeight * motion * (1 - sprint);
-  const pleased = pet * (1 - cl(motion + jump + curl + sit + aim));
+  const pleased = max(pet, nuzzle) * (1 - cl(motion + jump + curl + sit + aim));
   for (let k = 0; k <= 16; k++) {
     let f = k / 16,
       angle =

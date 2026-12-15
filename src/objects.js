@@ -92,6 +92,7 @@ function toyStep(dt) {
   stalk.rotation.set(tipX, 0.48 + tipZ * 0.65, tipZ, 'ZXY');
 }
 function interaction(c, age) {
+  if (c.feather) return featherAction(c, age);
   if (c.mode === 'knock') return knockAction(c);
   let toy = c.mode === 'punch',
     fight = c.mode === 'spar';
@@ -135,6 +136,7 @@ function interaction(c, age) {
 }
 
 function strikingPaw(c, action, foot) {
+  if (action.feather) return featherPaw(c, action, foot);
   if (action.knock) return knockPaw(c, action, foot);
   const { paw: s, kind, toy, lift, reach, follow } = action;
   const y = toy ? 0.126 * cos(tipX) * cos(tipZ) : cl((0.269 * c.partner.size) / c.size, 0.221, 0.288);

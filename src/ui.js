@@ -49,7 +49,7 @@ function doAction(id, point) {
     if (id === 'knock' && (!c.place || c.place === point.spot)) {
       if (point.state === 'spent') resetProps(point);
       if (c.place) startKnock(c, point);
-      else jumpUp(c, point.spot, cat => startKnock(cat, point));
+      else jumpUp(c, point.spot, (cat) => startKnock(cat, point));
       watchShelf(c, point.spot);
       if (c === selected) camAngle = point.spot.shelf.rotation.y - Math.sign(point.home.x) * 0.61;
       return;
@@ -65,6 +65,12 @@ function doAction(id, point) {
       watchShelf(c, point);
     }
     if (id === 'punch') investigate(c);
+    if (id === 'wand' || id === 'flick') {
+      focusMode(true);
+      camAngle = c.dir - (id === 'wand' ? 0.64 : 0.86);
+      elev = 0.21;
+      startWand(c, id);
+    }
     if (id === 'box' && !seekBox(c, point)) {
       act(c, 'wait', 1.7);
       notify('この箱は使用中です');
@@ -133,13 +139,20 @@ function status() {
   let c = selected,
     msg = paused ? '一時停止中' : labels[c.mode];
   if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
+  if (c.mode === 'wand' && c.nuzzle > 0.7) msg = '頬をすりすり';
+  if (c.mode === 'flick' && c.feather?.stroke?.hit) msg = '羽根に猫パンチ！';
   if (c.mode === 'climb' && c.reserved?.shelf) msg = '本棚に向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
   if (c.mode === 'knock') {
     const prop = c.knockProp;
-    msg = prop.state === 'ready' ? prop.title + 'をちょいちょい'
-      : prop.state === 'falling' ? prop.title + 'が落ちた！'
-      : prop.id === 'toy' ? '転がるひよこをじーっ' : prop.title + 'が壊れた！';
+    msg =
+      prop.state === 'ready'
+        ? prop.title + 'をちょいちょい'
+        : prop.state === 'falling'
+          ? prop.title + 'が落ちた！'
+          : prop.id === 'toy'
+            ? '転がるひよこをじーっ'
+            : prop.title + 'が壊れた！';
   }
   if (c.mode === 'air')
     msg =
@@ -238,6 +251,11 @@ function view(dt) {
       dist = max(dist, 1.38);
     }
     if (c.recline) focus.y -= 0.076 * c.recline;
+    if (c === wandCat) {
+      focus.lerp(tassel.getWorldPosition(V()), 0.31);
+      focus.y = 0.238 * c.size;
+      dist = max(dist, 1.28 * c.size);
+    }
     if (c.mode === 'knock') {
       const prop = c.knockProp;
       const track = c.knockAt === null ? 0 : sm(1.16, 2.05, t - c.knockAt);
@@ -379,7 +397,11 @@ $('extras').addEventListener('click', (e) => {
     for (const c of cats) c.onPerch = null;
     still = 0;
     notify('棚の小物を元に戻しました');
-  } else if (button.dataset.prop) doAction('knock', shelfProps.find(p => p.id === button.dataset.prop));
+  } else if (button.dataset.prop)
+    doAction(
+      'knock',
+      shelfProps.find((p) => p.id === button.dataset.prop),
+    );
   else if (button.dataset.shelf) doAction('shelf', shelfSpots[Number(button.dataset.shelf)]);
   else doAction(button.id);
 });
@@ -434,6 +456,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => {
   keys.clear();
+  releaseFeather();
   drag = null;
   touches.clear();
 });
@@ -461,6 +484,7 @@ canvas.onpointerdown = (e) => {
     moved: false,
   };
   if (touches.size === 2) {
+    releaseFeather();
     let [a, b] = touches.values();
     pinch =
       hypot(a.clientX - b.clientX, a.clientY - b.clientY) *
@@ -484,6 +508,8 @@ canvas.onpointermove = (e) => {
     if (review) {
       review.angle = drag.angle - dx * 0.007;
       review.elevation = cl(drag.elev + dy * 0.006, review.jump ? 0.016 : 0.15, PI * 0.5);
+    } else if (selected.mode === 'flick' && !overview) {
+      moveFeather(e);
     } else if (overview) {
       wideAngle = drag.angle - dx * 0.006;
       wideElev = cl(drag.elev + dy * 0.004, 0.44, 1.45);
@@ -494,10 +520,12 @@ canvas.onpointermove = (e) => {
   }
 };
 canvas.onpointercancel = (e) => {
+  releaseFeather();
   touches.delete(e.pointerId);
   drag = null;
 };
 canvas.onpointerup = (e) => {
+  releaseFeather();
   touches.delete(e.pointerId);
   let click = drag && !drag.moved;
   drag = null;
@@ -540,7 +568,7 @@ canvas.onpointerup = (e) => {
       return doAction('knock', prop);
   }
   for (const spot of shelfSpots) {
-    if (spot.shelf.visible && ray.intersectObject(spot.shelf, true).some(h => h.object.castShadow)) {
+    if (spot.shelf.visible && ray.intersectObject(spot.shelf, true).some((h) => h.object.castShadow)) {
       return doAction('shelf', spot);
     }
   }
@@ -597,7 +625,10 @@ if (location.protocol === 'file:') {
   }
 }
 const replayKind = new URLSearchParams(location.search).get('replay');
-if (replayKind && Array.from(document.querySelectorAll('[data-pass]')).some(b => b.dataset.pass === replayKind)) {
+if (
+  replayKind &&
+  Array.from(document.querySelectorAll('[data-pass]')).some((b) => b.dataset.pass === replayKind)
+) {
   beginReview(replayKind);
 }
 requestAnimationFrame((ms) => {

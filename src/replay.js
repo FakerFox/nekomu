@@ -192,9 +192,18 @@ function recordPass(kind) {
 }
 function beginReview(kind) {
   if (!review) {
-    let saved = [...cats.map((c) => c.root), ...shelfProps.map(p => p.world), ball, mouseToy, ballAO, visitor, mark, food, markers].map(
-      (o) => [o, o.visible],
-    );
+    let saved = [
+      ...cats.map((c) => c.root),
+      ...shelfProps.map((p) => p.world),
+      wandRig,
+      ball,
+      mouseToy,
+      ballAO,
+      visitor,
+      mark,
+      food,
+      markers,
+    ].map((o) => [o, o.visible]);
     for (let [o] of saved) o.visible = false;
     review = {
       saved,

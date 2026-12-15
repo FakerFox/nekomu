@@ -566,6 +566,60 @@ aside {
 .review .inReview:not([hidden]) {
   display: flex;
 }
+#hindReadout {
+  position: fixed;
+  z-index: 1;
+  left: 18px;
+  bottom: 24px;
+  pointer-events: none;
+  background: #213f4bea;
+  color: white;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 22px;
+  gap: 15px;
+  padding: 9px 16px;
+  white-space: nowrap;
+}
+#hindReadout span:not(:last-child)::before {
+  content: '';
+  display: inline-block;
+  background: #ffd25e;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+#hindReadout span:nth-child(2)::before {
+  background: #60ddf7;
+}
+#hindReadout output {
+  display: inline-block;
+  min-width: 3.2em;
+}
+#footState:empty {
+  display: none;
+}
+@media (max-width: 1150px) {
+  #hindReadout {
+    bottom: max(126px, calc(env(safe-area-inset-bottom) + 112px));
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px 10px;
+    font-size: 12px;
+    gap: 9px;
+  }
+}
+@media (max-width: 790px) {
+  #hindReadout {
+    bottom: max(103px, calc(env(safe-area-inset-bottom) + 98px));
+  }
+}
+@media (max-height: 530px) {
+  #hindReadout {
+    bottom: 78px;
+  }
+}
 #track {
   position: fixed;
   inset: 0;

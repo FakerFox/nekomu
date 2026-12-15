@@ -118,6 +118,7 @@ function recordPass(kind) {
         act(c, kind, kind === 'wash' ? 4.7 : 3.65);
       } else if (kind === 'gait') {
         walker(c, -2.36, -0.45, PI / 2);
+        c.nature = 0.54 / 0.466;
         go(c, V(2.1, 0, 0));
       } else {
         walker(c, -1.27, -0.45, PI / 2);
@@ -349,6 +350,7 @@ function showReview(dt) {
   let overlay = $('track'),
     dots = $('dots').checked;
   const skeleton = $('hindBones').checked;
+  $('hindReadout').hidden = !skeleton || pair.length !== 1;
   overlay.hidden = !dots && !skeleton;
   if (overlay.hidden) return;
   if (overlay.width !== innerWidth * 2 || overlay.height !== innerHeight * 2) {
@@ -362,7 +364,7 @@ function showReview(dt) {
     for (let k = 0; k < pair.length; k++) {
       const cat = actors[k];
       const side = r.kind === 'scratch' || (r.kind !== 'wash' && sin(a - pair[k].yaw) >= 0) ? 1 : -1;
-      drawHind(ctx, cat, side);
+      drawHind(ctx, cat, side, pair.length === 1, r.kind === 'gait');
     }
   }
   if (!dots) return;
@@ -410,13 +412,19 @@ function showReview(dt) {
   }
 }
 // Use the rendered transforms, so scrubbing shows the actual joint centres.
-function drawHind(ctx, cat, side) {
+function drawHind(ctx, cat, side, readout, gait) {
   const base = side > 0 ? 18 : 14;
-  const points = joints[1].map((p, i) => {
-    const v = V(side * p.x, p.y, p.z)
-      .applyMatrix4(cat.m[base + i])
-      .applyMatrix4(cat.root.matrixWorld)
-      .project(camera);
+  const centers = joints[1].map((p, i) => V(side * p.x, p.y, p.z).applyMatrix4(cat.m[base + i]));
+  if (readout) {
+    // Measure before projection, including when the viewer orbits the rig.
+    const angle = (a, b, c) => Math.round((a.clone().sub(b).angleTo(c.clone().sub(b)) * 180) / PI) + '°';
+    const [hip, knee, hock, paw] = centers;
+    $('kneeAngle').textContent = angle(hip, knee, hock);
+    $('hockAngle').textContent = angle(knee, hock, paw);
+    $('footState').textContent = gait ? (paw.y <= 0.0191 ? '接地中' : '空中') : '';
+  }
+  const points = centers.map((v) => {
+    v.applyMatrix4(cat.root.matrixWorld).project(camera);
     return [((v.x + 1) * innerWidth) / 2, ((1 - v.y) * innerHeight) / 2];
   });
   ctx.save();

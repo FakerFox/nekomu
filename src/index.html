@@ -41,6 +41,11 @@
       ><output id="number">20匹</output>
     </section>
     <canvas id="track" class="inReview" hidden aria-hidden="true"></canvas>
+    <div id="hindReadout" class="inReview" hidden title="モデルの骨同士がなす角度（まっすぐ伸びた状態が180度）">
+      <span>膝 <output id="kneeAngle"></output></span>
+      <span>飛節 <output id="hockAngle"></output></span>
+      <span id="footState"></span>
+    </div>
     <div class="inReview glass" id="reviewTop">
       <button id="leaveReview" title="部屋に戻る（Esc）">‹　部屋に戻る</button>
       <div class="modes">

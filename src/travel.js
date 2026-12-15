@@ -43,7 +43,14 @@ function strideTick(c, dt, speed) {
   }
   let run = sm(1.03, 1.59, c.actual / c.size),
     trot = sm(0.65, 1.12, c.actual / c.size);
-  let L = 0.187 + 0.118 * sm(0.03, 0.32, v) + 0.052 * sm(0.31, 0.795, v) + 0.108 * trot + 0.225 * run;
+  let level = sm(0.2, 0.54, v) * (1 - trot);
+  let L =
+    0.187 +
+    0.118 * sm(0.03, 0.32, v) +
+    0.052 * sm(0.31, 0.795, v) +
+    0.108 * trot +
+    0.225 * run +
+    0.03 * level;
   let spin = min(2.7, abs(w) * (0.61 + 1.46 * c.pivot));
   let turning = sm(0.34, 1.96, abs(w));
   let hz = hypot(v / L, spin);
@@ -87,8 +94,8 @@ function strideTick(c, dt, speed) {
   c.angular = damp(c.angular || 0, w, 12, dt);
   // No resets on every change of pace. Each limb catches up gradually.
   let a = sm(0.25, 0.94, v);
-  let hindTime = mix(0.737, 0.561, a),
-    frontTime = mix(mix(0.731, 0.56, a), 0.633, turning);
+  let hindTime = mix(0.737, 0.561, a) - 0.05 * level,
+    frontTime = mix(mix(0.731, 0.56, a) - 0.044 * level, 0.633, turning);
   if (moving && c.gait === 0) {
     c.phase =
       abs(c.turnError) > 0.34
@@ -225,11 +232,11 @@ function strideTick(c, dt, speed) {
           ])
         : spline(u, [
             [0, 0, 0, 0],
-            [0.136, 0.056, 0.006, 0.404],
-            [0.33, 0.251, 0.018, 0.624],
-            [0.536, 0.577, 0.024, 0.393],
-            [0.78, 0.894, 0.014, 0.104],
-            [0.943, 0.993, 0.003, 0.014],
+            [0.136, 0.055, 0.005, 0.357],
+            [0.36, 0.289, 0.014, 0.47],
+            [0.545, 0.611, 0.017, 0.283],
+            [0.78, 0.928, 0.01, 0.045],
+            [0.923, 0.991, 0.002, 0.005],
             [1, 1, 0, 0],
           ]);
       let weight =
@@ -249,6 +256,7 @@ function strideTick(c, dt, speed) {
         airborne--;
         g.support.copy(g.target);
         g.heading = g.targetYaw;
+        g.contactPhase = phase;
         g.swing = 0;
         g.roll = 0;
       }
@@ -421,8 +429,10 @@ function walkJoints(c, i, foot, root, roll, action) {
     // Only the hip excursion depends on gait. Solve the entire hind
     // chain after combining terrain, turning, sprint and jump targets.
     let extension = cl((f + 0.121) / 0.111, -1, 1);
-    root.z += 0.012 * extension;
-    root.y += 0.004 * sw - 0.006 * extension * extension;
+    root.z += 0.003 * extension;
+    // Let the pelvis settle into the landing, then travel over the
+    // supporting toes. Avoid stretching a reaching leg to a hard stop.
+    root.y += 0.011 * stride - 0.0095 * max(0, extension) ** 2 + 0.003 * sw;
   }
   return { ankle, mid };
 }
@@ -441,12 +451,35 @@ function limbPoint(a, b, length, remaining, pole) {
     .addScaledVector(pole, sqrt(max(0, length * length - along * along)));
 }
 
-// The stifle is the forward bend hidden in the thigh. The visible rear
-// bend is the hock. Never solve the stifle from a heel pinned to the paw.
-function hindChain(hip, toe, side, sit, scratch, yaw) {
-  const femur = 0.098,
-    shank = 0.108,
-    metatarsus = 0.08;
+// Joint-centre lengths for the reference rig, in metres. The skin's
+// rest mesh includes fur and is not a measurement of the skeleton.
+const hindLengths = { femur: 0.09, shank: 0.096, metatarsus: 0.074 };
+
+// For a given hip-to-paw reach and difference between the two joint angles
+// the law of cosines determines the knee-to-paw distance. Keep the paw fixed
+// and let the knee begin extending before the hock during recovery.
+function walkingChord(d, step) {
+  const { femur: f, shank: b, metatarsus: m } = hindLengths;
+  const swing = step.swing;
+  const phase = fract(step.phase - (step.contactPhase ?? 0));
+  const diff =
+    swing > 0
+      ? spline(swing, [
+          [0, 6],
+          [0.26, 8],
+          [0.45, 3],
+          [0.7, -5],
+          [1, -2],
+        ])[0]
+      : -2 + 4 * sm(0.05, 0.33, phase) + 4 * sm(0.43, 0.62, phase);
+  const delta = (diff * PI) / 180;
+  const x = m + f * cos(delta),
+    y = f * sin(delta);
+  const a = atan2(y, x) + Math.acos(cl((x * x + y * y + b * b - d * d) / (2 * b * hypot(x, y)), -1, 1));
+  return sqrt(b * b + m * m - 2 * b * m * cos(a));
+}
+function hindChain(hip, toe, side, sit, scratch, yaw, step, walk, heel) {
+  const { femur, shank, metatarsus } = hindLengths;
   const reach = femur + shank + metatarsus - 0.002;
   let d = hip.distanceTo(toe);
   if (d > reach) {
@@ -455,8 +488,9 @@ function hindChain(hip, toe, side, sit, scratch, yaw) {
   }
   // Shortening the knee-to-toe chord folds the ankle. Keep it within
   // the triangle inequalities of BOTH joints, even during a transition.
-  let chord = 0.083 + 0.104 * sm(0.089, 0.289, d);
-  chord = mix(chord, 0.108, sit);
+  let chord = 0.076 + 0.093 * sm(0.081, 0.263, d);
+  if (walk > 0.001) chord = mix(chord, walkingChord(d, step), walk);
+  chord = mix(chord, 0.1, sit);
   chord = cl(
     chord,
     max(abs(d - femur), shank - metatarsus) + 0.001,
@@ -466,17 +500,14 @@ function hindChain(hip, toe, side, sit, scratch, yaw) {
   const mid = limbPoint(hip, toe, femur, chord, forward);
   const back = hip.clone().sub(mid).normalize();
   const ankle = limbPoint(mid, toe, shank, metatarsus, back);
-  if (scratch > 0.001) {
-    // In a seated scratch the foot rotates up past hip level. Guide the
-    // heel outside the flank, then solve the knee forward of the heel.
-    const out = V(side * 0.034, -0.011, -0.072).normalize();
+  if (heel) {
+    // Lift the thigh first and keep the hock below the raised toes.
     ankle
       .sub(toe)
-      .normalize()
-      .lerp(out, sm(0, 0.55, scratch))
+      .lerp(heel.sub(toe), sm(0, 0.54, scratch))
       .setLength(metatarsus)
       .add(toe);
-    const knee = V(side * (mix(0.085, 0.72, scratch) + 0.33 * hump(scratch)), -0.24 * scratch, 1);
+    const knee = V(side * (0.09 + 0.38 * scratch), scratch, 1 - 0.69 * scratch);
     mid.copy(limbPoint(hip, ankle, femur, shank, knee));
   }
   return { mid, ankle };

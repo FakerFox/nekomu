@@ -86,9 +86,37 @@ try {
     }
     return false;
   });
+  await page.locator('#hindReadout').waitFor({ state: 'visible' });
+  async function readLeg(frame) {
+    await seek(frame, 60);
+    const angles = await page.locator('#hindReadout output').allTextContents();
+    assert.equal(angles.length, 2);
+    for (const angle of angles) assert.match(angle, /^\d+°$/);
+    return angles.map(parseFloat);
+  }
+  // Shoulder contact and withdrawal within a single scratch. The foot
+  // swings about the hock with much less excursion at the knee.
+  const touch = await readLeg(54);
+  const away = await readLeg(59);
+  assert.ok(away[1] - touch[1] > 35);
+  assert.ok(Math.abs(away[0] - touch[0]) < 20);
+  await page.click('[data-pass="gait"]');
+  const support = await readLeg(42);
+  assert.equal(await page.innerText('#footState'), '接地中');
+  const push = await readLeg(56);
+  const swing = await readLeg(64);
+  assert.equal(await page.innerText('#footState'), '空中');
+  const contact = await readLeg(72);
+  assert.equal(await page.innerText('#footState'), '接地中');
+  for (const joint of [0, 1]) {
+    assert.ok(push[joint] > support[joint] + 10);
+    assert.ok(swing[joint] < 115 && swing[joint] > 80);
+    assert.ok(contact[joint] > 118 && contact[joint] < 150);
+  }
+  await page.click('#passTab');
+  await page.locator('#hindReadout').waitFor({ state: 'hidden' });
   await page.uncheck('#hindBones');
   await page.check('#dots');
-  await page.click('#passTab');
   assert.equal(await page.innerText('#demoPhase'), 'すれ違い');
   await page.keyboard.press('Escape');
   assert.equal(await page.innerText('#state'), '一時停止中');

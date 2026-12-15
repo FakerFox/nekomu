@@ -102,8 +102,9 @@ function pose(c, dt) {
     sm(0.55, 0.78, care) *
     (1 - sm(1.53, 1.71, care) * sm(2.02, 1.81, care)) *
     sm(c.timer - 0.38, c.timer - 0.61, care);
-  const scratchCycle = 35 * care + 0.66 * sin(6 * care);
+  const scratchCycle = 34 * care + 0.56 * sin(6 * care);
   const stroke = burst * sin(scratchCycle);
+  const tap = burst * (0.5 + 0.5 * cos(scratchCycle));
   let spar = mode === 'spar',
     action = interaction(c, age),
     duel = fade('duel', action?.warn || 0, 14);
@@ -323,9 +324,9 @@ function pose(c, dt) {
   const neckTurn = 0.34 * bend + 0.33 * look * lead;
   hp.x += 0.096 * sin(neckTurn);
   hp.z -= 0.115 * (1 - cos(neckTurn));
-  hp.x -= hand * 0.024 * scratch;
+  hp.x += hand * (0.012 - 0.006 * tap) * scratch;
   hp.z -= 0.038 * scratch;
-  hp.y += 0.006 * stroke * scratch;
+  hp.y += (0.004 * tap - 0.002 * stroke) * scratch;
   // The paw stays raised as the muzzle approaches, sweeps and withdraws.
   const brush = cos(sweepTime) * lick;
   const washPitch = 0.899 - 0.59 * high,
@@ -497,11 +498,26 @@ function pose(c, dt) {
         washing,
       );
     }
+    let heel;
     if (scratching > 0.001) {
-      const out = 0.054 + 0.019 * plump + 0.006 * (1 - burst * cos(scratchCycle));
-      toe.lerp(V(s * out, 0.203 + 0.018 * stroke, -0.006 + 0.007 * stroke), scratching);
-      toe.x += s * 0.026 * hump(scratching);
-      pawQ.slerp(rot(-0.45 - 0.18 * stroke, -s * 0.98, -s * 0.66), scratching);
+      // The thigh opens out. The hock makes a small loop, and the toes
+      // describe a much larger arc as the sole turns up towards the neck.
+      heel = V(
+        s * (0.094 + 0.014 * plump + 0.005 * stroke),
+        0.105 + 0.013 * tap - 0.006 * stroke,
+        0.007 + 0.008 * stroke,
+      );
+      const axis = V(
+        -s * (0.045 + 0.47 * tap),
+        0.67 + 0.27 * tap - 0.14 * stroke,
+        0.7 - 0.85 * tap + 0.14 * stroke,
+      ).setLength(hindLengths.metatarsus);
+      const lifted = heel.clone().add(axis);
+      toe.lerp(lifted, scratching);
+      toe.x += s * 0.04 * hump(scratching);
+      toe.z += 0.025 * hump(scratching);
+      heel.copy(toe).sub(V(0, -0.009, 0.073).lerp(axis, scratching).setLength(hindLengths.metatarsus));
+      pawQ.slerp(rot(-0.6 - 0.55 * tap + 0.14 * stroke, -s * (0.2 + 0.93 * tap), -s * 0.25), scratching);
     }
     let root = ref[0].clone().applyMatrix4(m[front ? 2 : 0]);
     let walkRoot = root.clone(),
@@ -577,16 +593,17 @@ function pose(c, dt) {
       root.x += 0.006 * s * scratching;
       root.z += 0.023 * scratching;
       root.y += 0.024 * scratching;
-      ({ mid, ankle } = hindChain(root, toe, s, sit, scratching, -bend + turnArc));
+      const walking = walkLoad * procedural * (1 - sm(0.66, 1.05, c.actual / c.size));
+      ({ mid, ankle } = hindChain(root, toe, s, sit, scratching, -bend + turnArc, g, walking, heel));
     } else if (J) {
       mid.lerp(jumpLeg.mid, jump);
       ankle.lerp(jumpLeg.ankle, jump);
     }
     ankle.lerp(spiral(front ? 0.102 : -0.135, s * 0.046, 0.04), curl);
     mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079), curl);
-    segment(m[b], ref[0], ref[1], root, mid, 1 + 0.14 * scratching);
-    segment(m[b + 1], ref[1], ref[2], mid, ankle, 1 + 0.36 * scratching);
-    segment(m[b + 2], ref[2], ref[3], ankle, toe, 1 + 0.13 * scratching);
+    segment(m[b], ref[0], ref[1], root, mid);
+    segment(m[b + 1], ref[1], ref[2], mid, ankle, 1 + 0.09 * scratching);
+    segment(m[b + 2], ref[2], ref[3], ankle, toe, 1 + 0.08 * scratching);
     pivot(m[b + 3], ref[3], toe, pawQ);
     let sh = c.paws[l];
     sh.position.set(toe.x, 0.004, toe.z + 0.004);

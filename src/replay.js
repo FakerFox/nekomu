@@ -12,6 +12,7 @@ const soloNames = {
   scratch: '背中をかく',
 };
 const isCare = (kind) => kind === 'wash' || kind === 'scratch';
+const isTurn = (kind) => kind === 'turn' || kind === 'corner';
 function soloPhase(c, kind, frame) {
   if (kind === 'gait') return frame < 136 ? '歩く' : c.actual < 1.55 ? '加速する' : '走る';
   if (isCare(kind)) {
@@ -170,6 +171,13 @@ function recordPass(kind) {
             phase: jump ? jumpPhase(c) : solo ? soloPhase(c, kind, i) : 'すれ違い',
             shadowY,
             air: c.mode === 'air',
+            feet: isTurn(kind)
+              ? c.ground.map((g) => {
+                  const pos = worldFoot(c, g.p.x, g.p.z);
+                  pos.y = g.p.y + 0.016;
+                  return { pos, air: !!g.air };
+                })
+              : null,
             pads: c.paws.map((o) => [o.position.x, o.position.z, o.material.opacity]),
           };
         }),
@@ -227,6 +235,7 @@ function beginReview(kind) {
   jumpBench.position.x = kind === 'up' ? 1.125 : -0.226;
   $('passModes').hidden = jump || solo;
   $('soloModes').hidden = !solo;
+  $('stepsOption').hidden = !isTurn(kind);
   $('soloTab').setAttribute('aria-pressed', solo);
   $('passTab').setAttribute('aria-pressed', !jump && !solo);
   $('overhead').textContent = jump || kind === 'gait' ? '真横に戻す' : care ? '斜めに戻す' : '真上に戻す';
@@ -295,7 +304,7 @@ function showReview(dt) {
   } else if (r.solo) {
     center = r.care
       ? V(0, 0.2, 0.01)
-      : V().lerpVectors(V(-0.025, 0, -0.107), pair[0].p, r.kind === 'corner' ? 0.86 : 0.63);
+      : V().lerpVectors(V(-0.025, 0, -0.025), pair[0].p, r.kind === 'corner' ? 0.86 : 0.74);
     if (!r.care) center.y = 0.158;
     dist =
       (r.care ? max(1.05, 1.14 / camera.aspect) : max(1.91, 1.875 / camera.aspect)) *
@@ -351,7 +360,9 @@ function showReview(dt) {
     dots = $('dots').checked;
   const skeleton = $('hindBones').checked;
   $('hindReadout').hidden = !skeleton || pair.length !== 1;
-  overlay.hidden = !dots && !skeleton;
+  const steps = isTurn(r.kind) && $('showSteps').checked;
+  $('contacts').hidden = !steps;
+  overlay.hidden = !dots && !skeleton && !steps;
   if (overlay.hidden) return;
   if (overlay.width !== innerWidth * 2 || overlay.height !== innerHeight * 2) {
     overlay.width = innerWidth * 2;
@@ -360,6 +371,7 @@ function showReview(dt) {
   let ctx = overlay.getContext('2d');
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.clearRect(0, 0, innerWidth, innerHeight);
+  if (steps) drawFootfalls(ctx, r.frames, idx);
   if (skeleton) {
     for (let k = 0; k < pair.length; k++) {
       const cat = actors[k];
@@ -368,6 +380,7 @@ function showReview(dt) {
     }
   }
   if (!dots) return;
+  if (steps) ctx.globalAlpha = 0.56;
   const traces = r.jump ? [17, 9] : r.kind === 'wash' ? [39, 13] : r.kind === 'scratch' ? [21, 2] : [0, 2];
   for (let k = 0; k < pair.length; k++) {
     let c = actors[k];
@@ -410,6 +423,51 @@ function showReview(dt) {
       ctx.stroke();
     }
   }
+  ctx.globalAlpha = 1;
+}
+// Project recorded world positions again on every seek or camera move.
+// A ring follows the swinging paw. A solid mark stays at the support.
+function drawFootfalls(ctx, frames, idx) {
+  const labels = $('contacts').children;
+  const p = V();
+  ctx.save();
+  for (const [i, foot] of frames[idx][0].feet.entries()) {
+    const color = i < 2 ? '#177467' : '#b44323';
+    const label = labels[i ^ 1]; // rig order is right, left for each pair
+    label.dataset.air = foot.air;
+    label.setAttribute('aria-label', label.textContent + (foot.air ? ' 空中' : ' 接地'));
+    let trail = false;
+    for (let j = max(0, idx - 36); j <= idx; j++) {
+      const step = frames[j][0].feet[i];
+      const here = j === idx;
+      const lifted = j < idx && !step.air && frames[j + 1][0].feet[i].air;
+      if (!here && !lifted && !step.air) continue;
+      p.copy(step.pos).project(camera);
+      const x = ((p.x + 1) * innerWidth) / 2,
+        y = ((1 - p.y) * innerHeight) / 2;
+      if (step.air && trail) {
+        ctx.lineTo(x, y);
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.55 * (1 - (idx - j) / 37);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      if (lifted || here) {
+        ctx.beginPath();
+        ctx.arc(x, y, here ? 6 : 4, 0, TAU);
+        ctx.globalAlpha = here ? 1 : 0.5 * (1 - (idx - j) / 37);
+        ctx.fillStyle = here && step.air ? '#fffbf1' : color;
+        ctx.fill();
+        ctx.lineWidth = here && step.air ? 3 : 1.7;
+        ctx.strokeStyle = here && step.air ? color : '#fffbf1';
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      trail = lifted || step.air;
+    }
+  }
+  ctx.restore();
 }
 // Use the rendered transforms, so scrubbing shows the actual joint centres.
 function drawHind(ctx, cat, side, readout, gait) {

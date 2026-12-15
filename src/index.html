@@ -70,8 +70,13 @@
         <b id="demoPhase">飛び乗り</b
         ><label
           ><input type="checkbox" id="dots" checked /><span id="legend"><i></i>肩　<i></i>腰</span></label
+          ><label id="stepsOption" hidden title="足跡と、足が床を離れるタイミングを表示"><input type="checkbox" id="showSteps" checked />足跡</label
         ><label title="股関節・膝・飛節・足先を線で結ぶ"><input type="checkbox" id="hindBones" />後ろ足の骨格</label>
       </div>
+        <div id="contacts" hidden>
+          <span>左前</span><span>右前</span><span>左後</span><span>右後</span>
+          <small>● 接地　○ 空中</small>
+        </div>
       <div class="reviewLine">
         <button id="demoPlay">一時停止</button
         ><input type="range" id="scrub" min="0" value="0" aria-label="再生位置" /><output

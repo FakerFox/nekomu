@@ -33,6 +33,59 @@ function spline(t, keys) {
     return v + (b[k] - v) * u * u * (3 - 2 * u) + u * (1 - u) * ((1 - u) * m0 - u * m1);
   });
 }
+// A pivot carries the shoulders much farther than the pelvis. Pick a
+// support exchange for each pair using the actual planted positions.
+// The foot already in the air finishes its step before its mate can lift.
+function turnFoot(c, first) {
+  const front = first === 0,
+    direction = Math.sign(c.turnError || c.yawRate);
+  const pair = c.ground;
+  if (pair[first].air || pair[first + 1].air) return -1;
+  let best = -1,
+    score = 1;
+  for (let i = first; i < first + 2; i++) {
+    const foot = pair[i],
+      mate = pair[i ^ 1],
+      home = neutral(i);
+    const q = localFoot(c, foot.support);
+    const back = home.z - q.z,
+      lag = direction * (home.x - q.x);
+    const twist = abs(ang(c.dir - foot.heading));
+    if (abs(c.turnError) < 0.14 && back < 0.086 && abs(lag) < 0.078) continue;
+    const inside = home.x * direction > 0;
+    // Let the new contact take weight. In a tight turn the forelegs
+    // reach across one another, while a hind paw can stay down for longer.
+    if (foot.hold < (front ? 0.14 : 0.19) || mate.hold < (front ? 0.028 : 0.043)) continue;
+    const nextX = q.x - 0.1 * c.yawRate * (q.z + c.pivot);
+    const need = front
+      ? max(lag / 0.024, back / 0.064, twist / 0.54, inside && abs(c.turnError) > 0.56 ? 1.05 : 0)
+      : max(
+          back / 0.068,
+          abs(lag) / 0.067,
+          twist / 0.82,
+          -back / 0.118,
+          (abs(home.x) - Math.sign(home.x) * nextX) / 0.046,
+        );
+    if (need <= 1) continue;
+    const priority = need + min(0.8, foot.hold) * 0.5;
+    if (priority > score) {
+      score = priority;
+      best = i;
+    }
+  }
+  return best;
+}
+// On exit, infer the next beat from the more trailing planted hind paw.
+// Offset the feet first, then let the spine catch up over several frames.
+function resumeWalk(c, length, duty) {
+  let next = 2;
+  const [, , a, b] = c.ground;
+  if (a.air || (!b.air && b.p.z < a.p.z)) next = 3;
+  const left = cl((c.ground[next].p.z + 0.222) / length, 0, 0.43);
+  const desired = duty - left - (next === 3 ? 0.5 : 0);
+  c.footOffset = fract(desired - c.phase + 0.5) - 0.5;
+  for (const foot of c.ground) foot.unset = true;
+}
 function strideTick(c, dt, speed) {
   let v = speed / c.size,
     w = ang(c.dir - (c.lastDir ?? c.dir)) / dt;
@@ -51,7 +104,7 @@ function strideTick(c, dt, speed) {
     0.108 * trot +
     0.225 * run +
     0.03 * level;
-  let spin = min(2.7, abs(w) * (0.61 + 1.46 * c.pivot));
+  let spin = min(2.3, abs(w) * (0.43 + 1.26 * c.pivot));
   let turning = sm(0.34, 1.96, abs(w));
   let hz = hypot(v / L, spin);
   c.stepLength = L;
@@ -80,9 +133,12 @@ function strideTick(c, dt, speed) {
   let phaseLag = mix(0.222 - 0.032 * sm(0.28, 0.664, v), 0.438, trot),
     last = c.ground;
   if (!last || special || c.ground.some((g) => !g.air && range(g.support, c.p) > 0.57 * c.size)) {
+    c.footOffset = 0;
+    c.wasTurning = false;
+    c.turnRecovery = false;
     c.ground = Array.from({ length: 4 }, (_, l) => {
       let p = neutral(l);
-      return { support: worldFoot(c, p.x, p.z), heading: c.dir, p, roll: 0, swing: 0, phase: 0 };
+      return { support: worldFoot(c, p.x, p.z), heading: c.dir, p, roll: 0, swing: 0, phase: 0, hold: 1 };
     });
     c.gait = last && moving ? 1 : 0;
     c.idleFor = 0;
@@ -113,11 +169,15 @@ function strideTick(c, dt, speed) {
     c.phase = fract(c.phase + hz * dt);
   }
   if (run >= 0.999) {
+    c.wasTurning = false;
+    c.footOffset = 0;
+    c.turnRecovery = false;
     for (let i = 0; i < 4; i++) {
       let g = c.ground[i];
       g.p = neutral(i);
       g.support = worldFoot(c, g.p.x, g.p.z);
       g.heading = c.dir;
+      g.hold = 1;
       g.yaw = 0;
       g.air = false;
       g.unset = true;
@@ -128,12 +188,27 @@ function strideTick(c, dt, speed) {
   let airborne = c.ground.reduce((n, g) => n + (g.air ? 1 : 0), 0);
   let settling = airborne > 0;
   const turningStep = abs(c.turnError) > 0.28 || turning > 0.2;
+  if (!turningStep && c.wasTurning && moving) resumeWalk(c, L, hindTime);
+  c.wasTurning = turningStep;
+  if (c.footOffset) {
+    const adjust = cl(c.footOffset, -0.78 * hz * dt, 1.22 * hz * dt);
+    c.phase = fract(c.phase + adjust);
+    c.footOffset -= adjust;
+  }
+  // A stride-clock tick can fall immediately after a turn-induced
+  // touchdown. Check support before taking it for the rest of this walk.
+  if (turningStep) c.turnRecovery = true;
+  else if (!c.gait) c.turnRecovery = false;
+  for (const g of c.ground) g.hold = g.air ? 0 : (g.hold ?? 1) + dt;
+  const foreStep = turningStep ? turnFoot(c, 0) : -1;
+  const hindStep = turningStep ? turnFoot(c, 2) : -1;
+  const exchange = turningStep || (c.turnRecovery && trot < 0.3);
   for (let i = 0; i < 4; i++) {
     let front = i < 2,
       sign = i % 2 ? 1 : -1,
       g = c.ground[i],
       home = neutral(i);
-    let phase = fract(c.phase + (i % 2 ? 0.5 : 0) - (front ? phaseLag : 0));
+    let phase = fract(c.phase + (c.footOffset || 0) + (i % 2 ? 0.5 : 0) - (front ? phaseLag : 0));
     let duty = front ? frontTime : hindTime;
     let prev = g.phase;
     if (g.unset) {
@@ -141,35 +216,45 @@ function strideTick(c, dt, speed) {
       g.unset = false;
     }
     g.phase = phase;
-    let rate = max(0.83, hz, moving ? 2.36 * sm(0.22, 1.1, abs(c.turnError)) : 0);
+    let rate = max(0.83, hz, moving ? 1.74 * sm(0.22, 1.1, abs(c.turnError)) : 0);
     let start = (prev < duty && phase >= duty) || (phase >= duty && phase < duty + 0.028);
     let q = localFoot(c, g.support);
     g.heading ??= c.dir;
     let offset = q.distanceTo(home);
     let other = c.ground[i ^ 1];
-    let blocked = turningStep && (other.air || airborne >= 2);
-    let lag = Math.sign(c.turnError) * (home.x - q.x);
-    let behind = lag > 0.039;
-    let trailing = turningStep && (front ? behind || offset > 0.119 : offset > 0.104 || sign * q.x < -0.011);
+    let blocked = exchange && (other.air || airborne >= 2 || g.hold < 0.135 || other.hold < 0.026);
+    if (turningStep) {
+      start = i === foreStep || i === hindStep;
+      // Leave a short period of diagonal support. Avoid picking up both
+      // paws on the same side together when there is still room to wait.
+      const same = c.ground[i ^ 2];
+      if (same.air && same.u < (front ? 0.58 : 0.67) && offset < (front ? 0.142 : 0.086)) blocked = true;
+    } else if (exchange) {
+      const trailing = q.z < home.z - 0.124;
+      start = trailing || (start && g.hold > other.hold && q.z < home.z - 0.012);
+    } else {
+      start ||= (q.z < home.z - 0.131 && phase > duty - 0.11) || offset > 0.158;
+    }
     let settlingStep = !moving && !settling && c.idleFor > 0.065 && q.distanceTo(home) > 0.045;
-    if (
-      !g.air &&
-      !blocked &&
-      (settlingStep ||
-        (moving && (start || trailing || (q.z < home.z - 0.131 && phase > duty - 0.11) || offset > 0.158)))
-    ) {
+    if (!g.air && !blocked && (settlingStep || (moving && start))) {
       g.air = true;
       airborne++;
       g.u = 0;
       g.liftOff = g.support.clone();
       g.settle = settlingStep;
       settling = true;
-      g.duration = settlingStep ? 0.164 : cl((1 - duty) / rate, 0.116, 0.34);
+      g.duration = settlingStep
+        ? 0.164
+        : turningStep
+          ? front
+            ? 0.192
+            : 0.166
+          : cl((1 - duty) / rate, 0.116, 0.34);
       g.target = g.support.clone();
       g.targetYaw = g.heading;
     }
     if (g.air) {
-      if (turningStep && front && !g.settle) g.duration = min(g.duration, 0.123);
+      if (turningStep && !g.settle) g.duration = min(g.duration, 0.205);
       g.u = min(1, g.u + dt / g.duration);
       let left = g.duration * (1 - g.u),
         period = 1 / rate;
@@ -177,7 +262,8 @@ function strideTick(c, dt, speed) {
         px = sign * mix(front ? 0.037 : 0.043, front ? 0.027 : 0.032, sm(0.12, 0.43, v));
       let aheadDist = min(0.137, 0.5 * duty * period * v);
       let prediction = mix(c.angular, c.yawRate, 0.69) * (left + 0.35 * duty * period);
-      let rotLead = Math.sign(c.turnError) * min(abs(c.turnError), front ? 0.59 : 0.77, abs(prediction));
+      if (turningStep) prediction = mix(abs(c.yawRate), 2.38, 0.65) * (left + (front ? 0.118 : 0.12));
+      let rotLead = Math.sign(c.turnError) * min(abs(c.turnError), front ? 0.76 : 0.86, abs(prediction));
       // Shift future contacts only. A loaded paw keeps its world position.
       let width = front ? c.shoulderX : c.hipX;
       let drift = cl((c.slipRate * min(left + 0.22 * duty * period, 0.275)) / c.size, -0.041, 0.041);
@@ -186,18 +272,18 @@ function strideTick(c, dt, speed) {
       if (front && turningStep) {
         // Close the inside step, reaching past it with the outer foot.
         // Leave room for the other paw, especially during a crossover.
-        const step = -sign * Math.sign(c.turnError) * 0.025 * sm(0.22, 0.94, abs(c.turnError));
-        dest.x += c.size * step * sin(c.dir);
-        dest.z += c.size * step * cos(c.dir);
+        const step = -sign * Math.sign(c.turnError) * 0.033 * sm(0.13, 0.85, abs(c.turnError));
+        dest.x += c.size * step * sin(c.dir + rotLead);
+        dest.z += c.size * step * cos(c.dir + rotLead);
       }
       let course = c.dir + rotLead * 0.5;
       let forward = speed * left + c.size * aheadDist;
       let radius = c.size * c.pivot;
       dest.x += sin(course) * forward + radius * (sin(c.dir + rotLead) - sin(c.dir));
       dest.z += cos(course) * forward + radius * (cos(c.dir + rotLead) - cos(c.dir));
-      if (front && turningStep && !other.air) {
+      if (turningStep && !other.air) {
         const gap = localFoot(c, dest).sub(localFoot(c, other.support));
-        if (abs(gap.z) < 0.05 && sign * gap.x < 0.049) {
+        if (abs(gap.z) < 0.05 && abs(gap.x) < 0.049) {
           const reach = (sign * 0.049 - gap.x) * c.size;
           dest.x += reach * cos(c.dir);
           dest.z -= reach * sin(c.dir);
@@ -245,14 +331,15 @@ function strideTick(c, dt, speed) {
       g.yaw = ang(g.heading + ang(g.targetYaw - g.heading) * travel - c.dir);
       g.p.x += sign * (front ? 0.004 : 0.012) * hump(u);
       g.p.y = max(0, height * weight);
-      if (front && turningStep && !other.air) {
+      if (turningStep && !other.air) {
         const clearance = sm(0.067, 0.028, g.p.distanceTo(localFoot(c, other.support)));
-        g.p.y += 0.039 * clearance * hump(u);
+        g.p.y += (front ? 0.039 : 0.029) * clearance * hump(u);
       }
       g.roll = roll * weight;
       g.swing = u;
       if (u >= 1) {
         g.air = false;
+        g.hold = 0;
         airborne--;
         g.support.copy(g.target);
         g.heading = g.targetYaw;

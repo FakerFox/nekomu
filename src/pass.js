@@ -224,11 +224,11 @@ function steerBody(c, dt, want, drive, dist) {
       let g = c.ground[i];
       if (!g.air || g.u < 0.24) {
         const lag = Math.sign(intended) * ((i ? 0.037 : -0.037) - g.p.x);
-        load = max(load, sm(0.024, 0.084, lag));
+        load = max(load, sm(0.039, 0.112, lag));
       }
     }
   }
-  const rate = damp(c.yawRate, intended * (1 - 0.9 * load), 12 + 12 * load, dt);
+  const rate = damp(c.yawRate, intended * (1 - 0.86 * load), 10 + 11 * load, dt);
   const delta = error * rate > 0 ? Math.sign(error) * min(abs(error), abs(rate * dt)) : 0;
   const old = c.dir;
   c.dir += delta;
@@ -239,7 +239,8 @@ function steerBody(c, dt, want, drive, dist) {
   const bend = cl(0.32 * error + 0.081 * c.yawRate, -0.5, 0.5);
   c.bendYaw = damp(c.bendYaw, bend * free, 10, dt);
   const room = c.mode === 'manual' ? 1 : sm(0.12, 0.48, dist);
-  c.pivot = drive && !c.flight && !c.place ? 0.109 * sm(0.22, 1.62, abs(error)) * room : 0;
+  c.pivot =
+    drive && !c.flight && !c.place ? 0.109 * sm(0.12, 1.32, abs(error) + 0.55 * abs(c.bendYaw)) * room : 0;
   if (c.pivot && delta) {
     const r = c.pivot * c.size;
     c.p.x += r * (sin(c.dir) - sin(old));

@@ -71,6 +71,26 @@ try {
     assert.equal(await page.innerText('#demoPhase'), text);
   }
   await page.uncheck('#dots');
+  await page.click('[data-pass="turn"]');
+  const contacts = page.locator('#contacts span');
+  const inAir = () =>
+    contacts.evaluateAll((nodes) =>
+      nodes.filter((node) => node.dataset.air === 'true').map((node) => node.textContent),
+    );
+  await seek(71, 60);
+  assert.deepEqual(await inAir(), ['右前']);
+  await seek(84, 60);
+  assert.deepEqual(await inAir(), ['左前']);
+  await page.uncheck('#showSteps');
+  await page.locator('#contacts').waitFor({ state: 'hidden' });
+  await page.check('#showSteps');
+  await page.click('[data-pass="corner"]');
+  await seek(77, 60);
+  assert.deepEqual(await inAir(), ['右前', '右後']);
+  await page.click('[data-pass="scratch"]');
+  await seek(105, 60);
+  assert.equal(await page.isVisible('#stepsOption'), false);
+  assert.equal(await page.isVisible('#contacts'), false);
   await page.check('#hindBones');
   await page.waitForFunction(() => {
     const canvas = document.querySelector('#track');

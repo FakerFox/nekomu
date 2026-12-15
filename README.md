@@ -1,10 +1,18 @@
 # nekomu
 
+[ブラウザーでシミュレーターを開く](https://espresso3389.github.io/nekomu/)
+
 こむぎと仲間たちが自由に過ごす部屋を、ブラウザーで観察できる猫のシミュレーターです。1匹から20匹まで、猫の数を変えられます。猫の体、家具、小物は Three.js で生成しています。
 
 「動きを見る」で飛び乗りを選ぶと、前足と後ろ足の軌跡が表示されます。後ろ足がまだ床を押している間に、前足がどこまで上がるかをコマ送りで観察できます。[動きの研究ノート](docs/motion-notes.md)には、実写から読み取ったこと、検証中の仮説、実装上の判断を記録しています。
 
-## 起動
+## GitHub Pages への公開
+
+`main` にプッシュすると、[公開ワークフロー](.github/workflows/pages.yml) が `npm ci` と `npm test` を実行します。`npm test` でビルドとテストが成功すると、生成された `dist/nekomu.html` をサイトの `index.html` として公開します。
+
+公開状況は [Actions の実行履歴](https://github.com/espresso3389/nekomu/actions/workflows/pages.yml) で確認できます。手動で再公開するには同じ画面で「Run workflow」を開き、`main` を選びます。
+
+## ローカルでの起動
 
 Node.js 20 以上と npm を使います。
 

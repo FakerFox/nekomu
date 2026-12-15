@@ -553,6 +553,48 @@ aside {
 #demo:hover {
   background: #e8bf96;
 }
+.notesLink {
+  color: #754022;
+  font-weight: 700;
+}
+.glass.notesLink {
+  position: fixed;
+  top: 82px;
+  right: 26px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 22px;
+  padding: 9px 14px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.glass.notesLink svg {
+  width: 18px;
+  height: 18px;
+}
+.notesLink:hover {
+  color: #ac4920;
+  background: #fffaf0;
+}
+@media (max-width: 1120px) {
+  .glass.notesLink { top: 73px; right: 12px; }
+}
+@media (max-width: 949px), (max-height: 530px) {
+  .glass.notesLink {
+    top: auto;
+    bottom: 137px;
+    font-size: 12px;
+    padding: 7px 12px;
+  }
+}
+@media (max-height: 500px) {
+  .glass.notesLink { bottom: 65px; }
+}
+@media (max-width: 670px) and (max-height: 500px) {
+  .glass.notesLink { bottom: 96px; }
+}
+.review .glass.notesLink,
 .inReview,
 .review header,
 .review nav,

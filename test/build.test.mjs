@@ -6,11 +6,12 @@ import { Script } from 'node:vm';
 const root = new URL('../', import.meta.url);
 const html = readFileSync(new URL('dist/nekomu.html', root), 'utf8');
 
-test('the standalone document contains the renderer, styles and Three.js notice', () => {
+test('the standalone document contains the renderer, styles and both license notices', () => {
   assert.doesNotMatch(html, /<!--APP-->|\/\* STYLES \*\//);
   assert.doesNotMatch(html, /<(script|link|img)\b[^>]*\b(src|href)=/i);
   assert.match(html, /<style>[\s\S]*?body\s*\{/);
   assert.match(html, /three\.js authors/);
+  assert.ok(html.includes(readFileSync(new URL('LICENSE', root), 'utf8')));
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length > 0);
   for (const [, script] of scripts) new Script(script);

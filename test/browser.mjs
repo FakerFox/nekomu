@@ -168,6 +168,23 @@ try {
   await waitForState('前足のお手入れ');
   await page.click('#scratch');
   await waitForState('背中をかいています');
+  assert.match(await page.getAttribute('.glass.notesLink', 'href'), /github\.io\/nekomu\/notes\/$/);
+
+  const notebook = new URL('../dist/site/notes/index.html', import.meta.url);
+  await page.goto(notebook.href + '#film-hind');
+  assert.ok(await page.isVisible('#film-hind .cover'));
+  assert.equal(await page.locator('.film:visible').count(), 1);
+  await page.click('#G02 + .shortcuts a[href="#film-hind"]');
+  await page.waitForFunction(() => {
+    const video = document.querySelector('#film-hind video');
+    return video.videoWidth > 0 && video.currentTime >= 7.2 && !video.paused;
+  });
+  await page.click('.choice[href="#film-turn"]');
+  assert.ok(await page.locator('#film-hind video').evaluate(video => video.paused));
+  await page.click('#film-turn .details a[href="#T01"]');
+  assert.ok(await page.locator('#T01').evaluate(el => el.getBoundingClientRect().top < 140));
+  await page.goto(new URL('../dist/nekomu.html?replay=turn', import.meta.url).href);
+  await page.waitForSelector('body.review #leaveReview');
   assert.deepEqual(errors, []);
   console.log('Offline browser checks passed.');
 } finally {

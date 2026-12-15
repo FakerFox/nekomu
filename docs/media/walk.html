@@ -1,0 +1,126 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>こむぎの歩き方 ｜ 歩行の比較</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fcfbf8;color:#342f29;font-family:"Yu Gothic UI","Hiragino Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;line-height:1.6}main{max-width:1240px;margin:auto;padding:clamp(20px,4vw,55px) clamp(12px,3.6vw,46px)}
+header,nav,.controls,.tools,.switch,.label,.rate,.note{display:flex;align-items:center}header,nav,.label{justify-content:space-between;gap:8px}header{padding-bottom:23px;border-bottom:1px solid #ddd7cc}h1{font-size:clamp(24px,3vw,35px);margin:0;letter-spacing:.045em;font-weight:700}header svg{width:39px;vertical-align:middle;margin-right:12px;transform:translateY(-3px)}header span,small{font-size:13px;color:#736a5f;font-weight:500}
+button{border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;line-height:1.5;padding:8px 14px;border-radius:24px;white-space:nowrap}
+button:hover{background:#e6e0d8}button:focus-visible,input:focus-visible{outline:3px solid #b28049;outline-offset:3px}
+nav{padding:22px 0 18px;font-size:14px;font-weight:600}.switch,.rate{gap:3px;background:#eeeae3;border-radius:28px;padding:4px}
+button[aria-pressed=true]{background:#3e3731;color:#fff}
+label{display:flex;align-items:center;gap:7px;cursor:pointer;color:#655d51;font-weight:500}input{accent-color:#504235;cursor:pointer}input[type=checkbox]{width:17px;height:17px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+article{position:relative;isolation:isolate;overflow:hidden;background:#f7f3ea;border-radius:17px;border:1px solid #e7dfd2;--ink:#a64622}
+article:nth-child(2){--ink:#146659}
+canvas{display:block;width:100%;height:auto;cursor:pointer}
+.label{position:absolute;top:0;left:0;right:0;padding:15px 18px;pointer-events:none}
+b{font-weight:700}.label b{background:var(--ink);color:white;border-radius:8px;font-size:14px;letter-spacing:.05em;padding:4px 12px}
+.label span{font-size:14px;font-weight:600;color:var(--ink)}
+.controls{gap:16px;padding:18px 0 23px;border-bottom:1px solid #ddd7cc}
+.tools{gap:5px}.tools button{padding:0;width:36px;height:36px;display:grid;place-items:center}.tools button#play{background:#3e3731;color:white;width:44px;height:44px}.tools #play:hover{background:#674a34}
+.tools svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#bar{min-width:40px;flex:1}.rate{font-size:13px;font-weight:600}.rate button{padding:6px 11px}
+output{font-size:13px;color:#615a51;white-space:nowrap}.note{align-items:flex-start;gap:24px;margin:23px 0 18px}h2{font-size:18px;min-width:10em;margin:0;line-height:1.7}p{margin:0;font-size:15.5px;line-height:1.9;color:#514941}
+small{display:block;font-size:12px;line-height:1.85}
+@media(max-width:810px){header{padding-bottom:12px}header span{font-size:11px}header svg{width:31px}.note{display:block}h2{margin-bottom:6px}section{gap:8px}.controls{gap:9px}.label{padding:9px}.label b,.label span{font-size:12px}nav{padding:13px 0}.tools{gap:0}}
+@media(max-width:645px){main{max-width:495px;padding-top:13px}section{grid-template-columns:1fr}article{border-radius:12px}article canvas{margin:-4% 0 -1%}header svg{width:27px;margin-right:6px}header span{white-space:nowrap;text-align:right}header span em{display:none}nav{font-size:12px;gap:0}.switch button{padding:7px 10px}.controls{flex-wrap:wrap;padding:10px 0 13px;justify-content:space-between;row-gap:2px}#bar{order:-1;min-width:100%;margin:4px auto 10px}output{font-size:11px}.rate button{font-size:11px;padding:5px 8px}.tools button{width:29px;height:33px}.tools button#play{width:36px;height:36px}.note{margin:12px 0}p{font-size:14px}h2{font-size:16px}.label b{padding:3px 9px}.label span{padding-right:3px}.switch{gap:1px}input[type=checkbox]{width:15px;height:15px;margin:0}}
+@media(max-width:370px){.switch button{padding:6px}.rate button{padding:4px 6px}output{font-size:10px}h1{font-size:21px}}
+</style></head><body><main><a style="font-size:14px;text-decoration:none;color:#126b5d" href="../#W01">← 研究ノートに戻る</a>
+<header><h1><svg viewBox="0 0 44 44" fill="#d28a4d" stroke="#784b2d" stroke-width="1.9" stroke-linecap="round"><path d="M6 23q-3-9 0-16l10 6q6-2 12 0l10-6q3 7 0 16C45 45-1 45 6 23Z"/><path fill="#fff2dc" stroke="none" d="M6 31q13-2 16-10 3 8 16 10-15 15-32 0"/><path d="M17 14l1 4m4-5v5m5-4-1 4M10 24l5 1m14 0 5-1m-14 4h4l-2 2z"/></svg>初期の歩行比較</h1><span><em style="font-style:normal">横から見る歩行比較　／　</em>秒速39 cm</span></header>
+<nav><div class="switch">
+<button data-key="1">足の軌道</button><button data-key="0">歩き出し</button><button data-key="2">首のライン</button>
+</div><label><input id="guide" type="checkbox" checked>目印を表示</label></nav>
+<section>
+<article><canvas width="896" height="560" aria-label="旧版の歩行"></canvas><div class="label"><b>旧版</b><span></span></div></article>
+<article><canvas width="896" height="560" aria-label="試作の歩行"></canvas><div class="label"><b>試作</b><span></span></div></article>
+</section>
+<div class="controls">
+<div class="tools">
+<button id="prev" title="1コマ戻す（←）" aria-label="1コマ戻す"><svg viewBox="0 0 24 24"><path d="M6 5v14m12-13-9 6 9 6z"/></svg></button>
+<button id="play" title="再生と一時停止（スペース）"><svg viewBox="0 0 24 24"><path id="glyph"/></svg></button>
+<button id="next" title="1コマ進む（→）" aria-label="1コマ進む"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 6l9 6-9 6z"/></svg></button>
+</div>
+<input id="bar" type="range" min="0" max="47" value="4" aria-label="表示するコマ">
+<output id="count"></output>
+<div class="rate"><button data-rate=".25">0.25×</button><button data-rate=".5">0.5×</button><button data-rate="1">1×</button></div>
+</div>
+<div class="note"><h2></h2><p id="text"></p></div>
+<small id="sub"></small></main>
+<script src="walk-frames.js"></script>
+<script>
+
+const $=q=>document.querySelector(q),all=q=>Array.from(document.querySelectorAll(q))
+const observations=[
+['後ろ足が残る時間','旧版では手前の後ろ足が約0.65秒間、床に残ります。胴が先に進み、脚が後ろに引き伸ばされます。試作では、この足から小さく踏み出して、続く数歩で歩幅を広げています。','丸印は手前の後ろ足の中心です。静止から同じ加速条件で、最初の1.4秒間を並べています。'],
+['どれだけ足を上げるか','旧版は手首を折るのと同時に足全体も持ち上がり、足先が高い弧を描きます。試作では手首の曲げと持ち上げを抑え、床の近くを通して前に出します。','点線は胴体の位置をそろえたときの手前の前足の軌道です。数値は接地時を基準にした前足の中心の最大上昇量です。'],
+['肩から耳の後ろへ','旧版では首の後ろに段差があり、足を浮かせたときに肩甲骨の上部も持ち上がります。試作では後頭部まで首の表面をつなぎ、前足で体重を受けるときに肩甲骨の上部が上がるようにしました。','丸印は手前の肩甲骨の上部を動かす点です。肩と頭がわずかにずれて上下する様子にも注目してください。']
+]
+let mode=1,index=4,rate=.25,playing=false,lengthNow=48,t0=0,elapsed=0,ready=false
+const contexts=all('canvas').map(c=>c.getContext('2d')),colors=['#aa4927','#126b5d']
+const paths=frames.map(parts=>{
+ let path=new Path2D()
+ for(let [j,p] of parts[1].entries()){
+  if(j&&p.sup[0]&&parts[1][j-1].sup[0])break
+  if(!j)path.moveTo(p.f[0],p.f[1]);else path.lineTo(p.f[0],p.f[1])
+ }
+ return path
+})
+function draw(){
+ $('#bar').value=index
+ $('#count').textContent=String(index+1).padStart(2,'0')+' / '+lengthNow+' コマ'
+ for(let side=0;side<2;side++){
+  let ctx=contexts[side],seq=frames[side][mode?1:0],data=seq[index],ink=colors[side]
+  let pos=mode===0?data.h:mode===1?data.f:data.s
+  all('.label span')[side].textContent=mode===0?data.sup[2]?'後ろ足が接地':'後ろ足が宙にある':mode===1?'上昇幅 '+(Math.max(...seq.map(e=>e.f[2]))-1.9).toFixed(1)+' cm':data.sup[0]?'前足が接地':'前足が宙にある'
+  if(!data.img?.naturalWidth)continue
+  ctx.save();ctx.fillStyle='#f7f3ea';ctx.fillRect(0,0,896,560)
+  if(mode===2){ctx.scale(2.05,2.05);ctx.translate(-374,-68)}
+  ctx.drawImage(data.img,0,0)
+  ctx.strokeStyle='#c8bfaf';ctx.beginPath();ctx.moveTo(0,516);ctx.lineTo(896,516);ctx.lineWidth=1.5;ctx.stroke()
+  if($('#guide').checked){
+    if(mode===1){
+     ctx.setLineDash([6,6]);ctx.lineWidth=5;ctx.strokeStyle='#fff9';ctx.stroke(paths[side])
+     ctx.lineWidth=3;ctx.strokeStyle=ink;ctx.stroke(paths[side]);ctx.setLineDash([])
+    }
+    let sz=mode===2?.61:1
+    ctx.fillStyle=ink;ctx.lineWidth=sz*3;ctx.strokeStyle='#fff'
+    ctx.beginPath();ctx.arc(pos[0],pos[1],sz*8,0,Math.PI*2);ctx.fill();ctx.stroke()
+  }
+  ctx.restore()
+ }
+}
+function play(value){playing=value;elapsed=0;t0=performance.now();$('#glyph').setAttribute('d',playing?'M8 5v14M16 5v14':'M7 4l12 8-12 8z');$('#play').setAttribute('aria-label',playing?'一時停止':'再生')}
+function show(m){
+ mode=m;lengthNow=m?48:84;index=m===1?4:m===2?18:32;elapsed=0
+ all('[data-key]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.key)===m))
+ $('#bar').max=lengthNow-1
+ let [h,p,s]=observations[m];$('h2').textContent=h;$('#text').textContent=p;$('#sub').textContent=s+(m?'　手前の前足が離れる瞬間をそろえています。':'')+'　1コマは1/60秒です。数値はモデル上での計測値です。'
+ draw()
+}
+function setRate(r){rate=r;all('[data-rate]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.rate)===r))}
+function step(n){play(false);index=(index+n+lengthNow)%lengthNow;draw()}
+function loop(t){
+ if(playing&&ready&&!document.hidden){
+   elapsed+=Math.max(0,Math.min(90,t-t0))*.06*rate
+   if(elapsed>=1){index=(index+Math.floor(elapsed))%lengthNow;elapsed%=1;draw()}
+ }
+ t0=t;requestAnimationFrame(loop)
+}
+all('[data-key]').forEach(b=>b.onclick=()=>{play(false);show(Number(b.dataset.key))})
+all('[data-rate]').forEach(b=>b.onclick=()=>setRate(Number(b.dataset.rate)))
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1)
+$('#bar').oninput=e=>{play(false);index=+e.target.value;draw()}
+$('#play').onclick=()=>play(!playing);all('canvas').forEach(c=>c.onclick=$('#play').onclick)
+$('#guide').onchange=draw
+addEventListener('keydown',e=>{
+ if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();step(e.code==='ArrowRight'?1:-1)}
+ if(e.code==='Space'&&!e.repeat&&e.target!==$('#guide')){e.preventDefault();play(!playing)}
+})
+let pending=[]
+for(let side of frames)for(let part of side)for(let f of part){
+ f.img=new Image()
+ f.img.src='data:image/webp;base64,'+f.frame
+ pending.push(f.img.decode())
+}
+setRate(.25);show(1);play(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+Promise.allSettled(pending).then(()=>{ready=true;draw();requestAnimationFrame(loop)})
+</script></body></html>

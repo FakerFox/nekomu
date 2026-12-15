@@ -1,14 +1,23 @@
 # nekomu
 
-[ブラウザーでシミュレーターを開く](https://espresso3389.github.io/nekomu/)
+[シミュレーターを開く](https://espresso3389.github.io/nekomu/)　｜　[研究ノートと比較動画を見る](https://espresso3389.github.io/nekomu/notes/)
 
 こむぎと仲間たちが自由に過ごす部屋を、ブラウザーで観察できる猫のシミュレーターです。1匹から20匹まで、猫の数を変えられます。猫の体、家具、小物は Three.js で生成しています。
 
 「動きを見る」で飛び乗りを選ぶと、前足と後ろ足の軌跡が表示されます。後ろ足がまだ床を押している間に、前足がどこまで上がるかをコマ送りで観察できます。[動きの研究ノート](docs/motion-notes.md)には、実写から読み取ったこと、検証中の仮説、実装上の判断を記録しています。
 
+## 実写と見比べる
+
+- [方向転換と踏み替え](https://espresso3389.github.io/nekomu/notes/#film-turn)で、前足が向きを変える間にどの後ろ足が床に残るかを追えます。
+- [歩行と背中かき](https://espresso3389.github.io/nekomu/notes/#film-hind)で、膝と飛節の曲がり方を見比べられます。
+
+動画下の場面名から途中再生できます。ノートの各項目から関連する映像に移動でき、対応する動きはシミュレーターでも再生できます。
+
 ## GitHub Pages への公開
 
-`main` にプッシュすると、[公開ワークフロー](.github/workflows/pages.yml) が `npm ci` と `npm test` を実行します。`npm test` でビルドとテストが成功すると、生成された `dist/nekomu.html` をサイトの `index.html` として公開します。
+`main` にプッシュすると、[公開ワークフロー](.github/workflows/pages.yml) が `npm ci` と `npm test` を実行します。成功すると `dist/site/` のシミュレーターと研究ノートをまとめて公開します。手元では `npm run build:pages` で同じサイトを生成できます。
+
+研究ノートは [docs/motion-notes.md](docs/motion-notes.md) を編集します。見出しの `T01` などの番号を維持すれば、見出しを書き換えても公開ページのリンクは変わりません。動画を追加するときは [docs/films.json](docs/films.json) に場面ごとの開始秒、表示名、ノートの番号と、実写を使った場合は撮影者・出典を記録します。[docs/media](docs/media/) に編集済みの `<id>.mp4`、表紙の `<id>.jpg`、一覧用の `<id>-thumb.jpg` を置きます。実写の元ファイルは含めません。
 
 公開状況は [Actions の実行履歴](https://github.com/espresso3389/nekomu/actions/workflows/pages.yml) で確認できます。手動で再公開するには同じ画面で「Run workflow」を開き、`main` を選びます。
 
@@ -62,3 +71,9 @@ JavaScript ファイルはシーン、時刻、猫の状態を共有します。
 - `npm run test:browser` でインストール済みの Chrome を起動し、オフラインで動作を確認します。ジャンプや方向転換のコマ送り、後ろ足の骨格表示、前足なめと背中かき、すれ違い、猫の数の変更、スマートフォン幅の操作を確認します。Edge を使う場合は環境変数 `BROWSER_CHANNEL` を `msedge` に設定します。
 
 動きを変更したときは、[研究ノート](docs/motion-notes.md)の手順で見た目も確認し、判断を変えた理由と次の確認点を追記してください。
+
+## ライセンス
+
+nekomu のソースコードは [MIT License](LICENSE) で公開しています。配布用 HTML には nekomu と Three.js の著作権表示とライセンス全文を収録しています。
+
+研究ノート本文、動画、画像、歩行比較用のフレームデータは MIT ライセンスの対象外です。実写の撮影者と元映像へのリンクは[各動画の下](https://espresso3389.github.io/nekomu/notes/#videos)に掲載しています。実写素材の利用条件は [Pexels License](https://www.pexels.com/license/) をご確認ください。

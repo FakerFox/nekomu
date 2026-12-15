@@ -502,6 +502,15 @@ status();
 renderer.render(scene, camera);
 seed = Math.floor(Math.random() * 4294967296);
 $('loading').remove();
+if (location.protocol === 'file:') {
+  for (const link of document.querySelectorAll('.notesLink')) {
+    link.href = 'https://espresso3389.github.io/nekomu/notes/';
+  }
+}
+const replayKind = new URLSearchParams(location.search).get('replay');
+if (replayKind && Array.from(document.querySelectorAll('[data-pass]')).some(b => b.dataset.pass === replayKind)) {
+  beginReview(replayKind);
+}
 requestAnimationFrame((ms) => {
   last = ms;
   loop(ms);

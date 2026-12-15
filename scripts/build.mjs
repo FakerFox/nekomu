@@ -27,11 +27,12 @@ const result = await build({
 
 const template = await read('src/index.html');
 const css = await read('src/style.css');
-const license = await read('node_modules/three/LICENSE');
+const license = await read('LICENSE');
+const threeLicense = await read('node_modules/three/LICENSE');
 const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const html = template
   .replace('/* STYLES */', () => css)
-  .replace('<!--APP-->', () => `<script>/*\n${license}*/\n${js}</script>`);
+  .replace('<!--APP-->', () => `<script>/*\n${license}\n${threeLicense}*/\n${js}</script>`);
 
 await mkdir(new URL('dist/', root), { recursive: true });
 await writeFile(new URL('dist/nekomu.html', root), html);

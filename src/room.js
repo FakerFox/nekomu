@@ -281,12 +281,16 @@ function plant(x, z, h, y = 0, base = 0xe4b698) {
 }
 plant(-1.94, -2.18, 1.22);
 plant(2.78, 1.87, 1.46, 0, 0xb56545);
+const shelfDepth = 0.62;
 function shelf(x, z, theta) {
   let g = group(room, x, 0, z);
   g.rotation.y = theta;
-  ao(g, 0, 0, 2.78, 0.92, 0.59);
-  for (let y of [0.13, 0.494, 0.866]) box(g, wood, 0, y, 0, 1.89, 0.045, 0.415, 0.008);
-  for (let x of [-0.912, -0.22, 0.37, 0.912]) box(g, wood, x, 0.468, 0, 0.041, 0.815, 0.408, 0.005);
+  ao(g, 0, 0, 2.78, 1.14, 0.59);
+  const topY = 0.866,
+    thickness = 0.045;
+  for (let y of [0.13, 0.494, topY]) box(g, wood, 0, y, 0, 1.89, thickness, shelfDepth, 0.008);
+  for (let x of [-0.912, -0.22, 0.37, 0.912])
+    box(g, wood, x, 0.468, 0, 0.041, 0.815, shelfDepth - 0.007, 0.005);
   let bookColors = [0x993b2c, 0x747862, 0x365763, 0xf5e9cb, 0xd4994b, 0x48534b];
   for (let y of [0.153, 0.516])
     for (let x of [-0.86, -0.169, 0.419]) {
@@ -294,15 +298,19 @@ function shelf(x, z, theta) {
       for (let i = 0; i < n; i++) {
         let h = rn(0.185, 0.317),
           c = bookColors[Math.floor(rand() * 6)];
-        box(g, c, x + i * 0.065 + 0.03, y + h / 2, 0.049, 0.059, h, 0.247, 0.003);
-        box(g, 0xdcc397, x + i * 0.065 + 0.03, y + h * 0.79, 0.174, 0.052, 0.009, 0.003);
+        box(g, c, x + i * 0.065 + 0.03, y + h / 2, 0.148, 0.059, h, 0.247, 0.003);
+        box(g, 0xdcc397, x + i * 0.065 + 0.03, y + h * 0.79, 0.273, 0.052, 0.009, 0.003);
       }
     }
+  // Keep the approach normal to the edge. The middle of the board is
+  // reserved for a single landing and the turn before the descent.
+  return {
+    shelf: g,
+    top: V(x, topY + thickness / 2, z),
+    base: V(x + sin(theta) * 1.22, 0, z + cos(theta) * 1.22),
+  };
 }
-shelf(-3.019, -0.25, PI / 2);
-shelf(0.4, 2.52, PI);
-plant(-3.013, -0.61, 0.652, 0.89);
-plant(0.94, 2.5, 0.73, 0.89);
+const shelfSpots = [shelf(-2.975, -0.25, PI / 2), shelf(0.4, 2.475, PI)];
 function print(x, z, y, w, a) {
   let g = group(room, x, y, z);
   g.rotation.y = a;

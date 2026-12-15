@@ -41,10 +41,15 @@ function doAction(id, point) {
       return;
     }
     disconnect(c);
+    if (id === 'shelf' && c.place === point) return drop(c);
     if (c.place) {
       drop(c);
       if (id !== 'jump' && !(id === 'bed' && c.place === bedSpot)) c.queue = command;
       return;
+    }
+    if (id === 'shelf') {
+      if (!jumpUp(c, point)) return notify('この本棚は使用中です');
+      watchShelf(c, point);
     }
     if (id === 'punch') investigate(c);
     if (id === 'box' && !seekBox(c, point)) {
@@ -106,6 +111,8 @@ function status() {
   let c = selected,
     msg = paused ? '一時停止中' : labels[c.mode];
   if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
+  if (c.mode === 'climb' && c.reserved?.shelf) msg = '本棚に向かっています';
+  if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
   if (c.mode === 'air')
     msg =
       c.flight?.style === 'pounce'
@@ -204,11 +211,13 @@ function view(dt) {
     }
     if (c.flight || c.mode === 'climb' || c.mode === 'perch') {
       let spot = c.reserved || c.place;
-      if (spot && c.mode !== 'climb') {
+      if (spot?.shelf && c.mode === 'perch') {
+        dist = max(dist, 1.44);
+      } else if (spot && c.mode !== 'climb') {
         focus.lerp(spot.base, 0.18);
-        focus.y = mix(0.42, focus.y, 0.57);
+        focus.y = mix(spot.shelf ? 0.68 : 0.42, focus.y, 0.57);
       }
-      dist = max(dist, 2.29 * max(1, 1.12 / aspect));
+      if (!spot?.shelf || c.mode !== 'perch') dist = max(dist, 2.29 * max(1, 1.12 / aspect));
     }
     dist = max(dist, (0.97 + 0.76 * c.actual) * max(1, 0.91 / aspect) * min(zoom / 1.3, 1));
     rise = elev + 0.13 * cl(dist - 1.25);
@@ -217,9 +226,9 @@ function view(dt) {
       dist = max(dist, 1.07);
     }
     let obstacles = [
-      [-3.34, -2.74, -1.26, 0.76, 1.22],
+      [-3.34, -2.66, -1.26, 0.76, c.place?.shelf ? 0.89 : 1.22],
       [0.64, 2.92, -2.56, -1.55, c.place || c.flight?.style === 'up' ? 0.58 : 1.02],
-      [-0.6, 1.4, 2.24, 2.8, 1.31],
+      [-0.6, 1.4, 2.16, 2.8, c.place?.shelf ? 0.89 : 1.31],
       [-2.37, -1.52, -2.51, -1.82, 1.14],
       [2.35, 3.3, 1.38, 2.43, 1.36],
       [2.56, 3.23, -0.123, 0.58, 0.34],
@@ -258,6 +267,9 @@ function view(dt) {
       (x > 3.2 && camera.position.x > 3.17) ||
       (x < -2.72 && camera.position.x < -2.7);
     o.visible = !(near && camDist > 2.33);
+  }
+  for (const spot of shelfSpots) {
+    if (!available(spot)) spot.shelf.visible = true;
   }
   for (let a of cats) {
     let d = camera.position.distanceTo(a.p);
@@ -304,6 +316,25 @@ addEventListener('resize', resize);
 resize();
 $('pause').onclick = () => pause(!paused);
 for (let b of document.querySelectorAll('nav button')) b.onclick = () => doAction(b.id);
+function watchShelf(c, spot) {
+  if (c !== selected) return;
+  focusMode(true);
+  camAngle = yaw(spot.top, spot.base) - 0.84;
+  elev = 0.28;
+}
+function closeExtras() {
+  for (const menu of document.querySelectorAll('#extras details[open]')) menu.open = false;
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('#extras')) closeExtras();
+});
+$('extras').addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  closeExtras();
+  if (button.dataset.shelf) doAction('shelf', shelfSpots[Number(button.dataset.shelf)]);
+  else doAction(button.id);
+});
 $('help').onclick = () => $('guide').showModal();
 $('close').onclick = () => $('guide').close();
 $('home').onclick = () => focusMode(!overview);
@@ -324,6 +355,7 @@ $('full').onclick = async () => {
 };
 if (!document.fullscreenEnabled) $('full').hidden = true;
 addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') closeExtras();
   if (review) {
     if (e.code === 'Escape') endReview();
     else if (e.code === 'Space' && !e.repeat && e.target.type !== 'checkbox') {
@@ -455,6 +487,11 @@ canvas.onpointerup = (e) => {
     return;
   }
   if (visitor.visible && ray.intersectObject(visitor, true).length) return doAction('punch');
+  for (const spot of shelfSpots) {
+    if (spot.shelf.visible && ray.intersectObject(spot.shelf, true).some(h => h.object.castShadow)) {
+      return doAction('shelf', spot);
+    }
+  }
   if (ray.intersectObject(bed, true).some((hit) => hit.object.castShadow)) return doAction('bed');
   for (let d of dens)
     if (ray.intersectObject(d.g, true).some((h) => h.object.castShadow)) {

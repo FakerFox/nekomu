@@ -359,7 +359,9 @@ nav button svg {
 }
 #toast {
   position: fixed;
-  bottom: 130px;
+  bottom: 158px;
+  pointer-events: none;
+  z-index: 4;
   left: 50%;
   transform: translateX(-50%);
   color: white;
@@ -437,7 +439,7 @@ nav button svg {
     width: 118px;
   }
   #toast {
-    bottom: 140px;
+    bottom: 186px;
   }
 }
 @media (max-height: 500px) {
@@ -594,6 +596,114 @@ aside {
 @media (max-width: 670px) and (max-height: 500px) {
   .glass.notesLink { bottom: 96px; }
 }
+#extras {
+  position: fixed;
+  bottom: calc(81px + max(18px, env(safe-area-inset-bottom)));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 26px;
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 650;
+  color: #613e26;
+  white-space: nowrap;
+}
+#extras summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 15px;
+  border-radius: 22px;
+  cursor: pointer;
+  gap: 6px;
+}
+#extras summary::-webkit-details-marker { display: none }
+#extras svg { width: 19px; height: 19px }
+#extras summary::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+  transform: translateY(2px) rotate(-45deg);
+  margin-left: 3px;
+}
+#extras summary:hover { background: #efdfca }
+#extras [open] summary { background: #914623; color: white }
+#extras [open] summary::after { transform: translateY(-1px) rotate(135deg) }
+.options {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 22px;
+  padding: 15px;
+  width: max-content;
+  max-width: 95vw;
+  background: #fffbf2fa;
+  max-height: calc(100dvh - 190px);
+  overflow-y: auto;
+}
+.options strong {
+  display: block;
+  margin: 0 4px 9px;
+  font-size: 13px;
+}
+.options div { display: flex; gap: 6px }
+.options div + strong { margin-top: 16px }
+.options button {
+  color: #63351b;
+  background: #f5e6d1;
+  flex: 1;
+  padding: 10px 14px;
+  gap: 5px;
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 80px;
+}
+.options button:hover { background: #ebc199 }
+.options button:focus-visible { outline: 2px solid #ad5123 }
+@media (max-width:949px), (max-height:530px) {
+  #extras {
+    left: max(7px, calc(50% - 275px));
+    transform: none;
+    bottom: calc(115px + max(18px, env(safe-area-inset-bottom)));
+    font-size: 12px;
+    padding: 3px;
+  }
+  #extras summary { padding: 7px 11px }
+  #extras .options { left: 0; transform: none }
+  .glass.notesLink { bottom: calc(118px + max(18px, env(safe-area-inset-bottom))) }
+}
+@media (max-width:500px) {
+  #extras summary { gap: 3px; padding: 8px; font-size: 11px }
+  #extras svg { width: 15px; height: 15px }
+  #extras summary::after { display: none }
+}
+@media (max-width:380px) {
+  #extras summary { padding: 8px 6px }
+  .glass.notesLink { font-size: 11px; padding: 7px; gap: 3px; right: 7px }
+}
+@media (max-width:350px) {
+  #extras summary svg { display: none }
+}
+@media (max-height:500px) {
+  #extras, .glass.notesLink { bottom: 65px }
+  #extras summary { padding-block: 4px }
+  #extras .options { max-height: calc(100dvh - 108px) }
+  #toast { bottom: 122px }
+}
+@media (max-height:500px) and (max-width:670px) {
+  #extras, .glass.notesLink { bottom: 96px }
+  #extras .options { max-height: calc(100dvh - 140px) }
+  #toast { bottom: 144px }
+}
+.review #extras,
 .review .glass.notesLink,
 .inReview,
 .review header,

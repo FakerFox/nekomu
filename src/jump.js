@@ -8,24 +8,31 @@ function prepareJump(c, q, style) {
   let down = style === 'down',
     up = style === 'up',
     pounce = style === 'pounce';
+  const shelf = up ? c.reserved?.shelf : c.place?.shelf;
+  const high = up && !!shelf;
+  const dir = yaw(from, q);
+  // An oblique jump has a longer path to the shelf lip. Account for
+  // this when unweighting the forepaws and folding the trailing feet.
+  let rim = from.y > 0.4 ? 0.29 : 0.31;
+  if (down && shelf) rim = shelfDepth / (2 * cos(dir - shelf.rotation.y));
   let strength = up ? cl(h / 0.49, 0.33, 1) : 0;
-  let launchY = down ? -0.043 : pounce ? -0.012 : up ? 0.054 + 0.061 * strength : 0.039;
-  let touchY = down ? 0.077 : pounce ? 0.022 : up ? 0.043 : 0.046;
+  let launchY = down ? -0.043 : pounce ? -0.012 : high ? 0.13 : up ? 0.054 + 0.061 * strength : 0.039;
+  let touchY = down ? (shelf ? 0.092 : 0.077) : pounce ? 0.022 : up ? 0.043 : 0.046;
   let top = max(S * launchY, h + S * touchY) + (down ? 0.005 : pounce ? 0.055 : up ? 0.064 : 0.164);
   let vy = sqrt(19.62 * (top - S * launchY)),
     impact = sqrt(19.62 * (top - h - S * touchY)),
     time = (vy + impact) / 9.81;
-  let drive = pounce ? 0.116 : down ? 0.174 : 0.153,
-    crouch = pounce ? 0.066 : down ? 0.225 : 0.304;
+  let drive = pounce ? 0.116 : down ? 0.174 : high ? 0.139 : 0.153,
+    crouch = pounce ? 0.066 : down ? (shelf ? 0.343 : 0.225) : high ? 0.384 : 0.304;
   let vx = D / (time + drive * 0.5 + 0.052);
   let push = min(down ? 0.163 : 0.137, (vx * drive * 0.5) / S, (D * 0.31) / S),
     brake = min(0.108, (vx * 0.052) / S, (D * 0.24) / S);
-  let lead = down ? 0 : pounce ? 0.036 : up ? 0.057 + 0.043 * strength : 0.071;
+  let lead = down ? 0 : pounce ? 0.036 : high ? 0.124 : up ? 0.057 + 0.043 * strength : 0.071;
   let j = (c.flight = {
     from,
     to: q.clone(),
     style,
-    dir: yaw(from, q),
+    dir,
     time,
     vy,
     impact,
@@ -37,15 +44,17 @@ function prepareJump(c, q, style) {
     brake,
     down,
     up,
+    high,
+    highDrop: down && !!shelf,
     pounce,
     strength,
     lead,
     foreOff: -0.094,
-    rim: down ? (from.y > 0.4 ? 0.29 : 0.31) / S : 0,
+    rim: down ? rim / S : 0,
     airRun: D / S - push - brake,
     plant: down ? -0.074 : pounce ? -0.088 : -0.119,
-    out: down ? 0.48 : pounce ? -0.22 : up ? -0.38 - 0.44 * strength : -0.415,
-    into: down ? 0.725 : pounce ? 0.27 : up ? 0.36 : 0.44,
+    out: down ? 0.48 : pounce ? -0.22 : high ? -1.02 : up ? -0.38 - 0.44 * strength : -0.415,
+    into: down ? (shelf ? 0.82 : 0.725) : pounce ? 0.27 : up ? 0.36 : 0.44,
     ready: false,
     progress: 0,
     runout: 0,
@@ -118,8 +127,8 @@ function jumpTick(c, dt) {
     let z = 1 - cl(age / 0.127);
     j.runout = j.brake * pow(z, 2.48);
     p.copy(ahead(j.to, j.dir, -S * j.runout));
-    let absorb = j.pounce ? 0.074 : j.down ? 0.053 : 0.052;
-    let sinkTime = j.down ? 0.095 : 0.127;
+    let absorb = j.pounce ? 0.074 : j.highDrop ? 0.076 : j.down ? 0.053 : 0.052;
+    let sinkTime = j.highDrop ? 0.083 : j.down ? 0.095 : 0.127;
     let v = cl(age / sinkTime);
     p.y = j.to.y + S * (mix(j.touchY, -absorb, 1 - (1 - v) ** 2) + absorb * sm(sinkTime, 0.336, age));
     if (age >= 0.336) {
@@ -171,6 +180,8 @@ function leapFrame(c) {
   let hp = front.clone().add(V(0, 0.045 - 0.107 * sin(headSlope), 0.113 * cos(headSlope)));
   hp.y = max(hp.y, (land ? 0.115 : 0.086) - (c.p.y - (land || (air && j.down) ? j.to.y : j.from.y)) / c.size);
   let pitch = j.down ? 0.41 : mix(j.up ? -0.16 - 0.2 * j.strength : 0.03, 0.22, sm(0, 0.72, fly));
+  if (j.high) pitch -= 0.22 * (1 - sm(0.05, 0.53, fly));
+  if (j.highDrop && bend) pitch += 0.24 * load * (1 - drive);
   if (land) pitch = mix(pitch, 0.036, sm(0, 0.154, age));
   let blend = bend ? sm(0, j.pounce ? 0.045 : 0.098, age) : 1 - recover;
   return {
@@ -235,6 +246,9 @@ function leapLeg(c, l, J) {
     toe.x = mix(start.x, s * (0.04 + 0.012 * hump(fly)), released);
     toe.z = mix(start.z - j.off, J.front.z + dz, released);
     toe.y = mix(floorY + start.y * (1 - sm(0, 0.074, age)), J.front.y + dy - 0.019, released);
+    // On a tall shelf the forepaws aim above the lip while the back
+    // feet still drive upward, then rotate down to meet the board.
+    if (j.high) toe.y += 0.104 * sm(-j.drive * 0.76, 0, arm) * (1 - sm(0.28, 0.67, fly));
     if (bend) toe.y = max(floorY, toe.y);
     toe.z = mix(toe.z, landZ + j.brake + j.airRun * (1 - fly), meet);
     toe.y = mix(toe.y, -j.touchY + lag * 1.48, sm(0.59, 1, fly));

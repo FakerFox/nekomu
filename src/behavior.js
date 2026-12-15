@@ -231,6 +231,7 @@ function free(c) {
   );
 }
 function disconnect(c) {
+  c.onPerch = null;
   if (c === curious) curious = null;
   if (c.den) unbox(c);
   c.leaveEarly = false;
@@ -317,23 +318,40 @@ function visitBed(c) {
   go(c, bedSpot.base, 'bedwalk');
   return true;
 }
-function jumpUp(c) {
-  let spot = spots
+function jumpUp(c, target, onPerch) {
+  let choices = target === 'shelf' ? shelfSpots : target ? [target] : spots;
+  let spot = choices
     .filter(available)
     .sort((a, b) => range(c.p, a.base) - range(c.p, b.base) + 1.6 * (b.top.y - a.top.y))[0];
+  if (!spot && !target) return jumpUp(c, 'shelf', onPerch);
   if (!spot) {
     act(c, 'wait', 1.2);
     return false;
   }
   c.reserved = spot;
-  go(c, spot.base, 'climb');
+  c.onPerch = onPerch;
+  go(c, spot.shelf ? shelfFloor(c, spot, false) : spot.base, 'climb');
   return true;
+}
+// Stay in the clear strip between the objects on the board. Prefer
+// extending the jump along that strip to launching diagonally across it.
+function shelfFloor(c, spot, down) {
+  const facing = spot.shelf.rotation.y;
+  for (let d of down ? [0, 0.25, -0.18, 0.48] : [0, 0.23, 0.37]) {
+    const center = ahead(spot.base, facing, d);
+    for (let side of [0, 0.22, -0.22]) {
+      const q = ahead(center, facing + PI / 2, side);
+      if (valid(q) && clear(q, down ? 0.45 : 0.33, c)) return q;
+    }
+  }
+  return spot.base;
 }
 function launch(c, q, style) {
   prepareJump(c, q, style);
 }
 function drop(c) {
   if (c.place === bedSpot) return startBedWalk(c, true);
+  if (c.place.shelf) return launch(c, shelfFloor(c, c.place, true), 'down');
   let p = c.place.base.clone();
   for (let i = 0; i < 32 && !clear(p, 0.445, c); i++) {
     p = within(ahead(c.place.base, i * 2.4, 0.2 + i * 0.013));
@@ -344,6 +362,8 @@ function drop(c) {
 }
 function finishJump(c) {
   let style = c.flight.style;
+  const onPerch = c.onPerch;
+  c.onPerch = null;
   c.flight = null;
   c.reserved = null;
   if (c.queue) {
@@ -353,7 +373,8 @@ function finishJump(c) {
     return;
   }
   if (c.place) {
-    act(c, c.place === bedSpot ? 'bedrest' : 'perch', rn(1.5, 4.5));
+    act(c, c.place === bedSpot ? 'bedrest' : 'perch', c.place.shelf ? rn(3.6, 7) : rn(1.5, 4.5));
+    if (c.place.shelf) onPerch?.(c);
     return;
   }
   if (style === 'pounce' && c === ballOwner) {
@@ -373,6 +394,7 @@ function next(c) {
   }
   let v = rand();
   if (v < 0.042 && available(bedSpot)) visitBed(c);
+  else if (v < 0.071 && shelfSpots.some(available)) jumpUp(c, 'shelf');
   else if (v < 0.112) jumpUp(c);
   else if (v < 0.24) beam(c);
   else if (v < 0.285 && dens.filter((d) => d.owner).length < 2 && seekBox(c)) return;

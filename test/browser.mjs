@@ -168,6 +168,17 @@ try {
   await waitForState('前足のお手入れ');
   await page.click('#scratch');
   await waitForState('背中をかいています');
+  async function extra(id) {
+    const menu = page.locator('#extras details').filter({ has: page.locator('#' + id) });
+    await menu.locator('summary').click();
+    await page.click('#' + id);
+    assert.equal(await menu.getAttribute('open'), null);
+  }
+  await extra('shelfLeft');
+  await waitForState('本棚の上でひと休み');
+  await page.keyboard.press('j');
+  await waitForState('飛び降り！');
+  await waitForState('着地');
   assert.match(await page.getAttribute('.glass.notesLink', 'href'), /github\.io\/nekomu\/notes\/$/);
 
   const notebook = new URL('../dist/site/notes/index.html', import.meta.url);

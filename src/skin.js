@@ -10,9 +10,13 @@ function collectFace(low, tufts) {
   head.updateMatrixWorld(true);
   head.traverse((o) => {
     if (!o.isMesh || tufts !== (o.material === strand)) return;
-    let eye = eyes.indexOf(o.parent),
+    // fur() puts the strands under their surface mesh. They must inherit
+    // the same ear transform even when the mesh rotates against the skull.
+    let part = o;
+    while (part.parent !== head) part = part.parent;
+    let eye = eyes.indexOf(part),
       lid = lids.indexOf(o),
-      ear = ears.indexOf(o.parent);
+      ear = ears.indexOf(part);
     let bone = o === tongue ? 46 : eye >= 0 ? 42 + eye : lid >= 0 ? 44 + lid : ear >= 0 ? 40 + ear : 39;
     let coloured = (o.material === coat || tufts) && o !== nose;
     let g = o.geometry;

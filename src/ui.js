@@ -43,7 +43,7 @@ function doAction(id, point) {
     disconnect(c);
     if (c.place) {
       drop(c);
-      if (id !== 'jump') c.queue = command;
+      if (id !== 'jump' && !(id === 'bed' && c.place === bedSpot)) c.queue = command;
       return;
     }
     if (id === 'punch') investigate(c);
@@ -51,7 +51,8 @@ function doAction(id, point) {
       act(c, 'wait', 1.7);
       notify('この箱は使用中です');
     }
-    if (id === 'jump') jumpUp(c);
+    if (id === 'jump' && !jumpUp(c)) notify('高い場所は使用中です');
+    if (id === 'bed' && !visitBed(c)) notify('ベッドは使用中です');
     if (id === 'ball' || id === 'mouse') playBall(c, id === 'mouse');
     if (id === 'feed') snack(c);
     if (id === 'pet') {
@@ -130,8 +131,12 @@ function status() {
         : t - c.since < 1.22
           ? 'ちょん…'
           : t - c.since < 2.24
-            ? 'びっくり！'
-            : '猫パンチ！';
+            ? '様子を見ています'
+            : t - c.since < 3.75
+              ? '上からぽんぽん'
+              : t - c.since < 4.23
+                ? 'じっと観察'
+                : '横からちょいちょい';
   let boxLabel = tucked(c) ? '箱から出る' : '箱に入る';
   if ($('boxText').textContent !== boxLabel) $('boxText').textContent = boxLabel;
   if (paused) msg = '一時停止中';
@@ -145,7 +150,7 @@ function status() {
       b.classList.toggle('on', ballOwner === c && (b.id === 'mouse') === mouseMode);
     if (['spar', 'pursue'].includes(b.id)) b.disabled = cats.length < 2;
   }
-  let jumpLabel = c.place ? '飛び降り' : 'ジャンプ';
+  let jumpLabel = c.place === bedSpot ? '降りる' : c.place ? '飛び降り' : 'ジャンプ';
   if ($('jumpText').textContent !== jumpLabel) $('jumpText').textContent = jumpLabel;
 }
 let targetCam = V(),
@@ -257,12 +262,15 @@ function view(dt) {
     let fine = d < 1.68 || (a === c && d < 3.55) || (a === c.partner && d < 3.55);
     a.model.geometry = fine ? modelHigh : modelLow;
     a.hair.visible = fine && (a === c || d < 1.29);
-    let h = a.flight?.ready ? (a.p.y - (a.mode === 'land' ? a.flight.to.y : a.flight.from.y)) / a.size : 0;
+    let h =
+      a.flight?.ready && !a.flight.step
+        ? (a.p.y - (a.mode === 'land' ? a.flight.to.y : a.flight.from.y)) / a.size
+        : 0;
     a.shadow.position.y = 0.004 - h;
     a.shadow.visible = !a.flight || a.mode !== 'air' || a.flight.style === 'pounce';
-    for (let paw of a.paws) {
+    for (const [l, paw] of a.paws.entries()) {
       paw.visible = !a.flight || a.mode !== 'air';
-      paw.position.y = 0.004 - h;
+      paw.position.y = 0.004 - h + (a.ground?.[l].floor ?? 0);
     }
   }
   markers.visible = overview;
@@ -332,6 +340,7 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyV' && !e.repeat) focusMode(overview);
   if (e.code === 'KeyJ' && !e.repeat) doAction('jump');
+  if (e.code === 'KeyB' && !e.repeat) doAction('bed');
   if (/^(Arrow|Key[WASD]|Shift)/.test(e.code)) {
     e.preventDefault();
     if (paused) pause(false);
@@ -442,6 +451,7 @@ canvas.onpointerup = (e) => {
     return;
   }
   if (visitor.visible && ray.intersectObject(visitor, true).length) return doAction('punch');
+  if (ray.intersectObject(bed, true).some((hit) => hit.object.castShadow)) return doAction('bed');
   for (let d of dens)
     if (ray.intersectObject(d.g, true).some((h) => h.object.castShadow)) {
       if (d.owner) select(d.owner);

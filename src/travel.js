@@ -37,6 +37,10 @@ function strideTick(c, dt, speed) {
   let v = speed / c.size,
     w = ang(c.dir - (c.lastDir ?? c.dir)) / dt;
   c.lastDir = c.dir;
+  if (c.flight?.step && c.flight.ready) {
+    bedFootfalls(c);
+    return;
+  }
   let run = sm(1.03, 1.59, c.actual / c.size),
     trot = sm(0.65, 1.12, c.actual / c.size);
   let L = 0.187 + 0.118 * sm(0.03, 0.32, v) + 0.052 * sm(0.31, 0.795, v) + 0.108 * trot + 0.225 * run;
@@ -207,6 +211,104 @@ function strideTick(c, dt, speed) {
     if (c.idleFor > 0.52 && !settling) c.gait = 0;
   }
 }
+// The bed uses the same reservation and command queue as the perches.
+// Each leg crosses its rim separately. There is no airborne body phase.
+function startBedWalk(c, out) {
+  const from = c.p.clone(),
+    to = (out ? bedSpot.base : bedSpot.top).clone();
+  const distance = range(from, to);
+  const cycles = max(2, Math.round(distance / (0.314 * c.size)));
+  c.heading = yaw(from, to);
+  c.flight = {
+    step: true,
+    style: 'step',
+    from,
+    to,
+    out,
+    distance,
+    cycles,
+    pace: 0,
+    length: distance / cycles,
+    dir: c.heading,
+    ready: false,
+  };
+  c.speed = 0;
+  act(c, 'stepover', (cycles + 1) * 0.76);
+}
+
+// Evaluate the elliptical edge in bed coordinates. Use the same geometry
+// for the approaching foreleg and for the later swing of the hind paw.
+function bedHeight(j, distance, side = 0) {
+  const z = j.out ? distance : distance - j.distance;
+  const x = z * sin(j.dir) + side * cos(j.dir);
+  const y = z * cos(j.dir) - side * sin(j.dir);
+  const radius = hypot(x, y / 0.84);
+  const seam = max(0, 1 - ((radius - 0.349) / 0.084) ** 2);
+  const pillow = 0.146 * (1 - sm(0.325, 0.436, radius));
+  return max(pillow, 0.208 * sqrt(seam)) * bed.scale.y;
+}
+
+function advanceBedWalk(c) {
+  const j = c.flight;
+  if (!j.ready) {
+    c.since = t;
+    if (abs(ang(c.dir - j.dir)) > 0.04) return;
+    c.root.rotation.y = c.dir = j.dir;
+    j.ready = true;
+  }
+  const u = cl((t - c.since) / c.timer);
+  const x = u * (j.cycles + 1);
+  const slow = min(x, j.cycles + 1 - x);
+  // Integrate a ramp at both ends, with constant walking speed between.
+  const distance = (slow < 1 ? 0.5 * slow ** 2 : slow - 0.5) * j.length;
+  j.progress = x - 0.5;
+  j.offset = u < 0.5 ? distance : j.distance - distance;
+  j.pace = (j.length / 0.76) * min(1, slow);
+  c.p.copy(ahead(j.from, j.dir, j.offset));
+  const height = (d) => (bedHeight(j, d - 0.066) + 2 * bedHeight(j, d) + bedHeight(j, d + 0.066)) / 4;
+  const front = height(j.offset + 0.116 * c.size);
+  const rear = height(j.offset - 0.122 * c.size);
+  c.p.y = (front + rear) / 2;
+  j.tilt = (front - rear) / (2 * c.size);
+  if (u === 1) {
+    c.p.copy(j.to);
+    c.place = j.out ? null : bedSpot;
+    c.ground = null;
+    finishJump(c);
+  }
+}
+
+function bedFootfalls(c) {
+  const j = c.flight;
+  c.phase = fract(j.progress);
+  c.gaitWeight = cl(j.pace / 0.35);
+  c.ground = [0, 0.5, 0.25, 0.75].map((shift, l) => {
+    const p = neutral(l);
+    const a = Math.floor(j.progress - shift) + shift;
+    const u = cl((j.progress - a - 0.5) / 0.34 + 0.5);
+    const z0 = cl(a, 0, j.cycles) * j.length + p.z * c.size;
+    const z1 = cl(a + 1, 0, j.cycles) * j.length + p.z * c.size;
+    const z = mix(z0, z1, sm(0, 1, u));
+    const side = p.x * c.size;
+    const y0 = bedHeight(j, z0, side),
+      y1 = bedHeight(j, z1, side);
+    const crest = max(y0, y1, ...[0.25, 0.5, 0.75].map((f) => bedHeight(j, mix(z0, z1, f), side)));
+    const h = z0 === z1 ? 0 : hump(u);
+    const lift = mix(y0, y1, sm(0, 1, u)) + (crest - min(y0, y1)) * h * 0.68;
+    const floor = bedHeight(j, z, side);
+    p.y = (max(floor, lift) - c.p.y) / c.size + 0.029 * h;
+    p.z = (z - j.offset) / c.size;
+    return {
+      p,
+      support: worldFoot(c, p.x, p.z),
+      phase: fract(j.progress - shift),
+      swing: h ? u : 0,
+      roll: 0.63 * h * (1 - u),
+      floor: (floor - c.p.y) / c.size,
+    };
+  });
+}
+
 // Gallop has two distinct transitions through flight. Fore paws tuck
 // beneath the ribs as the hind paws overtake them to the outside.
 function gallopLeg(c, i) {

@@ -330,6 +330,8 @@ print(1.96, -2.767, 1.64, 0.81, 0);
 print(3.272, 0.15, 1.24, 1.21, -PI / 2);
 print(-1.98, 2.769, 1.27, 0.94, PI);
 let bed = group(room, -2.28, 0, 1.62);
+// The low cushion and the raised seam share their profile with bedHeight().
+bed.scale.y = 0.5;
 ao(bed, 0, 0, 1.24, 0.95, 0.54);
 oval(bed, sand, 0, 0.075, 0, 0.421, 0.071, 0.354);
 let border = mesh(bed, new T.TorusGeometry(0.349, 0.084, 24, 80), sienna, 0, 0.124, 0);

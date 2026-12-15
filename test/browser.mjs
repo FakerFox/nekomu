@@ -10,7 +10,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ offline: true, viewport: { width: 1280, height: 800 } });
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', (error) => errors.push(error.message));
   page.setDefaultTimeout(15000);
   await page.goto(new URL('../dist/nekomu.html', import.meta.url).href);
   await page.locator('#loading').waitFor({ state: 'detached' });
@@ -24,7 +24,7 @@ try {
       el.value = frame;
       el.dispatchEvent(new Event('input'));
     }, index);
-    await page.waitForFunction(frame => {
+    await page.waitForFunction((frame) => {
       const seconds = parseFloat(document.querySelector('#demoTime').textContent);
       return Math.abs(seconds - frame / 120) < 0.006;
     }, index);
@@ -63,6 +63,21 @@ try {
   await seek(72);
   await page.click('#leaveReview');
   assert.equal(await page.innerText('#number'), '1匹');
+  await page.waitForFunction(() => document.querySelector('#state').textContent === '一時停止中');
+  const waitForState = (text) =>
+    page.waitForFunction((expected) => document.querySelector('#state').textContent === expected, text, {
+      timeout: 30000,
+    });
+  await page.keyboard.press('b');
+  await waitForState('縁をまたいでいます');
+  await waitForState('ベッドでひと休み');
+  await page.keyboard.press('b');
+  await waitForState('縁をまたいでいます');
+  await page.click('#punch');
+  await waitForState('ちょん…');
+  await waitForState('様子を見ています');
+  await waitForState('上からぽんぽん');
+  await waitForState('横からちょいちょい');
   assert.deepEqual(errors, []);
   console.log('Offline browser checks passed.');
 } finally {

@@ -5,6 +5,7 @@ const walkingModes = new Set([
   'manual',
   'call',
   'climb',
+  'bedwalk',
   'boxwalk',
   'sprint',
   'chase',

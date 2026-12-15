@@ -154,6 +154,10 @@ function pose(c, dt) {
   chest.y += 0.004 * walkLoad;
   let tilt = 0;
   let plump = c.plump;
+  if (j?.step && j.ready) {
+    chest.y += j.tilt;
+    rear.y -= j.tilt;
+  }
   if (D) {
     rear.y += 0.026 * hump((D.v - 0.28) / 0.51);
     chest.y += 0.023 * hump(D.v / 0.37) - 0.068 * boxTilt;
@@ -389,16 +393,7 @@ function pose(c, dt) {
     if (front) {
       foot.z += 0.098 * bat * (hit > 0);
       foot.y += 0.039 * bat * (hit > 0);
-      if (striking) {
-        let x = action.toy
-          ? 0.344 - 0.056 + 0.117 * sin(tipX)
-          : cl(range(c.p, c.partner.p) / c.size - (0.211 * c.partner.size) / c.size, 0.278, 0.338);
-        let height = action.toy
-          ? 0.121 - 0.048 * abs(tipX)
-          : cl((0.269 * c.partner.size) / c.size, 0.221, 0.306);
-        foot.lerp(V(s * 0.082, action.toy ? 0.107 : 0.202, 0.148), raise);
-        foot.lerp(V(action.toy ? s * 0.018 - 0.09 * sin(tipZ) : s * 0.022, height, x), slap);
-      }
+      if (striking) strikingPaw(c, action, foot);
       if (s > 0) mixVec(foot, V(0.027, 0.156 - 0.011 * lick, 0.151), wash);
     }
     let ledge = D ? denLeg(c, l) : null;
@@ -419,9 +414,10 @@ function pose(c, dt) {
     let pawPitch =
       mix(g.roll, run?.roll || 0, sprint) + 0.21 * leap - 0.17 * stretch * +front - 0.45 * slap * (hit > 0);
     if (ledge) pawPitch = ledge.roll;
-    if (striking) pawPitch = 0.97 * action.curl - 0.28 * slap;
+    if (striking) pawPitch = 0.81 * action.curl + (action.kind === 'poke' ? 0.35 : -0.13) * slap;
     if (J) pawPitch = mix(pawPitch, jumpLeg.roll, jump);
-    let pawQ = rot(pawPitch, curl * (front ? 2.13 : 0.58) - tor * 0.08, s * 0.04);
+    const sweep = striking && action.kind === 'bat' ? -s * (0.62 * slap + 0.42 * action.follow) : 0;
+    let pawQ = rot(pawPitch, curl * (front ? 2.13 : 0.58) - tor * 0.08 + sweep, s * 0.04);
     let toe = foot.add(V(0, 0.019, 0));
     toe.y += max(0, 0.024 * sin(pawPitch) - 0.006);
     let root = ref[0].clone().applyMatrix4(m[front ? 2 : 0]);
@@ -498,7 +494,10 @@ function pose(c, dt) {
       );
     }
     let procedural =
-      1 - cl(sprint + curl + sit + aim + stretch + eat + duel + bat + curiousPose + (j || D ? 1 : 0));
+      1 -
+      cl(
+        sprint + curl + sit + aim + stretch + eat + duel + bat + curiousPose + ((j && !j.step) || D ? 1 : 0),
+      );
     root.lerp(walkRoot, procedural);
     ankle.lerp(walk.ankle, procedural);
     mid.lerp(walk.mid, procedural);
@@ -515,7 +514,7 @@ function pose(c, dt) {
     pivot(m[b + 3], ref[3], toe, pawQ);
     let sh = c.paws[l];
     sh.position.set(toe.x, 0.004, toe.z + 0.004);
-    sh.material.opacity = 0.75 * cl(1 - (toe.y - 0.019) / 0.047);
+    sh.material.opacity = 0.75 * cl(1 - (toe.y - 0.019 - (g.floor ?? 0)) / 0.047);
   }
   let base = V(0, 0.019 + 0.221, -0.176).applyMatrix4(m[0]),
     trail = fade('trail', tor, 3.7),

@@ -28,6 +28,19 @@ let curious = null,
   spinX = 0,
   spinZ = 0;
 const taps = [1.12, 2.39, 2.68, 2.99, 3.38, 4.41, 4.68, 4.94, 5.21, 5.57];
+// Keep a paw through a burst, then reassess after a pause. The bias is
+// an animation choice, not a measured distribution of handedness.
+function choosePaw(c, lateral) {
+  const bias = [-0.29, 0.28, 0, 0.15, -0.12][c.id % 5];
+  return rand() < cl(0.5 + bias + lateral * 4, 0.06, 0.94) ? 1 : -1;
+}
+function toyStroke(c, i) {
+  if (i === 0) return { paw: c.probePaw, kind: 'probe', forward: 1.05, side: 0.19 };
+  const paw = i < 5 ? c.probePaw : c.sweepPaw;
+  return i < 5
+    ? { paw, kind: 'poke', forward: 8.8, side: 1.3 }
+    : { paw, kind: 'bat', forward: 2.4, side: 10.2 };
+}
 function investigate(c) {
   if (curious && curious !== c) act(curious, 'wait', 0.75);
   curious = c;
@@ -35,8 +48,10 @@ function investigate(c) {
   c.heading = yaw(c.p, aim);
   c.speed = 0;
   c.hitIndex = 0;
+  c.probePaw = c.sweepPaw = choosePaw(c, 0);
+  c.reassessed = false;
   c.backstep = 0;
-  c.backoff = valid(ahead(c.p, c.heading, -0.054 * c.size)) ? 0.05 : 0;
+  c.backoff = valid(ahead(c.p, c.heading, -0.032 * c.size)) ? 0.028 : 0;
   c.punchFrom = c.p.clone();
   visitor.position.copy(ahead(c.p, c.heading, 0.344 * c.size));
   visitor.position.y = 0;
@@ -49,12 +64,23 @@ function investigate(c) {
 function toyStep(dt) {
   if (!visitor.visible) return;
   let c = curious;
+  if (c?.mode === 'punch' && !c.reassessed && t - c.since >= 3.73) {
+    c.sweepPaw = choosePaw(c, -0.126 * sin(tipZ));
+    c.reassessed = true;
+  }
   if (c && c.mode === 'punch' && t - c.since >= taps[c.hitIndex]) {
-    let s = c.hitIndex++ % 2 ? 1 : -1;
-    spinX += c.hitIndex === 1 ? 7 : 13;
-    spinZ += s * (c.hitIndex === 1 ? 2.8 : 7);
+    const stroke = toyStroke(c, c.hitIndex++);
+    spinX += stroke.forward;
+    spinZ += stroke.paw * stroke.side;
     for (let b of cats)
-      if (b !== c && range(b.p, visitor.position) < 1.62 && !b.flight && !b.partner && !b.den) {
+      if (
+        stroke.kind !== 'probe' &&
+        b !== c &&
+        range(b.p, visitor.position) < 1.62 &&
+        !b.flight &&
+        !b.partner &&
+        !b.den
+      ) {
         b.alertUntil = t + 0.73;
         b.alertPoint = visitor.position.clone();
       }
@@ -74,25 +100,59 @@ function interaction(c, age) {
   let reach = 0,
     lift = 0,
     paw = -1,
+    kind = 'probe',
+    follow = 0,
     curl = 0,
     flinch = 0;
   for (let i = 0; i < hits.length; i++) {
     let a = age - hits[i],
       slow = toy && i === 0;
     if (a < -(slow ? 0.71 : 0.157) || a > 0.206) continue;
-    let l = sm(slow ? -0.71 : -0.157, slow ? -0.19 : -0.055, a) * sm(0.206, 0.044, a);
+    let l = sm(slow ? -0.71 : -0.157, slow ? -0.31 : -0.072, a) * sm(0.206, 0.068, a);
+    // Leave the working paw raised between short strokes.
+    if (i && hits[i] - hits[i - 1] < 0.4 && a < 0) l = max(l, 0.78 * sm(-0.157, -0.104, a));
+    if (hits[i + 1] - hits[i] < 0.4 && a > 0) l = max(l, 0.78 * sm(0.206, 0.154, a));
     if (l <= lift) continue;
     lift = l;
-    paw = (i + (fight && !c.lead ? 1 : 0)) % 2 ? 1 : -1;
-    reach = sm(slow ? -0.32 : -0.102, 0, a) * sm(slow ? 0.177 : 0.135, 0.014, a);
+    const stroke = toy
+      ? toyStroke(c, i)
+      : { paw: c.sparPaw, kind: (c.lead ? i === 0 : i < 2) ? 'bat' : 'poke' };
+    paw = stroke.paw;
+    kind = stroke.kind;
+    reach = sm(slow ? -0.46 : -0.089, 0, a) * sm(slow ? 0.19 : 0.13, slow ? 0.046 : 0.021, a);
+    follow = slow ? 0 : sm(-0.018, 0.056, a) * sm(0.153, 0.07, a);
     curl = l * (1 - reach);
   }
   if (fight)
     for (let q of answer) flinch = max(flinch, sm(q - 0.007, q + 0.109, age) * sm(q + 0.35, q + 0.115, age));
-  if (toy) flinch = sm(1.12, 1.29, age) * sm(2.15, 1.46, age);
+  if (toy) flinch = 0.46 * sm(1.19, 1.45, age) * sm(2.15, 1.62, age);
   let tilt = toy ? sm(0, 0.32, age) * sm(1.04, 0.53, age) - 0.78 * sm(3.48, 3.75, age) * sm(4.4, 4, age) : 0;
-  let warn = fight ? sm(0.04, 0.55, age) * sm(4.23, 3.66, age) : sm(1.14, 1.36, age) * sm(2.34, 1.65, age);
-  return { toy, paw, lift, reach, curl, flinch, tilt, warn };
+  let warn = fight
+    ? sm(0.04, 0.55, age) * sm(4.23, 3.66, age)
+    : 0.22 * sm(1.14, 1.36, age) * sm(2.34, 1.65, age);
+  return { toy, paw, kind, lift, reach, follow, curl, flinch, tilt, warn };
+}
+
+function strikingPaw(c, action, foot) {
+  const { paw: s, kind, toy, lift, reach, follow } = action;
+  const y = toy ? 0.126 * cos(tipX) * cos(tipZ) : cl((0.269 * c.partner.size) / c.size, 0.221, 0.288);
+  const z = toy
+    ? 0.344 + 0.126 * sin(tipX)
+    : cl(range(c.p, c.partner.p) / c.size - (0.211 * c.partner.size) / c.size, 0.278, 0.33);
+  const x = toy ? -0.126 * sin(tipZ) * cos(tipX) : 0;
+  if (kind === 'probe') {
+    // Slow approach to the near surface, without a follow-through.
+    foot.lerp(V(s * 0.058, 0.127, 0.18), lift);
+    foot.lerp(V(x + s * 0.014, y + 0.01, z - 0.069), reach);
+  } else if (kind === 'poke') {
+    foot.lerp(V(s * 0.071, toy ? 0.242 : 0.325, 0.231), lift);
+    foot.lerp(V(x + s * 0.014, y + (toy ? 0.047 : 0.015), toy ? min(0.327, z - 0.034) : z), reach);
+    foot.y -= 0.062 * follow;
+  } else {
+    foot.lerp(V(s * 0.143, y + 0.015, 0.214), lift);
+    foot.lerp(V(x + s * 0.056, y, toy ? min(0.331, z - 0.025) : z), reach);
+    foot.x -= s * 0.115 * follow;
+  }
 }
 
 // The carton has a low entry lip. Each foot makes a separate contact

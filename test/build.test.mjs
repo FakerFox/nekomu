@@ -18,7 +18,7 @@ test('the standalone document contains the renderer, styles and Three.js notice'
 
 test('the room and replay controls have unique IDs', () => {
   const markup = html.replace(/<script>[\s\S]*?<\/script>/gi, '');
-  const ids = [...markup.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+  const ids = [...markup.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   const unique = new Set(ids);
   assert.equal(unique.size, ids.length);
   for (const id of ['world', 'amount', 'demo', 'scrub', 'demoPhase', 'leaveReview']) {

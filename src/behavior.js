@@ -1,7 +1,7 @@
+const bedSpot = { top: V(bed.position.x, 0.146 * bed.scale.y, bed.position.z), base: V(-1.44, 0, 0.81) };
 const spots = [
   { top: V(1.49, 0.485, -1.881), base: V(1.49, 0, -0.94) },
   { top: V(2.068, 0.485, -1.881), base: V(2.068, 0, -0.94) },
-  { top: V(-2.28, 0.149, 1.62), base: V(-1.44, 0, 0.81) },
   { top: V(2.903, 0.326, 0.22), base: V(1.97, 0, 0.22) },
 ];
 const stool = group(room, 2.903, 0, 0.22);
@@ -77,6 +77,9 @@ let labels = {
   boxout: '箱から出ています',
   inspect: '何だろう？',
   punch: '猫パンチ！',
+  bedwalk: 'ベッドへ歩いています',
+  stepover: '縁をまたいでいます',
+  bedrest: 'ベッドでひと休み',
   walk: 'おさんぽ中',
   wait: 'きょろきょろ',
   sit: 'ひとやすみ',
@@ -293,22 +296,35 @@ function select(c) {
   manual = false;
   keys.clear();
 }
+function available(spot) {
+  return !cats.some((o) => o.place === spot || o.reserved === spot);
+}
+function visitBed(c) {
+  if (!available(bedSpot)) {
+    act(c, 'wait', 1.2);
+    return false;
+  }
+  c.reserved = bedSpot;
+  go(c, bedSpot.base, 'bedwalk');
+  return true;
+}
 function jumpUp(c) {
   let spot = spots
-    .filter((q) => !cats.some((o) => o.place === q || o.reserved === q))
+    .filter(available)
     .sort((a, b) => range(c.p, a.base) - range(c.p, b.base) + 1.6 * (b.top.y - a.top.y))[0];
   if (!spot) {
-    let q = choose(c, 1.05);
-    launch(c, q, 'hop');
-    return;
+    act(c, 'wait', 1.2);
+    return false;
   }
   c.reserved = spot;
   go(c, spot.base, 'climb');
+  return true;
 }
 function launch(c, q, style) {
   prepareJump(c, q, style);
 }
 function drop(c) {
+  if (c.place === bedSpot) return startBedWalk(c, true);
   let p = c.place.base.clone();
   for (let i = 0; i < 32 && !clear(p, 0.445, c); i++) {
     p = within(ahead(c.place.base, i * 2.4, 0.2 + i * 0.013));
@@ -328,7 +344,7 @@ function finishJump(c) {
     return;
   }
   if (c.place) {
-    act(c, 'perch', rn(1.5, 4.5));
+    act(c, c.place === bedSpot ? 'bedrest' : 'perch', rn(1.5, 4.5));
     return;
   }
   if (style === 'pounce' && c === ballOwner) {
@@ -347,7 +363,8 @@ function next(c) {
     return;
   }
   let v = rand();
-  if (v < 0.112) jumpUp(c);
+  if (v < 0.042 && available(bedSpot)) visitBed(c);
+  else if (v < 0.112) jumpUp(c);
   else if (v < 0.24) beam(c);
   else if (v < 0.285 && dens.filter((d) => d.owner).length < 2 && seekBox(c)) return;
   else if (v < 0.317 && !curious) investigate(c);
@@ -389,6 +406,10 @@ function pair(c, style, user = false) {
   c.partner = o;
   o.partner = c;
   c.social = o.social = style;
+  if (style === 'spar') {
+    c.sparPaw = choosePaw(c, 0);
+    o.sparPaw = choosePaw(o, 0);
+  }
   c.lead = true;
   o.lead = false;
   if (style === 'pursue') {
@@ -514,13 +535,27 @@ function tick(c, dt) {
     let amount = sm(1.17, 1.4, age) * sm(2.17, 1.82, age);
     c.backstep = amount * c.backoff;
     p.copy(ahead(c.punchFrom, c.heading, -c.size * c.backstep));
+  } else if (c.flight?.step) {
+    advanceBedWalk(c);
   } else if (c.flight) {
     jumpTick(c, dt);
   } else if (m === 'manual') {
     want = c.hurry ? 1.85 : 0.58;
     drive = true;
   } else if (
-    ['walk', 'call', 'snack', 'chase', 'sprint', 'climb', 'boxwalk', 'meet', 'pursue', 'flee'].includes(m)
+    [
+      'walk',
+      'call',
+      'snack',
+      'chase',
+      'sprint',
+      'climb',
+      'bedwalk',
+      'boxwalk',
+      'meet',
+      'pursue',
+      'flee',
+    ].includes(m)
   ) {
     if (m === 'chase') {
       c.goal.copy(ball.position);
@@ -541,10 +576,7 @@ function tick(c, dt) {
               : 0.025;
     let almost = dist <= stop + (m === 'meet' || m === 'boxwalk' ? 0.014 : 0.023);
     c.heading = courseYaw(c, dest);
-    if ((age > 14 || c.stuck > 1.6) && m === 'climb') {
-      c.reserved = null;
-      launch(c, choose(c, 1.15), 'hop');
-    } else if (age > 14 || c.stuck > 1.6) {
+    if (age > 14 || c.stuck > 1.6) {
       disconnect(c);
       act(c, 'wait', 0.55);
     } else if (m === 'meet') {
@@ -576,7 +608,8 @@ function tick(c, dt) {
           c.denStart = range(c.p, d.center);
           act(c, 'boxin', 2.13);
         }
-      } else if (m === 'climb') launch(c, c.reserved.top, 'up');
+      } else if (m === 'bedwalk') startBedWalk(c, false);
+      else if (m === 'climb') launch(c, c.reserved.top, 'up');
       else if (m === 'call') act(c, 'greet', 2.85);
       else if (m === 'flee') {
         cancelPair(c);
@@ -586,19 +619,21 @@ function tick(c, dt) {
       let pace =
         m === 'walk'
           ? 0.466 * c.nature
-          : m === 'sprint'
-            ? 1.95
-            : m === 'flee'
-              ? 1.36
-              : m === 'pursue'
-                ? 1.65
-                : m === 'chase'
-                  ? 1.13
-                  : 0.79;
+          : m === 'bedwalk'
+            ? 0.52
+            : m === 'sprint'
+              ? 1.95
+              : m === 'flee'
+                ? 1.36
+                : m === 'pursue'
+                  ? 1.65
+                  : m === 'chase'
+                    ? 1.13
+                    : 0.79;
       want = min(pace, max(0, dist - stop) * 5.9);
       drive = true;
     }
-  } else if (m === 'perch') {
+  } else if (m === 'perch' || m === 'bedrest') {
     c.heading = yaw(p, c.place.base);
     if (age > c.timer) drop(c);
   } else if (m === 'stalk') {
@@ -694,7 +729,11 @@ function stepGroup(dt) {
   }
   separate(dt);
   for (let a of cats) {
-    let speed = a.flight ? 0 : min(a.speed, hypot(a.p.x - a.px, a.p.z - a.pz) / dt);
+    let speed = a.flight?.step
+      ? a.flight.pace
+      : a.flight
+        ? 0
+        : min(a.speed, hypot(a.p.x - a.px, a.p.z - a.pz) / dt);
     a.actual = damp(a.actual, speed, 19, dt);
     strideTick(a, dt, speed);
     if (a.speed > 0.18 && speed < 0.07) a.stuck += dt;

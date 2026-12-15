@@ -8,12 +8,10 @@ function prepareJump(c, q, style) {
   let down = style === 'down',
     up = style === 'up',
     pounce = style === 'pounce';
-  let lowDrop = down && from.y < 0.2;
   let strength = up ? cl(h / 0.49, 0.33, 1) : 0;
-  let launchY = lowDrop ? 0.048 : down ? -0.043 : pounce ? -0.012 : up ? 0.054 + 0.061 * strength : 0.039;
+  let launchY = down ? -0.043 : pounce ? -0.012 : up ? 0.054 + 0.061 * strength : 0.039;
   let touchY = down ? 0.077 : pounce ? 0.022 : up ? 0.043 : 0.046;
-  let top =
-    max(S * launchY, h + S * touchY) + (lowDrop ? 0.051 : down ? 0.005 : pounce ? 0.055 : up ? 0.064 : 0.164);
+  let top = max(S * launchY, h + S * touchY) + (down ? 0.005 : pounce ? 0.055 : up ? 0.064 : 0.164);
   let vy = sqrt(19.62 * (top - S * launchY)),
     impact = sqrt(19.62 * (top - h - S * touchY)),
     time = (vy + impact) / 9.81;
@@ -42,13 +40,12 @@ function prepareJump(c, q, style) {
     pounce,
     strength,
     lead,
-    lowDrop,
-    foreOff: lowDrop ? 0.076 : -0.094,
-    rim: down ? (from.y > 0.4 ? 0.29 : from.y > 0.21 ? 0.31 : 0.398) / S : 0,
+    foreOff: -0.094,
+    rim: down ? (from.y > 0.4 ? 0.29 : 0.31) / S : 0,
     airRun: D / S - push - brake,
     plant: down ? -0.074 : pounce ? -0.088 : -0.119,
-    out: lowDrop ? -0.065 : down ? 0.48 : pounce ? -0.22 : up ? -0.38 - 0.44 * strength : -0.415,
-    into: lowDrop ? 0.401 : down ? 0.725 : pounce ? 0.27 : up ? 0.36 : 0.44,
+    out: down ? 0.48 : pounce ? -0.22 : up ? -0.38 - 0.44 * strength : -0.415,
+    into: down ? 0.725 : pounce ? 0.27 : up ? 0.36 : 0.44,
     ready: false,
     progress: 0,
     runout: 0,
@@ -134,7 +131,7 @@ function jumpTick(c, dt) {
 }
 function leapFrame(c) {
   let j = c.flight;
-  if (!j?.ready) return null;
+  if (!j?.ready || j.step) return null;
   let age = t - c.since,
     bend = c.mode === 'coil',
     air = c.mode === 'air',
@@ -144,7 +141,7 @@ function leapFrame(c) {
   let fly = air ? j.progress : land ? 1 : 0;
   let recover = land ? sm(0.096, 0.336, age) : 0;
   let gather = j.down
-    ? (j.lowDrop ? 0.049 : 0.22) * load
+    ? 0.22 * load
     : mix(
         j.pounce ? 0.14 : 0.054,
         j.pounce ? 0.037 : j.up ? -0.177 - 0.142 * j.strength : -0.189,
@@ -155,8 +152,7 @@ function leapFrame(c) {
     : air
       ? mix(j.out, j.into, fly * (0.84 + 0.16 * fly))
       : mix(j.into + (j.down ? -0.033 : 0.093) * hump(age / 0.129), 0.03, recover);
-  if (land && j.down && !j.lowDrop)
-    angle = mix(angle, 0.19, sm(0.018, 0.144, age) * (1 - sm(0.144, 0.267, age)));
+  if (land && j.down) angle = mix(angle, 0.19, sm(0.018, 0.144, age) * (1 - sm(0.144, 0.267, age)));
   let push = sm(0, 0.97, drive) * (1 - sm(0.03, 0.73, fly));
   let compress = land ? hump(age / 0.228) : load * (1 - sm(0, 0.75, drive));
   let arch = compress * 0.015 + 0.023 * hump((fly - 0.22) / 0.78) - push * 0.014;
@@ -174,11 +170,7 @@ function leapFrame(c) {
   let headSlope = cl(angle * 0.56, -0.32, 0.43);
   let hp = front.clone().add(V(0, 0.045 - 0.107 * sin(headSlope), 0.113 * cos(headSlope)));
   hp.y = max(hp.y, (land ? 0.115 : 0.086) - (c.p.y - (land || (air && j.down) ? j.to.y : j.from.y)) / c.size);
-  let pitch = j.lowDrop
-    ? 0.195
-    : j.down
-      ? 0.41
-      : mix(j.up ? -0.16 - 0.2 * j.strength : 0.03, 0.22, sm(0, 0.72, fly));
+  let pitch = j.down ? 0.41 : mix(j.up ? -0.16 - 0.2 * j.strength : 0.03, 0.22, sm(0, 0.72, fly));
   if (land) pitch = mix(pitch, 0.036, sm(0, 0.154, age));
   let blend = bend ? sm(0, j.pounce ? 0.045 : 0.098, age) : 1 - recover;
   return {
@@ -283,7 +275,7 @@ function leapLeg(c, l, J) {
       let launchZ = j.plant + s * 0.005 - j.push;
       let [z, h, r, k] = spline(u, [
         [0, launchZ, -j.launchY + 0.004, 0.36, 1],
-        [0.135, down ? -0.254 : -0.313, j.lowDrop ? -0.048 : down ? 0.018 : up ? -0.104 : -0.081, 1.01, 1],
+        [0.135, down ? -0.254 : -0.313, down ? 0.018 : up ? -0.104 : -0.081, 1.01, 1],
         [0.36, down ? -0.225 : -0.29, down ? 0.082 : -0.009, 1.34, 0.72],
         [0.68, down ? -0.173 : -0.213, down ? 0.078 : 0.054, 1.25, down ? 0.51 : 0.19],
         [1, -0.123, 0.061, 1.02, 0],
@@ -294,10 +286,7 @@ function leapLeg(c, l, J) {
       hock = k;
       if (down) {
         // Keep the folded hind paws clear of the edge until they pass it.
-        let above =
-          0.004 +
-          0.024 * sm(0, 0.25, u) +
-          (j.lowDrop ? 0.068 * sm(0.18, 0.31, j.push + j.airRun * u + z) : 0);
+        let above = 0.004 + 0.024 * sm(0, 0.25, u);
         let clear = sm(j.rim - 0.021, j.rim + 0.197, j.push + j.airRun * u + z);
         clear = max(clear, sm(0.76, 0.975, u));
         toe.y += max(0, floorY + above - toe.y) * (1 - clear);
@@ -316,9 +305,8 @@ function leapLeg(c, l, J) {
   }
   if (front && down && !land) {
     let reach = (bend ? j.off : j.push + j.airRun * fly) + toe.z;
-    let lip = j.from.y < 0.2 ? 0.067 * sm(0.176, 0.335, reach) : 0;
     let beyond = max(sm(j.rim + 0.01, j.rim + 0.14, reach), sm(0.39, 0.75, fly));
-    toe.y += max(0, floorY + lip - toe.y) * (1 - beyond);
+    toe.y += max(0, floorY - toe.y) * (1 - beyond);
   }
   let root = V(s * (front ? 0.043 : 0.047), 0, 0).add(front ? J.front : J.rear);
   let ankle, mid;

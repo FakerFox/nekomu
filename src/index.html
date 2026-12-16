@@ -179,6 +179,30 @@
           <small>猫パンチ中はドラッグで羽根を動かせます。</small>
         </div>
       </details>
+      <details name="extras" id="outside">
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 2v2M2.5 7.5h2M3.8 3.8l1.4 1.4M12.2 3.8l-1.4 1.4M5.2 10a3.5 3.5 0 1 1 6.2-3M7 20h11a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 20Z"/>
+          </svg>窓の外
+        </summary>
+        <div class="options glass sky">
+          <strong>時刻　<output id="clockText"></output></strong>
+          <input type="range" id="hour" min="0" max="24" step="0.25" value="12" aria-label="窓の外の時刻" />
+          <div>
+            <button id="clockNow" aria-pressed="true">いまの時刻</button>
+            <button id="clockFast" aria-pressed="false" title="1日を4分で進める">早回し</button>
+          </div>
+          <strong>天気　<output id="weatherText"></output></strong>
+          <div>
+            <button data-weather="auto" aria-pressed="true">おまかせ</button>
+            <button data-weather="clear" aria-pressed="false">晴れ</button>
+            <button data-weather="cloudy" aria-pressed="false">くもり</button>
+            <button data-weather="rain" aria-pressed="false">雨</button>
+            <button data-weather="storm" aria-pressed="false">雷雨</button>
+          </div>
+          <small>おまかせでは、晴れ・くもり・雨・雷雨が数分ごとに移り変わります。音をオンにすると雨音と雷鳴も聞こえます。</small>
+        </div>
+      </details>
     </section>
     <nav class="glass">
       <button id="call" data-mode="call">
@@ -327,6 +351,7 @@
           <div><dt>棚・タワー</dt><dd>「壁の階段」や「猫タワー」で一番上へ。先客に寝たまま猫パンチで追い払われることも。もう一度同じ棚やタワーを選ぶと、空いていれば一段ずつ降ります。<kbd>J</kbd> で床へ直接ジャンプ。</dd></div>
           <div><dt>本棚の小物</dt><dd>小物をタップすると猫パンチで落とします。壊れた鉢植えや写真立ては、数分待つと光に包まれて元に戻ります。</dd></div>
           <div><dt>箱・ベッド</dt><dd>「箱に入る」か空の箱をタップすると、中でお昼寝。赤いベッドをタップするか <kbd>B</kbd> を押すと、縁をまたぎます。</dd></div>
+          <div><dt>窓の外</dt><dd>最初は現在時刻の空です。「窓の外」で時刻を動かしたり早回ししたりすると、日の傾きで部屋に差す光が変わります。雨の日は窓に雨粒が付き、雷雨では稲光で部屋が明るくなります。</dd></div>
           <div><dt>くつろぐ</dt><dd>「聞き耳」では耳が顔より先に動きます。「ごろごろ」では寝返りの合間に前足を伸ばします。「ご機嫌な尾」では尾の先に注目。</dd></div>
           <div><dt>お手入れ</dt><dd><kbd>G</kbd> で前足をなめ、<kbd>K</kbd> で背中をかきます。「毛づくろい」では近くの猫の毛をなめます。</dd></div>
           <div><dt>猫同士の遊び</dt><dd>2匹以上で「威嚇」や「追いっこ」ができます。休んでいる猫を誘うと、そのまま寝転んで前足で追い払うこともあります。</dd></div>

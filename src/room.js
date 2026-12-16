@@ -200,29 +200,40 @@ function catDoor() {
   return hinge;
 }
 const catFlap = catDoor();
-const outdoor = texture(1024, (g, n) => {
+// The garden beyond the window, painted on a clear canvas so that the sky
+// shader in sky.js shows through above and between the trees. The canopy
+// sits low enough that the sky fills the upper part of the window.
+const landTex = texture(1024, (g, n) => {
   let grad = g.createLinearGradient(0, 0, 0, n);
-  grad.addColorStop(0, '#cfecf8');
-  grad.addColorStop(0.52, '#fff8cf');
-  grad.addColorStop(1, '#779349');
+  grad.addColorStop(0, '#8fa85a00');
+  grad.addColorStop(0.6, '#8fa85a00');
+  grad.addColorStop(0.68, '#8fa85a');
+  grad.addColorStop(1, '#6f8a42');
   g.fillStyle = grad;
   g.fillRect(0, 0, n, n);
+  // Keep the same number of random draws as before so the rest of the room
+  // is generated unchanged.
   for (let i = 0; i < 230; i++) {
     let x = rand() * n,
       y = rn(200, n),
       h = rn(56, 96),
-      l = rn(87, 103) - y * 0.038;
+      l = rn(87, 103) - y * 0.038,
+      top = 470 + ((y - 200) / (n - 200)) * (n - 470);
+    // A few taller trees break the line of the hedge.
+    const tall = (Math.sin(i * 91.7) * 43758.5453) % 1;
+    if (y < 420) top -= 190 * abs(tall) ** 3;
     for (let j = 0; j < 96; j++) {
       g.beginPath();
-      g.fillStyle = 'hsla(' + h + ',' + rn(25, 88) + '%,' + (l + rn(-9, 22)) + '%,.77)';
-      g.arc(x + rn(-95, 95), y + rn(-94, 94), rn(3, 26), 0, TAU);
+      g.fillStyle = 'hsla(' + h + ',' + rn(25, 88) + '%,' + (l - 6 + rn(-9, 22)) + '%,.77)';
+      g.arc(x + rn(-95, 95), top + rn(-94, 94) * 0.8, rn(3, 26), 0, TAU);
       g.fill();
     }
   }
   g.filter = 'blur(5px)';
   g.drawImage(g.canvas, 0, 0);
 });
-mesh(room, new T.PlaneGeometry(8, 4.3), new T.MeshBasicMaterial({ map: outdoor }), -1, 1.36, -3.35, false);
+landTex.premultiplyAlpha = true;
+landTex.wrapS = landTex.wrapT = T.ClampToEdgeWrapping;
 for (let x of [-2.62, 0.62]) {
   let g = new T.PlaneGeometry(0.74, 2.58, 90, 14),
     pos = g.attributes.position;

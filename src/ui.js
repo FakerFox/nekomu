@@ -233,6 +233,7 @@ function status() {
         groomed: '毛づくろい',
       }[c.mode] || '遊んでいます');
   if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
+  if (c.foodFight && c.partner) msg = c.partner.name + 'とおやつを取り合い！';
   if (c.mode === 'punch')
     msg =
       t - c.since < 0.88
@@ -304,7 +305,7 @@ function view(dt) {
       focus.lerp(visitor.position, 0.24);
       focus.y = 0.186;
     }
-    if (c === foodOwner) {
+    if (c === foodOwner || c.mode === 'eat') {
       focus.lerp(food.position, 0.21);
       focus.y = 0.155;
       dist = max(dist, 1.38);

@@ -99,4 +99,46 @@ export function checkSocialAffinity() {
   park(yuki, -0.3, 0.2, 'wait', 20);
   park(komugi, 0.3, 0.2, 'wait', 20);
   check(pair(yuki, 'groom', true), 'manual pair command failed for aloof cat');
+
+  // 5. Bonded friends happily share one food bowl together.
+  park(komugi, -0.2, 0.2, 'wait', 6);
+  park(suzu, 0.5, 0.3, 'wait', 6);
+  park(kuro, 2.0, -1.6, 'nap', 90);
+  park(yuki, -2.1, -1.5, 'nap', 90);
+  park(azuki, 2.0, 1.1, 'nap', 90);
+  snack(komugi);
+  food.position.set(0.0, 0, 0.2);
+  go(komugi, food.position, 'snack');
+  socialScanAt = -1;
+  updateFoodFlock();
+  check(suzu.flock?.kind === 'foodShare', 'bonded friend did not join to share the treat');
+  until(() => komugi.mode === 'eat' && suzu.mode === 'eat', 10, 'bonded pair never ate together');
+  check(socialLabel(komugi) === 'すずと仲良くもぐもぐ', 'wrong shared eating label');
+  check(range(komugi.p, suzu.p) > 0.3, 'co-eaters overlapped at the bowl');
+  until(() => !food.visible, 8, 'shared treat was never finished');
+
+  // 6. Incompatible rivals contest the food bowl and the winner eats the rest.
+  park(komugi, -0.2, 0.2, 'wait', 6);
+  park(kuro, 0.55, 0.25, 'wait', 6);
+  park(suzu, -2.1, 1.5, 'nap', 90);
+  park(yuki, -2.1, -1.5, 'nap', 90);
+  park(azuki, 2.0, 1.1, 'nap', 90);
+  snack(komugi);
+  food.position.set(0.0, 0, 0.2);
+  go(komugi, food.position, 'snack');
+  socialScanAt = -1;
+  updateFoodFlock();
+  check(kuro.flock?.kind === 'foodFight', 'rival did not move to contest the treat');
+  until(
+    () => (komugi.foodFight && kuro.foodFight) || (foodOwner === kuro && ['snack', 'eat'].includes(kuro.mode)),
+    10,
+    'rival never contested or stole the treat',
+  );
+  if (komugi.foodFight) {
+    check(socialLabel(komugi) === 'くろとおやつを取り合い！', 'wrong food-fight label');
+    check(food.visible && foodLeft > 0.05, 'food vanished during treat fight');
+    until(() => !komugi.foodFight && !kuro.foodFight, 10, 'food fight did not resolve');
+    check(foodOwner === komugi || foodOwner === kuro, 'no winner claimed the treat');
+  }
+  until(() => !food.visible, 15, 'contested treat was never finished');
 }

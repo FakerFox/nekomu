@@ -47,6 +47,7 @@ let t = 0,
   vel = V(),
   ballOwner = null,
   foodOwner = null,
+  foodLeft = 0,
   shots = 0,
   latest = 0;
 let overview = true,
@@ -311,9 +312,16 @@ function disconnect(c) {
     ballOwner = null;
     scamper = 0;
   }
+  c.foodFight = false;
   if (c === foodOwner) {
-    foodOwner = null;
-    food.visible = false;
+    const nextEater = cats.find((o) => o !== c && (o.mode === 'eat' || o.mode === 'snack' || o.foodFight));
+    if (nextEater) {
+      foodOwner = nextEater;
+    } else {
+      foodOwner = null;
+      foodLeft = 0;
+      food.visible = false;
+    }
   }
   c.reserved = null;
   c.queue = null;
@@ -673,9 +681,47 @@ function playBall(c, prey = false) {
     vel.set(0, 0, 0);
   }
 }
+function finishFood() {
+  const eaters = cats.filter((k) => k.mode === 'eat');
+  for (let i = 0; i < eaters.length; i++) {
+    for (let j = i + 1; j < eaters.length; j++) {
+      nudgeAffinity(eaters[i], eaters[j], 0.03);
+    }
+  }
+  foodOwner = null;
+  foodLeft = 0;
+  food.visible = false;
+  for (const k of cats) {
+    k.foodFight = false;
+    if (k.flock?.kind === 'food' || k.flock?.kind === 'foodShare' || k.flock?.kind === 'foodFight') {
+      k.flock = null;
+    }
+    if (k.mode === 'eat') act(k, 'wash', 3.28);
+    else if (k.mode === 'snack') act(k, 'wait', 0.8);
+  }
+}
+function stepFood(dt) {
+  if (!food.visible) return;
+  const eaters = cats.filter((k) => k.mode === 'eat');
+  if (eaters.length) {
+    const rate = (eaters.length === 1 ? 1 : 1 + 0.42 * (eaters.length - 1)) / 4.37;
+    foodLeft = max(0, foodLeft - rate * dt);
+    bits.scale.y = cl(foodLeft);
+    if (foodLeft <= 0) finishFood();
+  } else if (
+    (!foodOwner || (!['snack', 'eat'].includes(foodOwner.mode) && !foodOwner.foodFight)) &&
+    !cats.some((k) => k.mode === 'snack' || k.foodFight)
+  ) {
+    finishFood();
+  }
+}
 function snack(c) {
-  if (foodOwner && foodOwner !== c) act(foodOwner, 'wait', 0.75);
+  for (const o of cats) {
+    o.foodFight = false;
+    if (o !== c && (o.mode === 'eat' || o.mode === 'snack')) act(o, 'wait', 0.75);
+  }
   foodOwner = c;
+  foodLeft = 1;
   food.visible = true;
   bits.scale.setScalar(1);
   food.position.copy(choose(c, 0.781, overview ? c.dir : camAngle + 0.7, 0.47));
@@ -928,10 +974,22 @@ function tick(c, dt) {
       go(c, choose(c, 1.25, yaw(o.p, p), 0.43));
     } else if (o) {
       let spar = m === 'spar';
-      if (m === 'spar' || m === 'groom') nudgeAffinity(c, o, spar ? -0.02 : 0.02);
-      cancelPair(c);
-      if (spar) beam(c);
-      else act(c, 'sit', 1.67);
+      if (spar && c.foodFight && food.visible && foodLeft > 0.05) {
+        c.foodFight = o.foodFight = false;
+        nudgeAffinity(c, o, -0.04);
+        cancelPair(c);
+        const score = (k) => (k.habit === lively ? 0.25 : 0) + (k.size - 0.95) * 0.8 + (k.needs?.hunger || 0.3) * 0.5 + rand() * 0.5;
+        const winner = score(c) >= score(o) ? c : o;
+        const loser = winner === c ? o : c;
+        foodOwner = winner;
+        go(winner, food.position, 'snack');
+        go(loser, choose(loser, 2.0, yaw(food.position, loser.p)), 'flee');
+      } else {
+        if (m === 'spar' || m === 'groom') nudgeAffinity(c, o, spar ? -0.02 : 0.02);
+        cancelPair(c);
+        if (spar) beam(c);
+        else act(c, 'sit', 1.67);
+      }
     } else if (m === 'punch') {
       curious = null;
       c.backstep = 0;
@@ -939,9 +997,8 @@ function tick(c, dt) {
     } else if (m === 'windowWatch' && c.windowKind === 'rain') go(c, V(-0.95, 0, -1.48));
     else if (m === 'bat') bounce();
     else if (m === 'eat') {
-      foodOwner = null;
-      food.visible = false;
-      act(c, 'wash', 3.28);
+      if (foodLeft <= 0.02 || !cats.some((k) => k !== c && k.mode === 'eat')) finishFood();
+      else act(c, 'wash', 3.28);
     } else if (m === 'nap') act(c, 'stretch', rn(4.6, 5.2));
     else if (m === 'pet') act(c, 'sit', 2.56);
     else if (m === 'sniff') {
@@ -951,7 +1008,7 @@ function tick(c, dt) {
     else if (m === 'wait' && !c.place && rand() < 0.08) startStare(c);
     else next(c);
   }
-  if (c.mode === 'eat') bits.scale.y = cl(1 - age / 4.37);
+  if (c.mode === 'eat') c.heading = yaw(p, food.position);
   if ((c.mode === 'pet' && !overview) || (c.mode === 'greet' && c === selected && !overview && t > 4.8))
     c.heading = camAngle;
   if (drive && !c.flight) {
@@ -1003,6 +1060,7 @@ function update(dt) {
   }
   updateDoor(dt);
   stepGroup(dt);
+  stepFood(dt);
   windowStep();
   stepSocial(dt);
   stepProps(dt);

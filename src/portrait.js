@@ -31,6 +31,7 @@ function createPortrait() {
     const headQ = rot(.05, .82 * side, -.045 * side);
     const hp = V(.012 * side, .301, .209);
     c.m[39].compose(hp, headQ, skullScale);
+    poseJaw(c.m, 0);
     pivot(c.m[47], V(0, .289, .204), hp, headQ, skullScale);
     for (const i of [40, 41]) c.m[i].copy(c.m[39]);
     c.m[46].makeScale(.0001, .0001, .0001).premultiply(c.m[39]);

@@ -1,3 +1,114 @@
+// The cats cross at right angles. One can still be steering towards its
+// meeting spot when the other starts the bout.
+export function checkSparContact() {
+  seed = 17;
+  cats.length = 2;
+  count(2, false);
+  const [a, b] = cats;
+  const dt = 1 / 60;
+  // Transform the face surface into the striking paw's bind pose and
+  // sample the same field that defines the paw pads in the body mesh.
+  const face = faceSurface.geometry.attributes.position;
+  function pawGap(c, side) {
+    const o = c.partner, p = V();
+    const paw = M().multiplyMatrices(c.root.matrixWorld, c.m[side > 0 ? 13 : 9]);
+    const toPaw = paw.invert().multiply(o.root.matrixWorld).multiply(o.m[39]);
+    let gap = Infinity;
+    for (let i = 0; i < face.count; i++) {
+      p.fromBufferAttribute(face, i).applyMatrix4(toPaw);
+      if (abs(p.x - side * 0.044) < 0.04 && abs(p.y - 0.016) < 0.03 && abs(p.z - 0.137) < 0.04)
+        gap = min(gap, field(p.x, p.y, p.z));
+    }
+    return gap;
+  }
+  // Measure the side silhouette of the posed torso. The neck dips behind the
+  // ears, then rises to the crown, well below the broad arch of the back.
+  function checkDisplay(c) {
+    const p = V(), pos = c.model.geometry.attributes.position;
+    const crown = V(0, 0.056, -0.011).applyMatrix4(c.m[39]).y;
+    const profile = Array(5).fill(0);
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) < 0.21) continue;
+      c.model.applyBoneTransform(i, p.fromBufferAttribute(pos, i));
+      const band = p.z < -0.1 ? 0 : p.z < -0.02 ? 1 : p.z < 0.05 ? 2 :
+        p.z < 0.095 ? 3 : p.z < 0.12 ? 4 : -1;
+      if (band >= 0) profile[band] = max(profile[band], p.y);
+    }
+    const [rump, back, withers, shoulder, neck] = profile;
+    if (!(back > crown + 0.035 && back - min(rump, withers) < 0.03 && withers > shoulder &&
+          shoulder > neck && neck > crown - 0.06 && neck < crown - 0.005))
+      throw Error('sparring back and neck profile ' + profile + ', crown ' + crown);
+    const chin = V(0, -0.042, 0.065).applyMatrix4(c.m[50]);
+    if (c.furUniforms.bristle.value < 0.9 || chin.y > c.head.y - 0.05)
+      throw Error('missing raised hairs or open jaw');
+    const toHead = c.m[39].clone().invert();
+    for (const [i, ear] of ears.entries()) {
+      const s = i ? 1 : -1;
+      const tip = V(s * 0.019, 0.06, 0).applyMatrix4(ear.matrix).applyMatrix4(c.m[40 + i]).applyMatrix4(toHead);
+      if (!(tip.y > 0.056 && s * tip.x > 0.065)) throw Error('ear tip should point up and out');
+    }
+    const mouthToHead = toHead.multiply(c.m[51]);
+    // At full extension the top edge of the gum must meet the white pads.
+    if (c.lead) {
+      for (let i = 0; i <= palate.parameters.widthSegments; i++) {
+        p.fromBufferAttribute(palate.attributes.position, i).applyMatrix4(mouthToHead);
+        const y = upperLipY(abs(p.x));
+        if (hypot(p.y - y, p.z - muzzleDepth(abs(p.x), y)) > 0.0004)
+          throw Error('upper lip detached from muzzle');
+      }
+    }
+    for (const tooth of hissMouth.children) {
+      if (tooth.geometry.type !== 'CylinderGeometry') continue;
+      const tip = V(0, -tooth.geometry.parameters.height / 2, 0).applyMatrix4(tooth.matrix).applyMatrix4(mouthToHead);
+      if (!(tip.y < -0.035 && tip.z < muzzleDepth(abs(tip.x), -0.032) - 0.002))
+        throw Error('canine should hang behind the upper lip');
+    }
+  }
+  // Vary the approach distance at the crossing, then meet head-on with unequal builds.
+  for (const [x, z, sizeA, sizeB] of [
+    [-0.4, -0.45, 1, 1.05],
+    [-0.4, -0.25, 1, 1.05],
+    [0, -0.7, 0.84, 1.075],
+    [0, -0.7, 1.075, 0.84],
+  ]) {
+    a.p.set(x, 0, 0.35);
+    b.p.set(0, 0, z);
+    for (const c of cats) {
+      disconnect(c);
+      resetSlip(c);
+      c.ground = null;
+      c.speed = c.actual = 0.45;
+      c.size = c === a ? sizeA : sizeB;
+      c.root.scale.setScalar(c.size);
+      c.dir = c.heading = c.lastDir = c.root.rotation.y = c === b ? 0 : x === 0 ? PI : PI / 2;
+      go(c, ahead(c.p, c.dir, 1));
+    }
+    if (!pair(a, 'spar', true)) throw Error('could not start sparring');
+    const hits = [0, 0];
+    for (let frame = 0; frame < 600 && a.partner; frame++) {
+      update(dt);
+      for (const c of cats) {
+        pose(c, dt);
+        c.root.updateMatrixWorld();
+      }
+      for (const c of cats) {
+        const angle = c.partner && abs(ang(c.dir - yaw(c.p, c.partner.p)));
+        if (c.mode === 'meet' && angle > PI / 2) throw Error('circled meeting spot');
+        if (c.mode !== 'spar') continue;
+        const age = t - c.since;
+        if (age >= 0.75 && age - dt < 0.75) checkDisplay(c);
+        const action = interaction(c, age);
+        if (action.reach < 0.999) continue;
+        if (angle > 0.06) throw Error('sparring cat turned away');
+        const gap = pawGap(c, action.paw);
+        if (!(gap < 0.004 && gap > -0.012)) throw Error(c.name + ' ' + action.kind + ' paw gap ' + gap);
+        if (interaction(c, age - dt).reach < 0.999) hits[c.id]++;
+      }
+    }
+    if (hits[0] !== 4 || hits[1] !== 3) throw Error('incomplete exchange: ' + hits);
+  }
+}
+
 // Runs inside the simulator bundle: pairwise cat affinity, bonded snuggling,
 // rival sparring, and aloof/solitary cat independence.
 export function checkSocialAffinity() {

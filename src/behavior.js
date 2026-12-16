@@ -1450,6 +1450,8 @@ function tick(c, dt) {
         }
       } else if (!almost) {
         want = min(c.plush ? 0.46 : 0.78, dist * 6);
+        // Brake on a crossing approach instead of circling the last few centimetres.
+        if (c.social === 'spar') want *= sm(1.15, 0.18, abs(ang(c.heading - c.dir)));
         drive = true;
       }
     } else if (almost && m !== 'pursue') {
@@ -1637,6 +1639,8 @@ function tick(c, dt) {
       c.crowdWait = max(0, (c.crowdWait || 0) - dt);
     }
   }
+  // Either cat can start the bout while the other still has a walking heading.
+  if (c.mode === 'spar' && c.partner) c.heading = yaw(p, c.partner.p);
   if (c.mode === 'eat') c.heading = yaw(p, food.position);
   if (c.mode === 'drink')
     c.heading = yaw(p, c.drinkTarget === 'puddle' ? waterPuddle.pos : milk.position);

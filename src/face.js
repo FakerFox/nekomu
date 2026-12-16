@@ -24,13 +24,17 @@ function facePaint({ x, y, z }) {
 
 // The bridge, whisker pads and chin share the head surface. Sample that
 // same profile for the lip seam and whisker roots, including in side views.
+function upperLipY(a) {
+  const u = cl(abs(a - 0.009) / 0.009);
+  return -0.0325 + (a < 0.009 ? 0.003 : 0.0022) * u ** 1.6;
+}
 function muzzleDepth(a, y) {
   const bridge = sm(0.017, -0.021, y) * sm(0.021, 0.002, a);
   const pad = sm(1.32, 0, hypot((a - 0.011) / 0.021, (y + 0.025) / 0.016));
   const chin = sm(1.1, 0, hypot(a / 0.025, (y + 0.039) / 0.014));
   return 0.056 - 8 * a * a + 0.0085 * bridge + 0.0135 * pad + 0.0085 * chin - 0.006 * sm(-0.028, -0.045, y);
 }
-fur(
+const faceSurface = fur(
   head,
   [
     // Close the underside of the jaw. A rolled head exposes this pole.
@@ -52,7 +56,13 @@ fur(
   144,
   90,
   (q) => {
-    const a = abs(q.x), y = q.y;
+    const a = abs(q.x);
+    // Fit the surface grid to the W of the upper lip. The next row folds
+    // in behind it when the jaw opens, leaving the white pads on the seam.
+    const seam = -0.032072; // A shared row of the near and far surface grids.
+    const weight = sm(0.023, 0.017, a) * sm(0.029, 0.049, q.z) * sm(0.007, 0, abs(q.y - seam));
+    q.y += weight * (upperLipY(a) - seam);
+    const y = q.y;
     const muzzle = sm(0.024, 0.045, q.z) * sm(0.04, 0.026, a) * sm(0.013, -0.009, y) * sm(-0.053, -0.046, y);
     q.z = mix(q.z, muzzleDepth(a, y), muzzle);
     q.z -= 0.0018 * sm(0.02, 0.04, q.z) * sm(0.0175, 0, hypot(a - eyeX, y - eyeY));
@@ -68,6 +78,7 @@ const eyes = [],
 
 // Rings from the pupil to the lid form a single cornea. Only the inner
 // rings move with the pupil, so dilation cannot expose a gap or a second edge.
+const lidTravel = 0.009;
 function makeEye(s) {
   const eye = group(head, s * eyeX, eyeY, 0.04875);
   eye.rotation.y = s * 0.475;
@@ -91,26 +102,39 @@ function makeEye(s) {
     segments = 96,
     lens = new T.RingGeometry(0, 1, segments, rings.length - 1),
     colors = [];
+  lens.userData.glare = new Float32Array(lens.attributes.position.count);
   for (let [i, [rx, ry, z, tint]] of rings.entries()) {
     // Almond feline opening: slight inner-corner dip (medial canthus),
     // gentle outer lift, fuller upper lid arch, and finer lower lid rim.
     const pupil = i < pupilRings;
-    const rim = i >= 8;
+    // Blend the two intermediate iris rings into the rim, keeping the
+    // inner seam and outer edge fixed as the eye changes expression.
+    const rim = cl((i - 5) / 3);
     for (let j = 0; j <= segments; j++) {
       const angle = (j * TAU) / segments,
         x = cos(angle),
         y = sin(angle),
         nx = s * x,
         corner = x * x,
-        taper = y > 0 ? 1 - (rim ? 0.34 : 0.25) * corner : 1 - (rim ? 0.18 : 0.12) * corner,
-        lidWeight = rim ? (y > 0 ? 1.055 : 0.96) : 1,
+        taper = 1 - (y > 0 ? mix(0.25, 0.34, rim) : mix(0.12, 0.18, rim)) * corner,
+        lidWeight = mix(1, y > 0 ? 1.055 : 0.96, rim),
         arch = y > 0 ? 0.055 * nx * (1 - corner) : 0,
-        innerDip = (rim ? 0.15 : 0.1) * sm(-0.45, -1, nx),
+        innerDip = mix(0.1, 0.15, rim) * sm(-0.45, -1, nx),
         slant = nx * 0.115 - innerDip,
         wx = pupil ? x : x * (1 + (nx < 0 ? 0.06 : 0.035) * corner),
         h = pupil ? y : y * taper * lidWeight + arch + slant;
       const k = i * (segments + 1) + j;
       lens.attributes.position.setXYZ(k, rx * wx, ry * h, z - (pupil ? 0 : 0.00055 * corner + 0.00125 * y));
+      if (!pupil) {
+        // A low inner corner and nearly level lower lid, rising only at the
+        // outer end. Store the signed vertical change in the head frame.
+        const upper = nx < 0
+          ? y * (1 - 0.09 * corner) + 0.19 * nx - 0.61 * nx ** 14
+          : y * (1 - 0.25 * corner) + 0.32 * nx;
+        const lower = -0.88 + 0.07 * corner - 0.01 * nx + 1.14 * max(0, nx) ** 3.6;
+        const glare = y > 0 ? upper : lower;
+        lens.userData.glare[k] = (glare - h) * ry * eye.scale.y / lidTravel;
+      }
       const c = C(tint);
       if (i >= 3 && i <= 7) {
         const fiber = 1 + 0.09 * sin(angle * 43) + 0.06 * sin(angle * 29 + i);
@@ -204,13 +228,7 @@ for (let s of [-1, 1]) {
   line(
     head,
     lip,
-    [
-      onPad(0, -0.0295),
-      onPad(0.004, -0.0315),
-      onPad(0.009, -0.0325),
-      onPad(0.013, -0.0318),
-      onPad(0.017, -0.0307),
-    ],
+    [0, 0.004, 0.009, 0.013, 0.017].map((a) => onPad(a, upperLipY(a))),
     0.00042,
   );
 }
@@ -269,6 +287,52 @@ line(
   [-0.0215, -0.0245, -0.0275, -0.0295].map((y) => V(0, y, muzzleDepth(0, y) + 0.00025)),
   0.00038,
 );
+
+// The opening tapers towards the chin. The canines stay under the whisker
+// pads as the lower lip and tongue drop away from the upper jaw.
+const hissMouth = group(head);
+const mouthAnchor = V(0, -0.031, 0.076), mouthTilt = 0.36;
+const palate = new T.PlaneGeometry(2, 1, 32, 24);
+const palatePos = palate.attributes.position;
+const palateColor = [];
+for (let i = 0; i < palatePos.count; i++) {
+  const u = palatePos.getX(i), v = 0.5 - palatePos.getY(i);
+  const join = sm(0.18, 0, v);
+  const x = u * mix(mix(0.022, 0.002, v), 0.017, join);
+  // Wrap the corners back into the cheeks so the opening meets the jaw in profile.
+  const corner = 0.027 * sm(0.62, 1, abs(u));
+  // Recess the upper gum behind the whisker pads to seat the canines.
+  const socket = sm(0.003, 0.008, abs(x)) * sm(0.016, 0.011, abs(x)) * sm(0.46, 0.19, v);
+  const depth = 0.0035 * sin(PI * v) + 0.009 * u ** 2 * (1 - 0.55 * v) + 0.0036 * socket;
+  const y = mouthAnchor.y - 0.033 * v;
+  const lowerLip = sm(0.91, 1, v);
+  // The tongue runs down the middle of the mouth. Curl the edges forward
+  // along the groove and blend them into the lining, including in profile.
+  const edge = abs(x) / mix(0.0062, 0.003, v);
+  const tongue = sm(0.26, 0.44, v + 0.045 * edge) * sm(1.08, 0.83, edge) * sm(0.99, 0.9, v);
+  const groove = tongue * (0.0006 + 0.0018 * edge ** 2);
+  // Undo the open jaw tilt at the top edge so the gum meets the lip in 3D.
+  const seamY = upperLipY(abs(x));
+  const dy = seamY - mouthAnchor.y, dz = muzzleDepth(abs(x), seamY) - mouthAnchor.z;
+  const seamZ = mouthAnchor.z + dz * cos(mouthTilt) - dy * sin(mouthTilt);
+  palatePos.setXYZ(
+    i, x,
+    y + mix(-0.42 * corner - 0.008 * lowerLip, dy * cos(mouthTilt) + dz * sin(mouthTilt), join),
+    mix(0.0765 - depth - corner - 0.012 * lowerLip + groove, seamZ, join),
+  );
+  const gum = max(sm(0.19, 0, v), sm(0.8, 1, v), sm(0.65, 1, abs(u)));
+  const pink = C(0x72142b).lerp(C(0xfa8993), cl(0.75 * v + 0.32 * edge ** 2));
+  palateColor.push(...C(0x330e19).lerp(C(0x903f4a), gum).lerp(pink, tongue).toArray());
+}
+attr(palate, 'color', palateColor);
+palate.computeVertexNormals();
+mesh(hissMouth, palate, 0x40101d);
+for (const side of [-1, 1]) {
+  const tooth = mesh(hissMouth, new T.CylinderGeometry(0.0022, 0.0003, 0.011, 12), 0xfff3da,
+    side * 0.009, -0.0362, 0.0702);
+  tooth.rotation.z = -side * 0.12;
+  tooth.rotation.x = -0.07;
+}
 
 // Keep face detail independent of the original coat and room random sequence.
 seed = 3163022840;

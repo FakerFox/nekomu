@@ -134,11 +134,28 @@ function stretchTail(st, angle, yaw, tm, f) {
     yaw: mix(yaw, 0.16 * sin(tm * 2.4 - 2.6 * f), lift * 0.75),
   };
 }
-function poseEyes(m, width, closed, yaw, pitch, squint) {
+function poseJaw(m, open) {
+  if (open < 0.001) {
+    m[50].copy(m[39]);
+    m[52].copy(m[39]);
+    m[51].makeScale(0.0001, 0.0001, 0.0001).premultiply(m[39]);
+    return;
+  }
+  const hinge = V(0, -0.028, 0.012);
+  // Fold the lip seam into the mouth instead of stretching it across the opening.
+  m[52].makeTranslation(0, 0.0015 * open, -0.022 * open).premultiply(m[39]);
+  pivot(m[50], hinge, V(0, hinge.y, hinge.z - 0.003 * open), rot(0.5 * open)).premultiply(m[39]);
+  const show = sm(0, 0.25, open);
+  const lip = mouthAnchor.clone();
+  lip.z -= 0.006 * (1 - show);
+  pivot(m[51], mouthAnchor, lip, rot(mouthTilt * open), V(show, open, 1)).premultiply(m[39]);
+}
+
+function poseEyes(m, width, closed, yaw, pitch, squint, glare = 0) {
   // As the pupil widens, leave enough iris between it and the corners
   // even at the extremes of a sideways glance.
   // At near-maximum dilation the lower inner corner needs a little more clearance.
-  const travel = 1 - 0.69 * sm(0.76, 1.38, width) - 0.06 * sm(1.5, 1.58, width),
+  const travel = (1 - 0.69 * sm(0.76, 1.38, width) - 0.06 * sm(1.5, 1.58, width)) * (1 - 0.15 * glare),
     dx = 0.0075 * cl(yaw, -0.24, 0.24),
     dy = -0.0035 * cl(pitch, -0.2, 0.2),
     pupilScale = width > 1 ? mix(1, width, 0.62) : width,
@@ -164,6 +181,10 @@ function poseEyes(m, width, closed, yaw, pitch, squint) {
       m[39],
     );
   }
+  // Both openings share the same blink axis and height. Apply their up
+  // and down offsets before the blink so the lids still meet on closure.
+  m[53].makeTranslation(0, lidTravel * glare, 0).premultiply(m[42]);
+  m[54].makeTranslation(0, -lidTravel * glare, 0).premultiply(m[42]);
 }
 // Align the fully extended tongue with the liquid, then let the head
 // rise a few millimetres between laps. Keep the retraction independent.
@@ -270,7 +291,14 @@ function pose(c, dt) {
   const stroke = burst * sin(scratchCycle);
   const tap = burst * (0.5 + 0.5 * cos(scratchCycle));
   let action = interaction(c, age),
-    duel = fade('duel', action?.warn || 0, 14);
+    duel = fade('duel', action?.warn || 0, 14),
+    spar = mode === 'spar' ? duel : 0,
+    toyWarn = duel - spar;
+  // Show the flank first, then square the shoulders before the first swat.
+  const display = spar * sm(1.21, 0.91, age);
+  const hiss = display * (c.lead ? sm(0.2, 0.42, age) : 0.85 * sm(0.4, 0.58, age)) * sm(1.1, 0.88, age);
+  const flank = display * (c.lead ? 1 : -1);
+  const bristle = 0.62 * spar + 0.38 * display;
   let curiousPose = fade('interested', +(mode === 'punch'), 9),
     D = c.insideStep;
   // Start at the ears, draw the head back, then load the shoulders. Keep
@@ -347,7 +375,7 @@ function pose(c, dt) {
       0.112 * aim -
       0.102 * charge -
       0.101 * land +
-      0.017 * duel +
+      0.017 * toyWarn +
       0.039 * recoil -
       0.011 * slap,
     0.115 - 0.064 * sit + 0.023 * foreReach + 0.004 * eat + 0.014 * stretchFront - 0.036 * stretchArch,
@@ -383,14 +411,25 @@ function pose(c, dt) {
     chest.z += lt.chestZ;
   }
   if (claws) clawBody(c, claws, rear, chest);
-  rear.y += 0.014 * duel - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise;
+  // The hips rise and shift to one side, with the chest still facing the other cat.
+  const meeting = (mode === 'meet' && c.social === 'spar') || mode === 'spar';
+  // Start drawing the muzzle back on the last stride, before the warning pose takes over.
+  const distance = meeting && c.partner ? 2 * range(c.p, c.partner.p) / (c.size + c.partner.size) : Infinity;
+  const drawBack = sm(0.78, 0.54, distance) * (1 - spar);
+  rear.y += 0.032 * spar + 0.009 * display + 0.014 * toyWarn - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise;
+  rear.x += 0.077 * flank;
+  chest.x -= 0.01 * flank;
   rear.y -= 0.046 * duck + 0.064 * cower + 0.028 * prowl;
   chest.y -= (0.062 + 0.022 * flinch) * duck + 0.064 * cower + 0.038 * prowl;
   chest.z -= 0.018 * cower + 0.012 * flinch * fear;
-  chest.y += 0.013 * duel - 0.034 * curiousPose + 0.012 * raise;
-  chest.z += -0.026 * duel - 0.03 * recoil + 0.043 * slap - 0.013 * raise;
+  chest.y += 0.01 * spar + 0.009 * display + 0.013 * toyWarn - 0.034 * curiousPose + 0.012 * raise;
+  // Match heights fully for contact, but leave room for the arch while hissing.
+  const sparHeight = spar && c.partner ? spar * (1 - 0.34 * display) * (c.partner.size / c.size - 1) : 0;
+  chest.y += 0.075 * sparHeight;
+  chest.z -= 0.03 * display;
+  chest.z += -0.015 * (spar + drawBack) - 0.026 * toyWarn - 0.03 * recoil + 0.043 * slap - 0.013 * raise;
   chest.x -= 0.024 * raise * (action?.paw || 0);
-  rear.z -= 0.018 * duel + 0.024 * recoil;
+  rear.z -= 0.006 * spar + 0.018 * toyWarn + 0.024 * recoil;
   // Brace on the forepaws. Each cat yields as the other pulls, then both
   // lean back on the last pull and spring away when the stitching gives.
   chest.y -= 0.03 * tug - 0.015 * recoilPlush;
@@ -425,7 +464,8 @@ function pose(c, dt) {
   let waist = V().lerpVectors(rear, chest, 0.5);
   waist.y +=
     0.012 +
-    0.044 * duel +
+    0.008 * spar + 0.022 * display +
+    0.044 * toyWarn +
     0.023 * boxTilt +
     0.024 * sit +
     0.013 * charge -
@@ -434,6 +474,7 @@ function pose(c, dt) {
     0.025 * spineRun;
   waist.x -= (c.hipX + c.shoulderX) * 0.39 * sideWeight;
   waist.x -= 0.056 * bend + 0.01 * hand * scratch;
+  waist.x += 0.018 * flank;
   if (lt) waist.y += lt.waistY;
   if (J) waist.y = mix(waist.y, (rear.y + chest.y) * 0.5 + J.arch, jump);
   for (let [i, z, y, p] of [
@@ -462,8 +503,9 @@ function pose(c, dt) {
       0.039 * sin(cyc + i * 1.8) * stride -
       0.115 * tor * motion +
       hand * (0.18 * scratch + 0.048 * wash);
+    yaw -= (i === 0 ? 0.23 : 0.39) * flank;
     let spinePitch =
-      (lean + 0.11 * (i - 1) * (-spineRun + 0.9 * sit) + (i - 1) * (st?.spineCurve || 0)) *
+      (lean + (i - 1) * (0.11 * (-spineRun + 0.9 * sit) + (st?.spineCurve || 0) + 0.16 * spar + 0.26 * display)) *
       (1 - curl) *
       (1 - (rest?.body ?? 0));
     if (lounge) ({ pitch: spinePitch, yaw, roll } = loungeSpine(lounge, i, p, spinePitch, yaw, roll));
@@ -485,7 +527,8 @@ function pose(c, dt) {
           0.045 * stretchYawn +
           curl * 0.08 + settle * 0.056 +
           plump * (i === 1 ? 0.39 : 0.22),
-        1 + breath * 2.3 + 0.045 * stretchYawn - 0.06 * curl + plump * (i === 1 ? 0.31 : 0.17),
+        1 + breath * 2.3 + 0.045 * stretchYawn - 0.06 * curl + plump * (i === 1 ? 0.31 : 0.17) +
+          (i === 2 ? -0.08 : 0.12) * display,
         1 + 0.075 * spineRun,
       ),
     );
@@ -651,7 +694,17 @@ function pose(c, dt) {
   }
   hp.z += walkLoad * (-0.009 + 0.0026 * sin(2 * cyc - 0.7));
   hp.z += 0.007 * curiousPose - 0.033 * slap * curiousPose - 0.006 * duel;
+  // Let the shoulder lead the strike without pushing both muzzles together.
+  hp.z -= 0.034 * drawBack + 0.025 * spar * slap;
+  // Keep the crown just above the hollow behind the ears. The low neck
+  // reaches along the angled torso, the muzzle turns back to the other cat.
+  hp.y -= 0.033 * display;
+  hp.z += 0.041 * display;
+  hp.x -= 0.016 * flank;
+  pitch -= (0.035 + 0.65 * sparHeight) * display;
+  look += 0.21 * flank;
   hp.y += -0.029 * curiousPose + 0.009 * raise - 0.015 * duel - 0.015 * boxTilt;
+  hp.y += 0.048 * sparHeight;
   pitch +=
     walkLoad * (0.115 + 0.033 * sin(2 * cyc - 1.9)) +
     0.36 * curiousPose +
@@ -712,15 +765,20 @@ function pose(c, dt) {
   lowerToDrink(c, hp, headQ, lap, age, dt);
   c.head.copy(hp);
   m[39].compose(hp, headQ, skullScale);
+  poseJaw(m, hiss);
+  // Keep the contact pose through recoil so the paw doesn't chase the retreating head.
+  if (mode === 'spar' && !recoil) (c.sparHead ??= M()).copy(m[39]);
   let neckMid = V().lerpVectors(chest, hp, 0.516);
-  neckMid.y += 0.01;
+  neckMid.y += 0.01 - 0.02 * display;
   // A second cervical influence follows the back of the skull during head turns.
   let headBack = V(0, 0.001, -0.009).applyQuaternion(headQ).add(hp);
-  pivot(m[47], V(0, 0.289, 0.204), headBack, headQ, V(0.955, 0.953, 0.956));
+  headBack.y -= 0.009 * display;
+  pivot(m[47], V(0, 0.289, 0.204), headBack, headQ, V(0.955 + 0.13 * display, 0.953 - 0.11 * display, 0.956));
   let dir = hp.clone().sub(chest).normalize();
   let nq = rot(-Math.asin(cl(dir.y, -1, 1)) + 0.56, atan2(dir.x, dir.z), 0);
   if (rest) restNeck(rest, dir, nq);
-  pivot(m[3], V(0, 0.257, 0.159), neckMid, nq, V(0.92, 0.947, cl(chest.distanceTo(hp) / 0.112, 0.81, 1.42)));
+  pivot(m[3], V(0, 0.257, 0.159), neckMid, nq,
+    V(0.92 + 0.19 * display, 0.947 - 0.03 * display, cl(chest.distanceTo(hp) / 0.112, 0.81, 1.42)));
   if (t > c.blink) c.blink = t + rn(2.3, 6.9);
   // A flash closes the lids briefly. The narrower pupil lasts beyond
   // that blink, then returns to the width set by light and arousal.
@@ -731,14 +789,16 @@ function pose(c, dt) {
     width = neutralEyes
       ? 1
       : mix(mix(1.28 + 0.18 * outside.darkLevel - 0.5 * effectiveDay, 1.58, fear), 0.32, dazzle);
-  c.pupilWidth = damp(c.pupilWidth ?? width, width, dazzle > 0 || fear > 0.5 ? 13 : 3, dt);
+  const alertWidth = mix(width, max(width, 1.42), display * (1 - dazzle));
+  c.pupilWidth = damp(c.pupilWidth ?? width, alertWidth, dazzle > 0 || fear > 0.5 || display > 0.1 ? 13 : 3, dt);
   const drowsy = j?.napSlip && mode === 'air' ? sm(0.12, 0.008, age) : 1;
   let closed = max(
     neutralEyes ? 0 : sm(0.025, 0.095, sinceFlash) * sm(0.245, 0.13, sinceFlash),
     tailShow * 0.87 * sm(1, 1.46, age) * sm(2.19, 1.72, age),
     nuzzle * 0.96,
-    sm(0.158, 0.024, abs(c.blink - t - 0.19)) * gx.blinkScale * (lt ? lt.blinkScale : 1) * (1 - rigid),
+    sm(0.158, 0.024, abs(c.blink - t - 0.19)) * gx.blinkScale * (lt ? lt.blinkScale : 1) * (1 - rigid) * (1 - display),
     flinch * 0.88,
+    mode === 'spar' ? sm(0, 0.6, recoil) * 0.9 : 0,
     bonk * sm(1.35, 0.35, age) * 0.95,
     pet * 0.96,
     curl * (1 - 0.86 * wake) * drowsy,
@@ -753,23 +813,28 @@ function pose(c, dt) {
     gx.closed,
   );
   c.eyeOpen = cl(1 - closed);
-  poseEyes(m, c.pupilWidth, closed, gx.eyeYaw + (pw?.eyeYaw || 0), gx.eyePitch + (pw?.eyePitch || 0), gx.lidSquint);
+  const glare = (0.72 * spar + 0.28 * display) * (0.94 + 0.06 * cos(c.offset));
+  poseEyes(m, c.pupilWidth, closed, gx.eyeYaw + (pw?.eyeYaw || 0), gx.eyePitch + (pw?.eyePitch || 0), gx.lidSquint, glare);
+  // Fan the ears out with the tips still raised. Each cat holds a slightly
+  // different angle and pins them closer to the skull when it recoils.
+  const earLift = (0.8 * spar + 0.2 * display) * (1 - 0.58 * recoil);
+  const earTilt = 0.56 + 0.09 * cos(c.offset);
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
       p = ears[i].position;
-    const quiet = 1 - max(rigid, fear, curl, rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
+    const quiet = 1 - max(rigid, fear, curl, spar, rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
     const flick = s === (rest?.side ?? 1) ? s * 0.42 * twitch : 0;
     const focus = guard ? -0.31 * wake : (rest?.focus[i] || 0) + flick - s * 0.37 * jerk;
     const flat = max(duel, 0.44 * tug, 0.95 * fear * (1 - (rest?.body || 0)), flinch);
     const earQ = rot(
-      -flat * 0.77 - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
-      -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * flat) + focus + gx.earY[i],
+      -flat * 0.77 + 0.59 * earLift - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
+      -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * flat - 0.66 * earLift) + focus + gx.earY[i],
       -s *
         (0.085 +
           0.21 * curl +
           0.19 * pet +
           0.12 * (hd?.press || 0) +
-          0.94 * flat +
+          0.94 * flat - (earTilt + 0.04 * s) * earLift +
           (st?.earOut || 0) +
           quiet * 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
         0.14 * focus +
@@ -785,7 +850,7 @@ function pose(c, dt) {
       drink * sm(0.18, 0.84, lap) * 0.94,
   );
   const flehmenMouth = gx.flehmen * 0.42;
-  const voiceMouth = vf ? vf.mouth : 0;
+  const voiceMouth = vf && !hiss ? vf.mouth : 0;
   if ((st?.yawn || 0) > 0.001) {
     const mouth = stretchTongue(st, lickAmount);
     pivot(m[46], tongue.position, mouth.pos, mouth.rot, mouth.scale).premultiply(m[39]);
@@ -835,7 +900,12 @@ function pose(c, dt) {
       (front ? 0.05 : 0.043) * aim +
       (front ? 0.057 : 0.053) * charge +
       (front ? 0.026 : 0.053) * land;
-    foot.z += front ? 0.037 * eat + 0.011 * duel - 0.021 * recoil : 0;
+    foot.z += front ? 0.037 * eat + 0.011 * toyWarn - 0.021 * recoil : 0;
+    if (display) {
+      foot.x += front ? s * 0.013 * display : 0.077 * flank + s * 0.014 * display;
+      if (front) foot.z -= 0.014 * display;
+      foot.z += (front ? 0.018 : -0.016) * s * flank;
+    }
     if (front) {
       if (bat && hit > 0) {
         // Extend to the near surface, then retract as the toy rolls away.
@@ -926,6 +996,8 @@ function pose(c, dt) {
         movingScap = scap.clone().applyMatrix4(m[2]);
       let bearing = cos(TAU * (g.phase - 0.331));
       movingScap.y += mix(0.018 * lift + 0.009 * motion, 0.004 + 0.0088 * bearing - 0.002 * lift, walkLoad);
+      movingScap.y -= 0.017 * display;
+      movingScap.z -= 0.006 * display;
       movingScap.z += step * mix(0.16, 0.094, walkLoad) + 0.012 * hit;
       pivot(m[4 + l], scap, movingScap, rot(lean * 0.41 - step * 2, 1.04 * curl, 0.074 * s));
     }
@@ -1089,6 +1161,11 @@ function pose(c, dt) {
     }
     if (pw) ({ angle, yaw } = perchTail(pw, angle, yaw, tm, f));
     ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
+    if (spar) angle = mix(angle, -0.57 - 0.51 * sin(PI * f) + 0.53 * sm(0.6, 1, f), spar);
+    if (display) {
+      angle += display * (0.79 * sm(0.39, 0, f) - 0.27 * sm(0.16, 0.52, f));
+      yaw = mix(yaw, 0.26 * sin(tm * 5 - 3 * f), display);
+    }
     if (lt && lt.freeze > 0.001) ({ angle, yaw } = litterTail(lt, angle, yaw, f));
     if (rb) ({ angle, yaw } = rubTail(rb, angle, yaw, tm, f));
     if (claws) {
@@ -1103,7 +1180,7 @@ function pose(c, dt) {
     if (k) base.add(V(0, 0, -0.35 / 16).applyQuaternion(q));
     let ground = J && !J.air ? ((J.bend ? j.from.y : j.to.y) - c.p.y) / c.size : 0;
     const floorY = pw && !J ? mix(0.021, max(0.021 - c.p.y / c.size, -0.22), pw.weight * sm(0.28, 0.55, f)) : 0.021;
-    const thickness = 1 + puff * sm(0, 0.23, f) * (0.76 + 0.24 * f);
+    const thickness = 1 + max(puff, bristle) * sm(0, 0.23, f) * (0.76 + 0.24 * f);
     base.y = max(floorY + ground + (0.022 - 0.006 * f) * (thickness - 1), base.y);
     pivot(m[22 + k], V(0, 0, -0.35 * f), base, q, V(thickness, thickness, 1));
   }
@@ -1129,4 +1206,5 @@ function pose(c, dt) {
   c.shadow.material.opacity = (0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0) + 0.14 * (lounge?.weight || 0)) *
     (rim ? 1 - rim.shift * rim.weight : 1);
   tickFurFx(c, dt);
+  c.furUniforms.bristle.value = bristle;
 }

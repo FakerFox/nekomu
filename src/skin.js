@@ -17,7 +17,7 @@ function collectFace(low, tufts) {
     let eye = eyes.indexOf(part),
       lid = lids.indexOf(o),
       ear = ears.indexOf(part);
-    let bone = o === tongue ? 46 : lid >= 0 ? 44 + lid : eye >= 0 ? 42 + eye : ear >= 0 ? 40 + ear : 39;
+    let bone = part === hissMouth ? 51 : o === tongue ? 46 : lid >= 0 ? 44 + lid : eye >= 0 ? 42 + eye : ear >= 0 ? 40 + ear : 39;
     let coloured = (o.material === coat || tufts) && o !== nose;
     let g = o.geometry;
     if (low && g === sph && o.scale.x < 0.0015) return;
@@ -33,6 +33,11 @@ function collectFace(low, tufts) {
     for (let j = 0; j < P.count; j++) {
       a.fromBufferAttribute(P, j).applyMatrix4(m);
       p.push(a.x, a.y, a.z);
+      // Let the chin and its guard hairs follow the jaw, fading into the cheeks.
+      const chin = part === faceSurface ? sm(0.033, 0.015, abs(a.x)) * sm(0.009, 0.049, a.z) : 0;
+      const belowLip = chin ? upperLipY(abs(a.x)) - a.y : 0;
+      const inside = chin * sm(0, 0.0013, belowLip) * sm(0.005, 0.002, belowLip);
+      const jaw = (chin - inside) * sm(0, 0.002, belowLip);
       a.fromBufferAttribute(N, j).applyMatrix3(normal).normalize();
       nr.push(a.x, a.y, a.z);
       if (colour) c.fromBufferAttribute(colour, j);
@@ -40,8 +45,9 @@ function collectFace(low, tufts) {
       if (o.material === shine) c.multiplyScalar(2.6);
       if (!coloured) c.r = -c.r - 0.0001;
       col.push(c.r, c.g, c.b);
-      ii.push(j < g.userData.pupilCount ? 48 + eye : bone, 0, 0, 0);
-      ww.push(1, 0, 0, 0);
+      const glare = g.userData.glare?.[j] || 0;
+      ii.push(j < g.userData.pupilCount ? 48 + eye : bone, jaw ? 50 : 0, inside ? 52 : 0, glare ? (glare > 0 ? 53 : 54) : 0);
+      ww.push(1 - jaw - inside - abs(glare), jaw, inside, abs(glare));
     }
     if (g.index) for (let k of g.index.array) idx.push(i0 + k);
     else for (let j = 0; j < P.count; j++) idx.push(i0 + j);
@@ -162,7 +168,7 @@ function colorMat(coatUniforms, furry, furUniforms, eyeUniforms) {
   m.customProgramCacheKey = () => (furry ? 'coat-hair' : 'coat-base') + (custom() ? '-v1' : '');
   return m;
 }
-const rigCount = 50;
+const rigCount = 55;
 function makeRig(id) {
   let root = group(),
     bones = Array.from({ length: rigCount }, () => new T.Bone()),

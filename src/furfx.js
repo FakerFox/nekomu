@@ -11,18 +11,25 @@ function makeFurUniforms() {
     strokeAmt: { value: 0 },
     bedheadSide: { value: 1 },
     bedheadAmt: { value: 0 },
+    bristle: { value: 0 },
   };
 }
 
 function patchFurShader(s, furUniforms) {
   Object.assign(s.uniforms, furUniforms);
   s.vertexShader =
-    'uniform vec3 strokePos,strokeDir; uniform float strokeAmt,bedheadSide,bedheadAmt;\n' +
+    'uniform vec3 strokePos,strokeDir; uniform float strokeAmt,bedheadSide,bedheadAmt,bristle;\n' +
     s.vertexShader.replace(
       '#include <skinning_vertex>',
       `#include <skinning_vertex>
       if (gl_VertexID % 3 == 2) {
         vec3 furNrm = normalize(objectNormal + vec3(0.0, 1e-5, 0.0));
+        if (bristle > 0.001) {
+          float ridge = smoothstep(0.225, 0.288, position.y) * (1.0 - smoothstep(0.045, 0.20, position.z));
+          float tail = skinIndex.x >= 22.0 && skinIndex.x <= 38.0 ? 1.0 : 0.0;
+          float tuft = 0.72 + 0.17 * sin(position.z * 319.0) + 0.11 * sin(float(gl_VertexID) * 1.71);
+          transformed += furNrm * (bristle * tuft * (0.019 * ridge + 0.012 * tail));
+        }
         if (abs(strokeAmt) > 0.0005) {
           float furFall = smoothstep(0.095, 0.015, length(transformed - strokePos));
           vec3 furTang = strokeDir - furNrm * dot(strokeDir, furNrm);
@@ -67,6 +74,7 @@ function resetFurFx(c) {
   u.strokeAmt.value = 0;
   u.bedheadSide.value = side;
   u.bedheadAmt.value = 0;
+  u.bristle.value = 0;
 }
 
 function tickFurFx(c, dt) {

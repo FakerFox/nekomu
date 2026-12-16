@@ -6,7 +6,7 @@ import { checkDescent, checkProfiles } from './cats.mjs';
 import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
-import { checkSocialAffinity } from './social.mjs';
+import { checkSocialAffinity, checkSparContact } from './social.mjs';
 import { checkPlush, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
 import { checkSleep, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
@@ -44,6 +44,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkPetting);
   await runScenario(browser, checkThunder);
   await runScenario(browser, checkSocialAffinity);
+  await runScenario(browser, checkSparContact);
 }
 
 function checkStartup() {
@@ -71,27 +72,34 @@ async function runScenario(browser, scenario) {
 }
 
 function checkEyes() {
-  // A pupil crossing the fixed rim folds the iris triangles inside out.
-  // Check their winding in eye coordinates, even when looking up and in.
+  // Check the whole iris as the inner corner lowers, including the junction
+  // with the moving pupil when looking up and in at full dilation.
   const m = Array.from({ length: rigCount }, M);
   for (const g of [modelHigh, modelLow]) {
-    const { position, skinIndex } = g.attributes;
+    const { position, skinIndex, skinWeight } = g.attributes;
     const seam = [];
+    let joins = 0;
     for (let k = 0; k < g.index.count; k += 3) {
       const a = g.index.getX(k);
       const bone = skinIndex.getX(a);
       if (![42, 43, 48, 49].includes(bone)) continue;
       const tri = [a, g.index.getX(k + 1), g.index.getX(k + 2)];
-      if (tri.some((j) => skinIndex.getX(j) !== bone)) seam.push(tri);
+      const joint = tri.some((j) => skinIndex.getX(j) !== bone);
+      if (joint) joins++;
+      if (joint || tri.some((j) => skinWeight.getW(j) > 0)) seam.push(tri);
     }
-    if (!seam.length) throw Error('pupil is detached from iris');
+    if (!joins) throw Error('pupil is detached from iris');
     const point = (j) => {
       const bone = skinIndex.getX(j);
-      return V().fromBufferAttribute(position, j).applyMatrix4(m[bone]).applyMatrix4(eyeInverse[bone % 2]);
+      const p = V().fromBufferAttribute(position, j);
+      const out = p.clone().applyMatrix4(m[bone]);
+      const w = skinWeight.getW(j);
+      if (w) out.lerp(p.applyMatrix4(m[skinIndex.getW(j)]), w);
+      return out.applyMatrix4(eyeInverse[bone % 2]);
     };
-    for (const width of [0.32, 0.78, 1, 1.28, 1.58]) {
+    for (const glare of [0, 0.5, 1]) for (const width of [0.32, 0.78, 1, 1.28, 1.58]) {
       for (const yaw of [-0.24, 0.24]) for (const pitch of [-0.2, 0.2]) {
-        poseEyes(m, width, 0, yaw, pitch, 0);
+        poseEyes(m, width, 0, yaw, pitch, 0, glare);
         for (const tri of seam) {
           const [a, b, c] = tri.map(point);
           if (!(b.sub(a).cross(c.sub(a)).z > 0)) throw Error('folded iris at pupil width ' + width);

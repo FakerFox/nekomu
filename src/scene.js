@@ -133,13 +133,20 @@ function fur(p, rows, paint, hairs, len, axis = 'y', N = 64, M = 48, distort) {
   if (N >= 32) {
     const ids = [],
       step = N > 70 ? 4 : 2;
-    for (let i = 0; i < M; i += step)
-      for (let j = 0; j < N; j += step) {
+    // Keep the rows either side of the lip seam even at a distance. Skipping
+    // the inward fold would stretch the face across the open mouth.
+    const across = axis === 'face' ? 2 : step;
+    for (let i = 0; i < M;) {
+      const y = verts[i * N * 3 + 1];
+      const down = axis === 'face' && (i % step || (y > -0.041 && y < -0.026)) ? 1 : step;
+      for (let j = 0; j < N; j += across) {
         let a = i * N + j,
-          b = i * N + ((j + step) % N),
-          v = (Math.min(M, i + step) - i) * N;
+          b = i * N + ((j + across) % N),
+          v = (Math.min(M, i + down) - i) * N;
         ids.push(a, b, a + v, a + v, b, b + v);
       }
+      i += down;
+    }
     const low = g.clone();
     low.setIndex(ids);
     g.userData = { low, grid: true };

@@ -222,16 +222,22 @@ function interaction(c, age) {
       : { paw: c.sparPaw, kind: (c.lead ? i === 0 : i < 2) ? 'bat' : 'poke' };
     paw = stroke.paw;
     kind = stroke.kind;
-    reach = sm(slow ? -0.46 : -0.089, 0, a) * sm(slow ? 0.19 : 0.13, slow ? 0.046 : 0.021, a);
-    follow = slow ? 0 : sm(-0.018, 0.056, a) * sm(0.153, 0.07, a);
+    // Hold contact for a few frames before following through and recoiling.
+    if (fight) {
+      reach = sm(-0.089, 0, a) * sm(0.13, 0.052, a);
+      follow = sm(0.018, 0.103, a) * sm(0.153, 0.07, a);
+    } else {
+      reach = sm(slow ? -0.46 : -0.089, 0, a) * sm(slow ? 0.19 : 0.13, slow ? 0.046 : 0.021, a);
+      follow = slow ? 0 : sm(-0.018, 0.056, a) * sm(0.153, 0.07, a);
+    }
     curl = l * (1 - reach);
   }
   if (fight)
-    for (let q of answer) flinch = max(flinch, sm(q - 0.007, q + 0.109, age) * sm(q + 0.35, q + 0.115, age));
+    for (let q of answer) flinch = max(flinch, sm(q + 0.038, q + 0.14, age) * sm(q + 0.27, q + 0.14, age));
   if (toy) flinch = 0.46 * sm(1.19, 1.45, age) * sm(2.15, 1.62, age);
   let tilt = toy ? sm(0, 0.32, age) * sm(1.04, 0.53, age) - 0.78 * sm(3.48, 3.75, age) * sm(4.4, 4, age) : 0;
   let warn = fight
-    ? sm(0.04, 0.55, age) * sm(4.23, 3.66, age)
+    ? sm(0.02, 0.36, age) * sm(4.23, 3.66, age)
     : 0.22 * sm(1.14, 1.36, age) * sm(2.34, 1.65, age);
   return { toy, paw, kind, lift, reach, follow, curl, flinch, tilt, warn };
 }
@@ -239,7 +245,7 @@ function interaction(c, age) {
 function strikingPaw(c, action, foot) {
   if (action.feather) return featherPaw(c, action, foot);
   if (action.knock) return knockPaw(c, action, foot);
-  const { paw: s, kind, toy, lift, reach, follow } = action;
+  const { paw: s, kind, lift, reach, follow } = action;
   if (kind === 'edge') {
     const height = (c.partner.p.y - c.p.y) / c.size;
     const edge = (range(c.p, c.partner.p) - 0.18) / c.size;
@@ -252,25 +258,35 @@ function strikingPaw(c, action, foot) {
     foot.lerp(V(s * 0.012, 0.082, 0.329), reach);
     return;
   }
-  const target = toy && springTarget(c);
-  const radius = toy ? 0.047 * visitor.scale.y / c.size : 0;
-  const y = toy ? target.y - 0.019
-    : cl((0.269 * c.partner.size + c.partner.p.y - c.p.y) / c.size, 0.13, 0.37);
-  const z = toy
-    ? target.z
-    : cl(range(c.p, c.partner.p) / c.size - (0.211 * c.partner.size) / c.size, 0.278, 0.33);
-  const x = toy ? target.x : 0;
+  if (c.mode === 'spar') {
+    const o = c.partner, bat = kind === 'bat';
+    if (!lift || !o) return;
+    // Aim at the cheek or forehead in the other cat's head frame. The toes
+    // lead the wrist, so stop the paw short of the surface by their reach.
+    const target = bat ? V(-s * 0.037, -0.014, 0.046) : V(-s * 0.016, 0.025, 0.048);
+    target.applyMatrix4(o.sparHead ?? o.m[39]).multiplyScalar(o.size).applyQuaternion(o.root.quaternion).add(o.p);
+    target.sub(c.p).applyAxisAngle(V(0, 1, 0), -c.dir).divideScalar(c.size);
+    if (bat) target.add(V(s * 0.017, -0.014, 0));
+    target.z = min(0.347, target.z - 0.021) - (bat ? 0.03 : 0.016) * follow;
+    foot.lerp(bat ? V(s * 0.143, target.y + 0.015, 0.214) : V(s * 0.071, min(0.349, target.y + 0.035), 0.231), lift);
+    foot.lerp(target, reach);
+    if (bat) foot.x -= s * 0.115 * follow;
+    else foot.y -= 0.062 * follow;
+    return;
+  }
+  const { x, y: height, z } = springTarget(c);
+  const radius = 0.047 * visitor.scale.y / c.size, y = height - 0.019;
   if (kind === 'probe') {
     // Slow approach to the near surface, without a follow-through.
     foot.lerp(V(s * 0.058, 0.127, 0.18), lift);
     foot.lerp(V(x + s * 0.014, y + 0.01, z - radius - 0.022), reach);
   } else if (kind === 'poke') {
-    foot.lerp(V(s * 0.071, toy ? 0.242 : 0.325, 0.231), lift);
-    foot.lerp(V(x + s * 0.014, y + (toy ? radius + 0.011 : 0.015), toy ? min(0.347, z - 0.03) : z), reach);
+    foot.lerp(V(s * 0.071, 0.242, 0.231), lift);
+    foot.lerp(V(x + s * 0.014, y + radius + 0.011, min(0.347, z - 0.03)), reach);
     foot.y -= 0.062 * follow;
   } else {
     foot.lerp(V(s * 0.143, y + 0.015, 0.214), lift);
-    foot.lerp(V(x + s * (toy ? radius + 0.018 : 0.056), y, toy ? min(0.347, z - 0.025) : z), reach);
+    foot.lerp(V(x + s * (radius + 0.018), y, min(0.347, z - 0.025)), reach);
     foot.x -= s * 0.115 * follow;
   }
 }

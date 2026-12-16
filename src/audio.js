@@ -813,10 +813,8 @@ const VOICE_PURR_MODES = new Set(['pet', 'roll', 'groomed', 'groom', 'rub', 'loa
 
 function voiceOnModeChange(c, prev, mode) {
   if (mode === 'spar') {
-    const r = Math.random();
-    const kind = r < 0.35 ? 'mrrp' : r < 0.6 ? 'trill' : r < 0.8 ? 'growl' : r < 0.92 ? 'purr' : 'hiss';
-    speak(c, kind, kind === 'hiss' || kind === 'growl');
-    c.voiceNext = t + audioRand(1.0, 2.1);
+    // Stagger the hiss and reply to match the two jaws opening.
+    c.voiceNext = c.since + (c.lead ? 0.32 : 0.56);
   } else if (mode === 'faceOff') {
     const r = Math.random();
     speak(c, r < 0.52 ? 'growl' : r < 0.8 ? 'mrrp' : r < 0.94 ? 'hiss' : 'yowl', true);
@@ -897,12 +895,12 @@ function voiceTick(c, dt) {
 
   if (c.voiceUntil > t || t < (c.voiceNext || 0)) return;
 
-  // Play-fighting / standoff vocalizations: mostly purrs, trills, mrrps, occasional growl, rare hiss.
   if (c.mode === 'spar') {
-    if (Math.random() < dt * 0.78) {
-      const r = Math.random();
-      const kind = r < 0.28 ? 'purr' : r < 0.52 ? 'trill' : r < 0.72 ? 'mrrp' : r < 0.84 ? 'growl' : r < 0.92 ? 'yowl' : 'hiss';
-      speak(c, kind, kind === 'hiss' || kind === 'yowl');
+    if (t - c.since < 1.08) {
+      speak(c, c.lead ? 'hiss' : 'growl');
+      c.voiceNext = t + audioRand(1.1, 2.3);
+    } else if (Math.random() < dt * 0.78) {
+      speak(c, Math.random() < 0.64 ? 'growl' : 'yowl');
       c.voiceNext = t + audioRand(1.1, 2.3);
     }
     return;

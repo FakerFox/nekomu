@@ -23,9 +23,23 @@ function pause(v) {
   keys.clear();
   status();
 }
+function markGoal(position) {
+  markTime = t;
+  mark.visible = true;
+  mark.position.copy(position);
+  mark.position.y += 0.007;
+}
 function doAction(id, point) {
   let c = selected;
   const route = id === 'tower' ? platforms : id === 'wallSteps' ? wallSteps : null;
+  if (id === 'sofa') {
+    // Check before interrupting a nap or a climb. A full sofa is not a shelf request.
+    const freeSeat = (s) => c.place === s || c.reserved === s || available(s);
+    if (!freeSeat(point)) point = spots.find(freeSeat);
+    if (!point) return notify('ソファは満席です');
+  }
+  // Give feedback immediately, even if the command must wait for a landing.
+  if (point && (route || id === 'sofa')) markGoal(point.top);
   pause(false);
   latest = t;
   // A delayed invitation must not take over a newer command.
@@ -110,10 +124,20 @@ function doAction(id, point) {
       return;
     }
     if (id === 'shelf' && c.place?.shelf) return drop(c);
-    if (route && c.place?.route === route) return leaveSteps(c, true);
+    if (id === 'sofa' && c.place === point) return restAtGoal(c);
+    if (route && c.place?.route === route) {
+      if (!point) return leaveSteps(c, true);
+      if (!changeStep(c, point)) notify('下の段にほかの猫がいます');
+      return;
+    }
     if (c.place) {
       drop(c);
       if (id !== 'jump' && !(id === 'bed' && c.place === bedSpot)) c.queue = command;
+      return;
+    }
+    if (id === 'sofa') {
+      // Recheck the seat in case it was taken during a queued descent.
+      if (!jumpUp(c, point, restAtGoal)) notify('この席は使用中です');
       return;
     }
     if (id === 'shelf') {
@@ -121,12 +145,14 @@ function doAction(id, point) {
       watchShelf(c, c.reserved);
     }
     if (route) {
-      if (!visitSteps(c, route, true)) {
+      if (!visitSteps(c, route, true, point)) {
         act(c, 'wait', 1);
         return notify(route === wallSteps ? '壁の階段は使用中です' : '別の猫がタワーを登っています');
       }
-      focusMode(true);
-      elev = 0.3;
+      if (!point) {
+        focusMode(true);
+        elev = 0.3;
+      }
     }
     if (id === 'watchWindow') {
       if (!visitWindow(c)) {
@@ -186,10 +212,8 @@ function doAction(id, point) {
     if (id === 'sprint') beam(c);
     if (id === 'walk') {
       go(c, point);
-      markTime = t;
-      mark.visible = true;
-      mark.position.copy(c.goal);
-      mark.position.y = 0.007;
+      c.guided = true;
+      markGoal(c.goal);
     }
     if (id === 'call') {
       go(c, choose(c, 0.87, overview ? wideAngle : camAngle), 'call');
@@ -245,6 +269,9 @@ function status() {
   if (c.mode === 'climb' && c.reserved?.route)
     msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
+  if (c.mode === 'perch' && spots.includes(c.place)) msg = 'ソファでひと休み';
+  if (c.mode === 'perch' && c.place?.route)
+    msg = (c.place.route === wallSteps ? '壁の階段' : '猫タワー') + 'の' + (c.place.level + 1) + '段目でひと休み';
   if (c.mode === 'highNap' && !c.place.route)
     msg = c.place === bedSpot ? 'ベッドでお昼寝' : c.place.shelf ? '本棚の上でお昼寝' : 'ソファでお昼寝';
   if (c.mode === 'climbStep' && c.place === c.place.route.at(-1)) msg = '寝る向きを決めています';
@@ -803,19 +830,21 @@ canvas.onpointerup = (e) => {
     new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
     camera,
   );
+  const furniture = ray.intersectObjects([sofaGroup, tower, wallShelves].filter((o) => o.visible), true)
+    .find((h) => h.object.castShadow);
   let hit = null,
     best = 1e6;
   for (let c of cats) {
     if (!isResident(c)) continue;
     let d = 1;
-    for (let pt of [c.head, V(0, 0.172, 0.084), V(0, 0.147, -0.095), V(0, 0.066, 0.033)])
-      d = min(
-        d,
-        ray.ray.distanceToPoint(
-          pt.clone().multiplyScalar(c.size).applyQuaternion(c.root.quaternion).add(c.p),
-        ),
-      );
-    if (d < (overview ? 0.172 : 0.117) * c.size && d < best) {
+    // The usual generous tap radius would swallow the pad just above a cat's head.
+    const radius = (furniture ? 0.095 : overview ? 0.172 : 0.117) * c.size;
+    for (let pt of [c.head, V(0, 0.172, 0.084), V(0, 0.147, -0.095), V(0, 0.066, 0.033)]) {
+      const center = pt.clone().multiplyScalar(c.size).applyQuaternion(c.root.quaternion).add(c.p);
+      if (furniture && center.distanceTo(ray.ray.origin) > furniture.distance + radius) continue;
+      d = min(d, ray.ray.distanceToPoint(center));
+    }
+    if (d < radius && d < best) {
       hit = c;
       best = d;
     }
@@ -830,8 +859,14 @@ canvas.onpointerup = (e) => {
   if (visitor.visible && ray.intersectObject(visitor, true).length) return doAction('punch');
   if (milk.visible && ray.intersectObject(milk, true).length) return doAction('milk');
   if (waterPuddle.active && ray.intersectObject(waterPuddle.group, true).length) return doAction('drinkPuddle');
-  if (tower.visible && ray.intersectObject(tower, true).some((hit) => hit.object.castShadow)) return doAction('tower');
-  if (wallShelves.visible && ray.intersectObject(wallShelves, true).length) return doAction('wallSteps');
+  if (furniture) {
+    let part = furniture.object;
+    while (part.parent !== room && !landingPads.has(part)) part = part.parent;
+    const pad = landingPads.get(part);
+    if (pad) return doAction(pad.route === platforms ? 'tower' : 'wallSteps', pad);
+    if (part === sofaGroup) return doAction('sofa', furniture.point.x < sofaGroup.position.x ? spots[0] : spots[1]);
+    return doAction(part === tower ? 'tower' : 'wallSteps');
+  }
   for (const prop of shelfProps) {
     if (prop.state === 'ready' && prop.spot.shelf.visible && ray.intersectObject(prop.group, true).length)
       return doAction('knock', prop);

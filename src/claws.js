@@ -99,7 +99,7 @@ function clawTick(c, age) {
   }
   if (age >= c.timer) {
     if (c.place) act(c, 'perch', 1.4);
-    else if (c.p.x > 2.28) go(c, V(1.79, 0, site.kind === 'wall' ? 1.16 : 0.22));
+    else if (site.kind === 'post' || inWallGap(c.p)) go(c, V(1.79, 0, site.kind === 'wall' ? 1.16 : 0.22));
     else act(c, 'wait', 1.2);
   }
 }

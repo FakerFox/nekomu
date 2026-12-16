@@ -31,6 +31,7 @@ const parts = [
   'pass',
   'objects',
   'litter',
+  'floor',
   'nuisance',
   'props',
   'claws',

@@ -32,6 +32,7 @@
 | [src/rest.js](../src/rest.js)、[src/gaze.js](../src/gaze.js) | 聞き耳・寝返り・尻尾・香箱座り・片寄せ、視線追従・細い目・虚空凝視・フレーメン反応 |
 | [src/needs.js](../src/needs.js)、[src/social.js](../src/social.js)、[src/behavior.js](../src/behavior.js) | 内部欲求（空腹・甘え・遊び・眠気・好奇心・高所／狭所）、対人／対猫の態度切り替え・相性・群がり、行動選択と状態遷移 |
 | [src/door.js](../src/door.js)、[src/tower.js](../src/tower.js) | 猫用ドアの出入り、本棚・壁の階段・猫タワーの昇降と寝場所の取り合い |
+| [src/floor.js](../src/floor.js) | 家具の位置と寸法に合わせた床の通行範囲、タップ位置の補正、直進できないときの経路選択。家具の配置を変えるときは通路の幅と曲がり角も確認 |
 | [src/pass.js](../src/pass.js)、[src/objects.js](../src/objects.js) | 猫同士のすれ違いと混雑回避、箱・ベッド・ボール・ネズミ・おやつ・ミルク・猫パンチ |
 | [src/litter.js](../src/litter.js)、[src/nuisance.js](../src/nuisance.js) | 匂いスポット探索と猫砂トイレ、8の字すりすりと作業スペース（ノートPC）・視界への割り込み |
 | [src/props.js](../src/props.js)、[src/claws.js](../src/claws.js)、[src/plush.js](../src/plush.js) | 本棚の小物（鉢植え・花瓶と水こぼれ・ひよこ・写真立て）の落下と復元、爪とぎ（場所選び・交互の前足動作・傷や破れと自動修復）、ぬいぐるみの運搬・引っぱり合い・破損・お気に入りの抱っこ寝と探索 |
@@ -76,6 +77,7 @@
 | --- | --- |
 | [test/rest-rig.mjs](../test/rest-rig.mjs) | 起動時の抜け毛描画、全瞳孔幅・視線方向での虹彩メッシュの表裏（外積検査）、耳毛の左右耳ボーン（`40` / `41`）へのスキニング、聞き耳・寝返り・尾の関節動作、休息中の猫への威嚇と前足でのあしらい |
 | [test/room.mjs](../test/room.mjs) | 部屋の家具・移動経路、壁際でのペア行動、混雑時のすれ違いとデッドロック回復 |
+| [test/taps.mjs](../test/taps.mjs) | 座面や各段、四隅の床を画面に投影し、マウスとタッチで誘導。ベッドを迂回する往復、跳躍中の行き先変更、ソファの満席・空席と床への復帰を確認 |
 | [test/jump-steps.mjs](../test/jump-steps.mjs) | 急角度の棚ジャンプ、低いベッド縁のまたぎ移動 |
 | [test/cats.mjs](../test/cats.mjs) | 壁の階段・猫タワーの一段ずつの降下と迂回、100匹のプロフィール設定 |
 | [test/household.mjs](../test/household.mjs) | ファイルの再読み込み、編集とキャンセル、並び替え、指定した猫の退出と帰宅、全員の入れ替え、旧保存形式の読み込み、体格・毛柄・首輪と鈴・性格・相性・ちぎれたお気に入りの装いの保持、同じ姿勢でのプレビュー画像の一致、保存データの破損や保存不可の場合 |

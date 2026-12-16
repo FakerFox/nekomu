@@ -29,7 +29,7 @@ function buildLitterBox() {
   sandTex.repeat.set(2, 2);
 
   // Place along the south wall between the bed (x <= -1.84) and the bookcase
-  // (x >= -0.545), outside the walkable floor (z <= 1.895).
+  // (x >= -0.545). The passage behind the bed ends just before the tray.
   const g = group(room, -1.18, 0, 2.42);
   g.userData.skip = true;
   ao(g, 0, 0, 0.86, 0.78, 0.62);

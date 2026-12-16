@@ -100,7 +100,7 @@ export function checkSleep() {
   check(abs(c.dir - heading) >= TAU && c.timer >= 7 && c.timer <= 13, 'incomplete turn or shortened nap');
 
   // A wall can leave enough room to lie down but not to walk a circle.
-  c.p.set(-2.357, 0, 0);
+  c.p.copy(within(V(-3.3, 0, 0)));
   c.dir = c.heading = PI / 2;
   act(c, 'wait', 3);
   seed = 640;

@@ -137,58 +137,6 @@ let labels = {
 const ahead = (p, a, d) => p.clone().add(V(sin(a) * d, 0, cos(a) * d)),
   yaw = (p, q) => atan2(q.x - p.x, q.z - p.z),
   range = (p, q) => hypot(p.x - q.x, p.z - q.z);
-const corners = [
-  // The narrow lane between the plant and the box leads to the glass.
-  [-1.09, -2.075, -1, -1],
-  [-0.81, -2.075, 1, -1],
-  [0.407, -1.241, 1, -1],
-  [-1.24, -1.56, -1, -1],
-  [-1.63, 1, -1, 1],
-  [2.13, 1.21, 1, 1],
-];
-// Narrow passage to the wall behind the cat tree, past the corner at (2.13, 1.21).
-const inWallGap = (p) => p.x > 2.13 && p.z > 1.21;
-function within(p, c) {
-  // Leave the normal patrol area only to reach the rope or the gap
-  // between the tower and plant. Keep the way back open on interruption.
-  const clawGoal = c?.mode === 'clawWalk' && c.clawSite.kind;
-  if (p.x > 2.13 && ((clawGoal === 'wall' && p.z > 1.21) || (c && inWallGap(c.p)))) {
-    p.x = min(p.x, 3.04);
-    p.z = cl(p.z, 1.211, 1.53);
-    return p;
-  }
-  p.x = cl(p.x, -2.357, c?.p.x > 2.28 || clawGoal === 'post' ? 2.51 : 2.28);
-  const atWindow = c && (c.mode === 'windowWalk' || c.p.z < -2.075);
-  p.z = cl(p.z, atWindow ? -2.55 : -2.075, 1.895);
-  for (let [x, z, a, b] of corners) {
-    let u = (p.x - x) * a,
-      v = (p.z - z) * b;
-    if (u > 0 && v > 0) {
-      if (u < v) p.x = x;
-      else p.z = z;
-    }
-  }
-  return p;
-}
-function valid(p) {
-  return p.distanceToSquared(within(p.clone())) < 0.00001;
-}
-function steer(p, q) {
-  if (inWallGap(q)) {
-    if (inWallGap(p) || (p.z > 1.22 && p.z < 1.48)) return q;
-    q = V(2.02, 0, 1.32);
-  }
-  if (inWallGap(p)) return V(2.02, 0, 1.32);
-  for (let [x, z, a, b] of corners) {
-    let u = (p.x - x) * a,
-      v = (p.z - z) * b,
-      U = (q.x - x) * a,
-      w = (q.z - z) * b;
-    if ((u > 0 && w > 0 && u * w > v * U) || (v > 0 && U > 0 && v * U > u * w))
-      return V(x - a * 0.103, 0, z - b * 0.103);
-  }
-  return q;
-}
 function randomPoint() {
   return within(V(rn(-2.33, 2.27), 0, rn(-2, 1.86)));
 }
@@ -298,7 +246,7 @@ function choose(c, d, a = c.dir, r = 0.35) {
   for (let l of [1, 0.83, 0.65, 0.47])
     for (let da of [0, 0.39, -0.39, 0.83, -0.83, 1.4, -1.4, 2, -2, 2.6, -2.6, PI]) {
       let q = ahead(c.p, a + da, d * l);
-      if (valid(q) && steer(c.p, q) === q) {
+      if (valid(q) && straightWalk(c.p, q)) {
         if (clear(q, r, c)) return q;
         let nd = nearestCatDist(q, c);
         if (nd > bestDist) {
@@ -401,6 +349,7 @@ function act(c, mode, seconds = 0) {
     c.speed = 0;
   }
   c.mode = mode;
+  c.guided = false;
   c.quietNap = false;
   c.since = t;
   c.timer = seconds;
@@ -410,7 +359,10 @@ function act(c, mode, seconds = 0) {
 function go(c, p, m = 'walk') {
   c.goal.copy(m === 'windowWalk' || m === 'clawWalk' ? p : within(p.clone()));
   c.goal.y = 0;
-  act(c, m);
+  // A slow cat can take more than 14 seconds to walk around the bed and
+  // across the room. Include the detour and time to turn at the corners.
+  const timeout = m === 'walk' ? 4 + floorRoute(c.p, c.goal).distance / (0.466 * c.nature) : 0;
+  act(c, m, timeout);
 }
 function cancelPair(c) {
   let o = c.partner;
@@ -426,6 +378,9 @@ function cancelPair(c) {
 function guardsRest(c) {
   return c.quietNap || (c.habit.linger && (c.mode === 'nap' || c.mode === 'roll'));
 }
+function followingCommand(c) {
+  return c.guided || (c === selected && (manual || t <= latest + 7));
+}
 function free(c) {
   return (
     !c.partner &&
@@ -440,6 +395,7 @@ function free(c) {
   );
 }
 function disconnect(c) {
+  c.stepGoal = null;
   if (c.plush || c.mode === 'tug' || (c.mode === 'meet' && c.social === 'plush')) act(c, 'wait', 0.6);
   c.thunder = null;
   c.creep = false;
@@ -499,7 +455,7 @@ function addCat(entering, id = homeOrder[cats.length]) {
   c.backstep = 0;
   c.lapOffset = null;
   c.planted = [];
-  c.place = c.flight = c.partner = c.queue = c.reserved = null;
+  c.place = c.flight = c.partner = c.queue = c.reserved = c.stepGoal = null;
   c.speed = c.actual = c.curl = c.sit = c.stretch = c.drinkPose = c.bonkPose = 0;
   c.stretchFront = c.stretchArch = c.stretchYawn = c.stretchCurl = 0;
   c.scratch = c.wash = c.careTime = 0;
@@ -629,6 +585,7 @@ function launch(c, q, style) {
   prepareJump(c, q, style);
 }
 function drop(c) {
+  c.stepGoal = null;
   cancelPair(c);
   if (c.place === bedSpot) return startBedWalk(c, true);
   if (c.place.shelf) return launch(c, shelfFloor(c, c.place, true), 'down');
@@ -740,6 +697,8 @@ function settleDown(c, settled = false) {
   else startFloorNap(c);
 }
 function relax(c) {
+  // Arrival is the first chance to choose a new activity after a long walk.
+  c.guided = false;
   if (climateRelax(c) || seekFavorite(c) || tryQuietNap(c)) return;
   if (claimWaitingFood(c) || claimWaitingMilk(c)) return;
   if (claimDroppedPlushFor(c)) return;
@@ -785,7 +744,7 @@ function pair(c, style, user = false) {
   if (!user && isAloof(c)) return false;
   let near = cats
     .filter((o) => {
-      if (o === c || o === curious || o.den || o.litter || !isResident(o) || (!user && o === selected && t <= latest + 7)) return false;
+      if (o === c || o === curious || o.den || o.litter || !isResident(o) || (!user && followingCommand(o))) return false;
       if (!user && isAloof(o)) return false;
       if (!user) {
         const aff = catAffinity(c, o);
@@ -1319,6 +1278,7 @@ function tick(c, dt) {
     m = c.mode,
     want = 0,
     drive = false,
+    dest = c.goal,
     dist = 0,
     stop = 0,
     almost = false,
@@ -1373,13 +1333,15 @@ function tick(c, dt) {
   } else if (c.flight) {
     jumpTick(c, dt);
   } else if (m === 'doorwalk') {
-    dist = range(p, c.goal);
+    const route = floorRoute(p, c.goal);
+    dist = route.distance;
+    dest = route.next;
     const first = c.exit.position === 0;
     if (dist < (first ? 0.09 : 0.16) || (first && dist < 0.48 && t - c.exit.progress > 2.5)) {
       c.heading = -PI / 2;
       if (first && !passenger && abs(ang(c.dir - c.heading)) < 0.15) startPassage(c, false);
     } else if (!(first && clearAisle(c, dist))) {
-      c.heading = courseYaw(c, steer(p, c.goal));
+      c.heading = courseYaw(c, dest);
       drive = true;
       want = min(c.exit.pace, dist * 4);
     }
@@ -1417,7 +1379,7 @@ function tick(c, dt) {
       c.goal.y = 0;
     }
     if (m === 'pursue') c.goal.copy(o.p);
-    let dest = steer(p, c.goal);
+    dest = steer(p, c.goal);
     dist = range(p, c.goal);
     stop =
       m === 'snack' || m === 'drinkwalk'
@@ -1449,9 +1411,10 @@ function tick(c, dt) {
           : c.dir + (c.passSign || (c.id % 2 ? 1 : -1)) * 1.15;
       c.goal.copy(choose(c, rn(0.9, 2.2), away, 0.42));
       c.goal.y = 0;
+      c.guided = false;
       c.stuck = 0;
       c.heading = courseYaw(c, steer(p, c.goal));
-    } else if (age > 14 || c.stuck > 1.45) {
+    } else if (age > (m === 'walk' ? max(14, c.timer) : 14) || c.stuck > 1.45) {
       disconnect(c);
       if ((c.overlap || 0) > 0.03 && !inReplay(c)) {
         const away = c.pushX || c.pushZ ? atan2(c.pushX, c.pushZ) : c.dir + PI;
@@ -1690,6 +1653,12 @@ function tick(c, dt) {
     bodyRest < 0.25 &&
     abs(ang(c.heading - c.dir)) < 0.72;
   if (drive && !c.flight) {
+    // Shorten the stride and pivot around the body as a bend approaches.
+    // Using the distant goal here can make the cat circle a tight turn.
+    if (dest !== c.goal) {
+      dist = min(dist, range(p, dest));
+      want = min(want, 0.08 + 4 * dist);
+    }
     let crowd = min(c.plus, c.minus);
     want *= c.give * (1 - 0.68 * sm(0.034, 0.145, crowd));
   }

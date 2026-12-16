@@ -15,6 +15,8 @@ const platforms = steps([
   V(2.83, 1.49, -0.31),
 ], (i) => i ? 1.67 : 1.79);
 const lookout = platforms.at(-1);
+// Resolve the actual pad hit by the pointer, including its wooden rim.
+const landingPads = new Map();
 let scratchingPost;
 function buildTower() {
   const rope = texture(128, (ctx) => {
@@ -39,12 +41,13 @@ function buildTower() {
     const pole = cyl(tower, sisal, post, y / 2, z, 0.054, 0.054, y - 0.052);
     if (spot === platforms[2]) scratchingPost = pole;
     cyl(tower, walnut, post, 0.077, z, 0.064, 0.064, 0.048);
-    cyl(tower, wood, x, y - 0.039, z, r, r, 0.044, 48);
-    cyl(tower, cap ? sand : jade, x, y - 0.009, z, r, r, 0.018, 48);
+    landingPads.set(cyl(tower, wood, x, y - 0.039, z, r, r, 0.044, 48), spot);
+    landingPads.set(cyl(tower, cap ? sand : jade, x, y - 0.009, z, r, r, 0.018, 48), spot);
     if (cap) {
       const bolster = mesh(tower, new T.TorusGeometry(0.169, 0.023, 16, 54, PI * 0.96), sienna, x, y + 0.014, z);
       bolster.rotation.x = -PI / 2;
       bolster.scale.z = 0.82;
+      landingPads.set(bolster, spot);
       line(tower, walnut, [V(x - 0.11, y - 0.06, z), V(x - 0.11, y - 0.35, z)], 0.003);
       oval(tower, sienna, x - 0.11, y - 0.37, z, 0.044, 0.044, 0.044);
     }
@@ -67,6 +70,7 @@ function buildShelves() {
     const width = cap ? 0.365 : 0.34;
     const pad = cap ? 0.029 : 0.012;
     const board = group(wallShelves, x, y - pad, z);
+    landingPads.set(board, spot);
     box(board, wood, 0, -0.019, 0, 2 * x, 0.038, width, 0.009);
     box(board, cap ? sand : jade, 0, pad / 2, 0, 2 * x - 0.025, pad, width - 0.02, pad / 2);
     for (const side of [-1, 1]) {
@@ -89,7 +93,11 @@ function highNap(c) {
   c.heading = c.dir;
   act(c, 'highNap', c.habit.linger ? rn(72, 145) : rn(32, 67));
 }
-function visitSteps(c, route, user = false) {
+function restAtGoal(c) {
+  c.stepGoal = null;
+  act(c, 'perch', 7);
+}
+function visitSteps(c, route, user = false, goal = null) {
   // Only one visitor can approach a sleeping cat from below.
   for (const o of cats) {
     if (o.reserved?.route === route) return false;
@@ -97,17 +105,40 @@ function visitSteps(c, route, user = false) {
     if (o.mode !== 'highNap' || !isResident(o)) return false;
     if (!user && (t - o.since < 12 || t < o.quietUntil)) return false;
   }
-  return jumpUp(c, route[0]);
+  if (!jumpUp(c, route[0])) return false;
+  c.stepGoal = goal === route.at(-1) ? null : goal;
+  return true;
+}
+// Retarget a climb at a landing. Never start down toward an approaching visitor.
+function changeStep(c, goal) {
+  const { route, level } = c.place;
+  const down = goal.level < level;
+  if (down && !route.slice(0, level).every(available)) {
+    if (c.place === route.at(-1)) highNap(c);
+    else restAtGoal(c);
+    return false;
+  }
+  c.stepGoal = goal === route.at(-1) ? null : goal;
+  act(c, down ? 'descendStep' : 'climbStep', 0.3);
+  return true;
 }
 // Choose once for the whole trip. A visitor coming up from below
 // needs the same narrow pads, so take the open side in that case.
 function leaveSteps(c, bySteps = false) {
+  c.stepGoal = null;
   const { route, level } = c.place;
   if (!level || !route.slice(0, level).every(available) || (!bySteps && rand() >= c.habit.steps))
     return drop(c);
   act(c, 'descendStep', rn(0.28, 0.5));
 }
 function stepsTick(c, age) {
+  // A tapped intermediate pad is a destination in either direction.
+  if (c.place === c.stepGoal) return restAtGoal(c);
+  if (c.mode === 'perch') {
+    c.heading = yaw(c.p, c.place.base);
+    if (age >= c.timer) leaveSteps(c, true);
+    return;
+  }
   if (c.mode === 'highNap') {
     if (!c.partner && age >= c.timer) leaveSteps(c);
     else if (age >= c.sleepPlan.slipAt - rimLead) {

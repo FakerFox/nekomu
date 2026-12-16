@@ -200,8 +200,7 @@ function seekHighOrTight(c) {
 function autonomousAllowed(c) {
   if (typeof review !== 'undefined' && review) return false;
   if (typeof actors !== 'undefined' && actors && actors.includes(c)) return false;
-  if (c === selected && (manual || t <= latest + 7)) return false;
-  return true;
+  return !followingCommand(c);
 }
 
 function chooseNeedAction(c, fromRelax = false) {

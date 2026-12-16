@@ -90,7 +90,9 @@ export function checkSocialAffinity() {
   advance(0.5);
   check(yuki.stance !== 'cat', 'aloof cat entered cat stance on proximity');
   const startDist = range(yuki.p, komugi.p);
-  check(seekAloneSpot(yuki), 'aloof cat could not pick a quiet spot');
+  // She can already have chosen to move away during the proximity check.
+  // A second seek would reject the trip in progress.
+  check(yuki.flock?.kind === 'avoid' || seekAloneSpot(yuki), 'aloof cat could not pick a quiet spot');
   check(socialLabel(yuki) === 'ひとりの場所へ', 'wrong avoid label');
   until(() => !yuki.flock, 15, 'aloof cat never reached quiet spot');
   check(range(yuki.p, komugi.p) > startDist + 0.5, 'aloof cat did not move away from nearby cat');

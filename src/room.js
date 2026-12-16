@@ -335,8 +335,9 @@ function sofa() {
     pillow.rotation.set(-0.34, s * -0.4, s * -0.24);
     sofaPillows.push(pillow);
   }
+  return g;
 }
-sofa();
+const sofaGroup = sofa();
 function plant(x, z, h, y = 0, base = 0xe4b698) {
   let g = group(room, x, y, z);
   g.scale.setScalar(h);
@@ -364,9 +365,10 @@ function plant(x, z, h, y = 0, base = 0xe4b698) {
     );
     leaf.rotation.set(rn(-0.56, 0.57), angle, rn(-0.64, 0.64), 'YXZ');
   }
+  return g;
 }
-plant(-1.52, -2.28, 1.22);
-plant(2.86, 2.13, 1.17, 0, 0xb56545);
+const windowPlant = plant(-1.52, -2.28, 1.22);
+const towerPlant = plant(2.86, 2.13, 1.17, 0, 0xb56545);
 const shelfDepth = 0.62;
 function shelf(x, z, theta) {
   let g = group(room, x, 0, z);

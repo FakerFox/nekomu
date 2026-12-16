@@ -174,7 +174,7 @@ function canNuisance(c, allowSelected = false) {
   if (c === curious || c === ballOwner || c === foodOwner) return false;
   if (c.mode === 'wait' && c.timer > 10) return false;
   if (guardsRest(c)) return false;
-  if (!allowSelected && c === selected && t <= latest + 7) return false;
+  if (!allowSelected && followingCommand(c)) return false;
   return true;
 }
 

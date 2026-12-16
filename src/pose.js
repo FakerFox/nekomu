@@ -133,7 +133,7 @@ function pose(c, dt) {
   let bob =
     (0.0039 * frontBeat * (1 - sprint) + sprint * (0.014 * sin(cyc - 0.62) - 0.012 * cos(2 * cyc - 0.37))) *
     stride;
-  let breath = sin(tm * (sleep ? 2.14 : 3.68)) * 0.0021,
+  let breath = sin(tm * (sleep || rest ? 2.14 : 3.68)) * 0.0021,
     spineRun = cos(cyc - 1.94) * sprint * stride;
   let passing = cl(max(abs(c.side), abs(c.lane)) / 0.045);
   let drive = 0.011 * (1 - 0.59 * passing) * stride * sin(cyc + 1.26);
@@ -242,14 +242,18 @@ function pose(c, dt) {
       hand * (0.18 * scratch + 0.048 * wash);
     if (rest) {
       reclineSpine(rest, i, p);
-      roll = mix(roll, rest.angle[i], rest.down);
-      yaw *= 1 - rest.down;
+      roll = roll * (1 - rest.body) + rest.angle[i];
+      yaw = mix(yaw, (i - 1) * rest.side * (0.17 + 0.13 * rest.back - 0.12 * rest.reach), rest.flank);
     }
     pivot(
       m[i],
       V(0, y, z),
       p,
-      rot((lean + 0.11 * (i - 1) * (-spineRun + 0.9 * sit)) * (1 - curl), yaw, roll),
+      rot(
+        (lean + 0.11 * (i - 1) * (-spineRun + 0.9 * sit)) * (1 - curl) * (1 - (rest?.body ?? 0)),
+        yaw,
+        roll,
+      ),
       V(
         1 - 0.044 * passing * sideWeight + breath * 2.8 + curl * 0.08 + plump * (i === 1 ? 0.39 : 0.22),
         1 + breath * 2.3 - 0.06 * curl + plump * (i === 1 ? 0.31 : 0.17),
@@ -410,17 +414,17 @@ function pose(c, dt) {
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
       p = ears[i].position;
-    pivot(
-      m[40 + i],
-      p,
-      p,
-      rot(
-        -duel * 0.77 + (rest?.ears[i].x || 0) - 0.23 * nuzzle,
-        -s * (0.18 * sin(tm * 3 + i) + 0.72 * duel) + (rest?.ears[i].y || 0),
-        -s * (0.085 + 0.21 * curl + 0.19 * pet + 0.94 * duel + 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
-          (rest?.ears[i].z || 0),
-      ),
-    ).premultiply(m[39]);
+    const quiet = 1 - (rest?.body || 0);
+    const focus = rest?.focus[i] || 0;
+    const earQ = rot(
+      -duel * 0.77 - 0.23 * nuzzle - 0.17 * abs(focus),
+      -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * duel) + focus,
+      -s *
+        (0.085 + 0.21 * curl + 0.19 * pet + 0.94 * duel + quiet * 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
+        0.14 * focus,
+    );
+    if (rest) restEar(i, m[39], earQ);
+    pivot(m[40 + i], p, p, earQ).premultiply(m[39]);
     p = eyes[i].position;
     pivot(
       m[42 + i],

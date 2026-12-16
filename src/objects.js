@@ -81,8 +81,7 @@ function toyStep(dt) {
         !b.partner &&
         !b.den
       ) {
-        b.alertUntil = t + 0.73;
-        b.alertPoint = visitor.position.clone();
+        hear(b, visitor.position, 0.73);
       }
   }
   spinX -= dt * (232 * tipX + 6.2 * spinX);

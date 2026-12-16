@@ -95,8 +95,8 @@ function doAction(id, point) {
     }
     if (id === 'listen' || id === 'roll' || id === 'tail') {
       focusMode(true);
-      camAngle = c.dir + (c.id % 2 ? -1 : 1) * (id === 'tail' ? 1.95 : 1.08);
-      elev = id === 'roll' ? 0.58 : 0.34;
+      camAngle = c.dir + (c.id % 2 ? -1 : 1) * (id === 'tail' ? 1.95 : id === 'roll' ? 0.89 : 0.77);
+      elev = id === 'roll' ? 0.68 : 0.36;
       if (id === 'tail') {
         act(c, 'tail', 5.6);
         c.heading = c.dir;

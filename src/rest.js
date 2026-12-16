@@ -1,124 +1,234 @@
-// A low side rest is the common entry and exit for the belly-up roll.
-// Keep the movement in each cat's own frame, including the location of a sound.
+// Rest is a sequence of supported poses in the cat's local coordinates.
+// The timings are animation choices. See the observations in motion-notes.md.
 function restFrame(c, age, dt) {
   const rolling = c.mode === 'roll';
   const active = rolling || c.mode === 'listen';
-  if (!active && !(c.recline > 0.001)) return null;
-  // Repeating the command while already lying down doesn't require standing up first.
-  const target = active ? max(c.recline || 0, sm(0, 0.85, age)) * sm(c.timer, c.timer - 0.79, age) : 0;
-  const back = rolling ? sm(0.92, 1.84, age) * sm(c.timer - 0.9, c.timer - 1.78, age) : 0;
-  // A new action can interrupt the roll. Return via the flank before standing.
-  const up = Math.max((c.rolling || 0) - 3.7 * dt, damp(c.rolling || 0, back, 15, dt));
-  const down = max((c.recline || 0) - 3.9 * dt, damp(c.recline || 0, max(target, sm(0, 0.47, up)), 16, dt));
-  c.rolling = up;
-  c.recline = down;
-  if (down < 0.001) return null;
+  if (!active && !c.recline) return null;
   const side = c.id % 2 ? -1 : 1;
-  const wave = (phase) => sin(4.24 * t + phase + c.offset) + 0.32 * sin(6.81 * t + phase);
-  const hip = 1.48 + up * (1.53 + 0.38 * wave(-0.9));
-  const shoulder = 1.17 + up * (1.89 + 0.5 * wave(0));
-  const angle = [hip, (hip + shoulder) * 0.5, shoulder].map((v) => v * side);
+  const envelope = (x, a, b, d, e) => sm(a, b, x) * sm(e, d, x);
+  const target = active ? min(max(c.recline || 0, age / 1.14), cl((c.timer - age) / 1.04)) : 0;
+  // Unwind to the flank on interruptions. A repeated command can start from there.
+  const weight = (c.rolling = damp(c.rolling || 0, rolling ? sm(5.06, 4.87, age) : 0, rolling ? 12 : 10, dt));
+  if (rolling) c.rollAge = age;
+  const time = c.rollAge ?? 0;
+  const previous = c.recline || 0;
+  const down = (c.recline = max(
+    previous - 2.65 * dt,
+    damp(previous, target, 25, dt),
+    !rolling && time > 1.3 ? min(previous, 1.7 * weight) : 0,
+  ));
+  if (down < 0.001) {
+    c.recline = c.rolling = 0;
+    return null;
+  }
 
-  // One ear pinpoints a nearby disturbance before the cat lifts its head.
-  const sound = c.alertUntil > t && c.alertPoint;
+  // The head initiates the turn. The hips trail the ribcage and stay on
+  // the flank for most of the motion, even when the belly faces upwards.
+  const rock = (delay) => weight * envelope(time - delay, 1.49, 2.31, 2.46, 3.26);
+  const reach = weight * envelope(time, 3.28, 3.99, 4.27, 4.85);
+  const back = rock(0);
+  const hips = rock(0.25);
+  const neck = rock(-0.16);
+  const twist = weight * envelope(time, 2.32, 2.66, 2.78, 3.19);
+  const body = sm(0.08, 0.86, down),
+    flank = sm(0.32, 1, down);
+  const hipTurn = (1.45 + 1.14 * hips + 0.15 * reach) * sm(0.26, 0.96, down);
+  const shoulderTurn = (1.37 + 1.79 * back - 0.17 * twist + 0.64 * reach) * flank;
+  const angle = [hipTurn, (hipTurn + shoulderTurn) * 0.5, shoulderTurn].map((v) => v * side);
+  // An ear can turn by itself. Keep the lower ear quiet against the floor.
+  const listening = c.mode === 'listen';
+  const sound = listening && c.alertUntil > t && c.alertPoint;
   const direction = sound
-    ? cl(ang(yaw(c.p, c.alertPoint) - c.dir), -1.17, 1.17)
-    : side * (age < 4.2 ? 0.84 : -0.65);
-  const listen = (when) => sm(when, when + 0.12, age) * sm(when + 1.33, when + 0.88, age);
-  const attention = active && !rolling ? (sound ? 1 : listen(1.52) + listen(4.5)) : 0;
-  const ears = [-1, 1].map((s, i) => {
-    const field = 'earFocus' + i;
-    const focus = (c[field] = damp(c[field] || 0, attention * direction, s * direction > 0 ? 27 : 10, dt));
-    return V(
-      ((s === side ? 0.03 : 0.94) * up - 0.22 * abs(focus)) * down,
-      0.94 * focus * down,
-      (s * up * 0.08 + 0.27 * focus) * down,
-    );
+    ? cl(ang(yaw(c.p, c.alertPoint) - c.dir), -1.1, 1.1)
+    : side * (age < 3.6 ? 0.88 : -0.56);
+  let attention = 0, glance = 0;
+  if (sound) {
+    attention = 1;
+    glance = sm(0.1, 0.24, t - c.alertSince);
+  } else if (listening) {
+    attention = envelope(age, 1.68, 1.79, 2.48, 3.31) + 0.72 * envelope(age, 4.66, 4.78, 4.98, 5.45);
+    glance = envelope(age, 1.81, 2.02, 2.51, 3.23);
+  } else if (rolling) {
+    glance = envelope(age, 4.64, 5.05, 5.36, 5.84);
+  }
+  const lift = (c.listenLift = damp(c.listenLift || 0, glance, glance ? 6.2 : 3.8, dt));
+  const look = (c.listenYaw = damp(c.listenYaw || 0, glance * direction, 5.8, dt));
+  const focus = [-1, 1].map((s, i) => {
+    const k = 'earFocus' + i;
+    const near = s * direction > 0;
+    const amp = (near ? 0.58 : 0.22) * (s === side ? 1 : 0.54);
+    return (c[k] = damp(c[k] || 0, attention * direction * amp, near ? 29 : 12, dt));
   });
-  const lift = damp(c.listenLift || 0, attention, attention ? 4.5 : 2.8, dt);
-  const look = damp(c.listenYaw || 0, direction * attention, 4.3, dt);
-  c.listenLift = lift;
-  c.listenYaw = look;
-  const closed = down * mix(0.9 - 0.86 * lift, 0.98, up);
-  return { angle, side, down, up, lift, look, ears, closed, wave, plump: c.plump, centers: [] };
+  const closed = sm(0.38, 0.9, down) * (1 - 0.89 * max(lift, glance * 0.76));
+  const tuck = weight * envelope(time, 1.26, 1.96, 2.64, 3.47);
+  return {
+    angle,
+    side,
+    down,
+    body,
+    flank,
+    back,
+    hips,
+    neck,
+    twist,
+    tuck,
+    reach,
+    lift,
+    look,
+    focus,
+    closed,
+    plump: c.plump,
+    centers: [],
+  };
 }
 
 function reclineSpine(r, i, p) {
-  // Move the curved back over its contact patch. A fuller belly needs more clearance.
-  const arc = r.angle[i];
-  const floor = mix([0.079, 0.061, 0.071][i], [0.075, 0.074, 0.078][i], r.up) + 0.013 * r.plump;
-  const drop = r.down * (2 - r.down);
-  p.x = mix(p.x, -0.047 * arc + r.side * (i === 1 ? -0.012 : 0.006), r.down);
-  p.y = mix(p.y, floor + 0.002 * sin(2.16 * t + i * 0.24) + (i === 2 ? r.lift * 0.017 : 0), drop);
+  const { side, down, back, reach, hips, flank, plump } = r;
+  // Lower the pelvis first. Keep it low a little longer on getting up.
+  const sink = sm(0.025 + 0.073 * i, 0.69 + 0.097 * i, down);
+  const roll = abs(r.angle[i]);
+  const supine = sm(1.48, 2.84, roll);
+  const floor =
+    mix([0.081, 0.062, 0.075][i], [0.077, 0.078, 0.084][i], supine) + [0.016, 0.02, 0.014][i] * plump;
+  const breath = 0.0016 * sin(2.1 * t + 0.2 * i);
+  const bow = [0.013, -0.017, 0.012][i] * (1 + 0.65 * back - 0.59 * reach);
+  const move = -roll * 0.048 + bow * flank;
+  p.x = mix(p.x, side * move, sink);
+  p.y = mix(p.y, floor + breath + (i === 2 ? 0.009 * r.lift : 0), sink);
+  p.z += (i - 1) * flank * (-0.006 - 0.012 * back + 0.006 * reach) - 0.022 * sm(0, 0.54, down) * (1 - flank);
   r.centers[i] = p;
 }
 
 function restHead(r, chest, hp, q) {
-  const { down, up, side, lift, look } = r;
-  const earHeight = 0.054 + 0.088 * lift + 0.002 * sin(2.2 * t);
-  const chin = mix(earHeight, 0.066 + 0.004 * r.wave(0.14), up) + 0.018 * sin(up * PI);
-  const lateral = side * mix(-0.008, 0.019 * r.wave(0.24), up) + 0.029 * look;
-  hp.lerp(V(chest.x + lateral, chin, chest.z + 0.113 - 0.023 * lift), down);
-  const yaw = mix(0.23 * side + 0.71 * look, side * (0.32 + 0.25 * r.wave(0.14)), up);
-  const roll = mix(0.59 - 0.45 * lift, 2.46 + 0.22 * r.wave(0.38), up);
-  // Interpolate in the side-lying frame first to keep the long return on the same side.
-  q.slerp(rot(-0.23 - 0.5 * up, yaw, 0), down).multiply(rot(0, 0, side * roll * down));
+  const { down, side, neck, lift, look, reach, flank } = r;
+  const settle = sm(0.24, 1, down);
+  // The cheek, rather than the crown, bears the weight of the head.
+  const rise = 0.055 * lift + 0.016 * sm(0.87, 0.56, down);
+  const height = 0.058 + rise + 0.016 * neck + 0.006 * reach + 0.0015 * sin(2.1 * t);
+  const curl = 0.031 + 0.035 * neck - 0.027 * reach;
+  hp.lerp(
+    V(
+      chest.x + side * curl + 0.019 * look,
+      height,
+      chest.z + 0.11 - 0.026 * neck - 0.018 * lift + 0.011 * reach,
+    ),
+    settle,
+  );
+  const yaw = side * (0.3 + 0.21 * neck - 0.24 * reach) + 0.54 * look;
+  const roll = side * (1.06 - 0.66 * lift + 1.02 * neck + 0.39 * reach);
+  q.slerp(rot(-0.12 - 0.58 * neck - 0.21 * reach - 0.03 * lift, yaw, roll), settle);
 }
 function restNeck(r, dir, q) {
-  const unroll = dir.clone().applyQuaternion(rot(0, 0, -r.angle[2]));
+  const a = r.angle[2];
+  const unroll = dir.clone().applyQuaternion(rot(0, 0, -a));
   const local = rot(0.61 - Math.asin(cl(unroll.y, -1, 1)), atan2(unroll.x, unroll.z));
-  q.slerp(local, r.down).premultiply(rot(0, 0, r.angle[2] * r.down));
+  q.slerp(local, r.flank).premultiply(rot(0, 0, a));
+}
+
+// Rotate a pinna about its base until its tip rests just above the floor.
+// The floor normal is expressed in the current head frame, including its scale.
+function restEar(i, headMatrix, q) {
+  const ear = ears[i],
+    s = i ? 1 : -1;
+  const e = headMatrix.elements;
+  const baseHeight = ear.position.clone().applyMatrix4(headMatrix).y;
+  const normal = V(e[1], e[5], e[9]);
+  const limit = (0.008 - baseHeight) / normal.length();
+  normal.normalize();
+  const tip = V(s * 0.019, 0.06, 0)
+    .applyQuaternion(ear.quaternion)
+    .applyQuaternion(q);
+  const y = tip.dot(normal);
+  if (y >= limit) return;
+  const tangent = tip.clone().addScaledVector(normal, -y);
+  tangent.z -= 0.028 * sm(0, 0.045, limit - y);
+  tangent.addScaledVector(normal, -tangent.dot(normal));
+  const target = tangent
+    .setLength(sqrt(max(0.00001, tip.lengthSq() - limit * limit)))
+    .addScaledVector(normal, limit);
+  q.premultiply(new T.Quaternion().setFromUnitVectors(tip.normalize(), target.normalize()));
 }
 
 function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ) {
-  const { down, up, side } = r;
-  const index = front ? 2 : 0;
-  const center = r.centers[index];
-  const theta = r.angle[index] * down;
-  const rotate = M().makeRotationZ(theta);
-  const unroll = M().makeRotationZ(-theta);
-  const outer = s === side;
-  const motion = r.wave(s * 0.84 + (front ? 0 : 1.24)) * up;
-  // Rest the lower limbs on the floor, folding the wrists and splaying the knees
-  // as the belly turns up. Keep segments in the same frame to avoid a 180° twist.
-  const fold = (point, x, y, z, h) => {
-    point.lerp(
-      V(s * x, y, z)
-        .applyMatrix4(rotate)
-        .add(center),
-      down,
-    );
-    point.y = max(h, point.y);
-    point.applyMatrix4(unroll);
+  const { down, side, flank, back, hips, reach, tuck, twist } = r;
+  const upper = s === side;
+  const which = front ? 2 : 0;
+  const center = r.centers[which];
+  const angle = r.angle[which];
+  const rotate = M().makeRotationZ(angle);
+  const inverse = M().makeRotationZ(-angle);
+  // First fold underneath the trunk, then reach across the floor. The lower
+  // forepaw stays on the floor while the other wrist draws up to the chest.
+  const crouch = sm(front ? 0.09 : 0, front ? 0.66 : 0.55, down);
+  const across = sm(front ? 0.41 : 0.35, upper ? 0.99 : 0.94, down);
+  const settle = (joint, crouched, x, depth, z, clearance) => {
+    const point = V(s * x, -depth, z)
+      .applyMatrix4(rotate)
+      .add(center);
+    joint.lerp(crouched, crouch).lerp(point, across);
+    joint.y = max(clearance, joint.y);
+    joint.applyMatrix4(inverse);
   };
-  fold(root, front ? 0.044 : 0.047, 0, 0, 0.025);
+  root.applyMatrix4(inverse);
   if (front) {
-    fold(mid, 0.046, -0.082 - 0.013 * motion, -0.04, 0.019);
-    fold(ankle, 0.033 - 0.011 * up, -0.143 + 0.006 * motion, 0.036 - 0.018 * up, 0.016);
-    fold(
-      toe,
-      0.027 - 0.005 * up,
-      -0.156 + 0.008 * motion,
-      0.072 - 0.086 * up - (outer ? 0.018 : 0) + 0.014 * motion,
-      0.021,
+    const extension = upper ? reach : 0.22 * reach;
+    const wrist = upper ? tuck : 0.41 * back - 0.26 * twist;
+    const lead = upper ? 0.021 : 0.048;
+    const carpus = 0.118 + (upper ? 0.005 : 0.014) - 0.011 * wrist + 0.047 * extension;
+    const forward = lead - (upper ? 0.006 : 0.016) * wrist + 0.034 * extension - (upper ? 0 : 0.027 * reach);
+    const out = upper ? -0.009 - 0.009 * r.lift + 0.039 * wrist : 0.034;
+    settle(
+      mid,
+      V(s * 0.056, 0.031, 0.046),
+      0.049 + 0.009 * wrist,
+      0.071 + 0.025 * extension,
+      -0.055 + 0.031 * extension,
+      0.019,
     );
-    const blade = V(s * 0.042, 0.257, 0.083);
+    settle(ankle, V(s * 0.048, 0.024, 0.14), out, carpus, forward, 0.016);
+    // Swing around the wrist without shortening the metacarpals in mid-fold.
+    const flex = 0.35 + 2.94 * wrist;
+    settle(
+      toe,
+      V(s * 0.043, 0.019, 0.181),
+      out - 0.006 * wrist,
+      carpus + 0.038 * sin(flex),
+      forward + 0.038 * cos(flex),
+      0.019 + 0.004 * across,
+    );
+    pawQ.slerp(rot(0.08 + 2.83 * wrist, -s * (0.15 + 0.19 * wrist)), crouch);
+    const blade = V(s * 0.042, 0.257, 0.083),
+      scapula = m[s > 0 ? 5 : 4];
     const target = blade.clone().applyMatrix4(m[2]);
-    const scapula = m[s > 0 ? 5 : 4];
-    const current = blade.clone().applyMatrix4(scapula);
-    pivot(scapula, blade, current.lerp(target, down), rot(0, 0, theta));
+    pivot(scapula, blade, blade.clone().applyMatrix4(scapula).lerp(target, crouch), rot(0, 0, angle));
   } else {
-    fold(mid, 0.052 + 0.034 * up, -0.061 + 0.014 * motion, 0.067 + 0.015 * motion, 0.025);
-    fold(
+    // Leave one hock low and let the other knee open. The hind feet never
+    // kick in phase with the forepaws or mirror each other about the spine.
+    const open = upper ? hips : 0.58 * hips;
+    const extension = upper ? 0.88 * reach : 0.14 * reach + 0.54 * twist;
+    const knee = 0.059 + 0.014 * open + 0.018 * extension;
+    const hock = upper ? 0.124 - 0.016 * open : 0.152 - 0.035 * open;
+    const heelZ = upper ? 0.007 + 0.042 * open : -0.014 + 0.047 * open;
+    const out = upper ? -0.016 + 0.081 * open : 0.046 + 0.047 * open;
+    settle(mid, V(s * 0.069, 0.047, -0.066), 0.056 + 0.026 * open, knee, 0.066 - 0.038 * extension, 0.024);
+    settle(
       ankle,
-      mix(outer ? 0.004 : 0.047, 0.061, up),
-      -0.114 + 0.017 * motion,
-      -0.019 + 0.02 * motion,
+      V(s * 0.057, 0.028, -0.164),
+      out,
+      hock + 0.011 * extension,
+      heelZ - 0.075 * extension,
       0.016,
     );
-    fold(toe, mix(outer ? 0.001 : 0.042, 0.061, up), -0.18 + 0.022 * motion, 0.033 + 0.028 * motion, 0.021);
+    settle(
+      toe,
+      V(s * 0.058, 0.019, -0.087),
+      out - 0.01 * open,
+      hock + 0.041 + 0.023 * extension,
+      heelZ + 0.064 - 0.105 * extension - 0.018 * open,
+      0.02 + 0.003 * across,
+    );
+    pawQ.slerp(rot(0.05 + 0.55 * open + 0.49 * extension, -s * (0.06 + 0.22 * open)), crouch);
   }
-  pawQ.slerp(rot(front ? 0.24 + up * 1.04 : 0.14, -s * 0.13), down);
   segment(m[b], ref[0], ref[1], root, mid);
   segment(m[b + 1], ref[1], ref[2], mid, ankle);
   segment(m[b + 2], ref[2], ref[3], ankle, toe);

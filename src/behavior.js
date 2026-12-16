@@ -198,7 +198,14 @@ function newCat(id) {
   c.paws = Array.from({ length: 4 }, () => ao(c.root, 0, 0, 0.105, 0.122, 0.6, 0.004));
   return c;
 }
+function hear(c, source, duration) {
+  c.alertSince = t;
+  c.alertUntil = t + duration;
+  c.alertPoint = source.clone();
+}
 function act(c, mode, seconds = 0) {
+  // Don't rewind a torso that's already upside down on a second click.
+  if (mode === 'roll' && c.mode === mode && c.recline > 0.1) return;
   if (c.feather && mode !== 'wand' && mode !== 'flick') endWand(c);
   if (mode === 'listen' || mode === 'roll') {
     c.heading = c.dir;
@@ -278,7 +285,9 @@ function count(n) {
     c.place = c.flight = c.partner = c.queue = c.reserved = null;
     c.speed = c.actual = c.curl = c.sit = c.stretch = 0;
     c.scratch = c.wash = c.careTime = 0;
-    c.rolling = c.recline = c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
+    c.rolling = c.rollAge = c.recline = 0;
+    c.alertUntil = 0;
+    c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
     c.nuzzle = 0;
     let q = V(-0.05, 0, 0.29);
     if (id) {

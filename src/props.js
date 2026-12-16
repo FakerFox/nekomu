@@ -291,10 +291,7 @@ function stepProps(dt) {
         }
         const hit = p.world.localToWorld(g.position.clone());
         for (const cat of cats) {
-          if (!cat.flight && range(cat.p, hit) < 1.6) {
-            cat.alertUntil = t + 1.14;
-            cat.alertPoint = hit;
-          }
+          if (!cat.flight && range(cat.p, hit) < 1.6) hear(cat, hit, 1.14);
         }
       }
     }

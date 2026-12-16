@@ -198,6 +198,7 @@ function beginReview(kind) {
       ...cats.map((c) => c.root),
       ...shelfProps.map((p) => p.world),
       wandRig,
+      handRig,
       furMesh,
       ball,
       mouseToy,

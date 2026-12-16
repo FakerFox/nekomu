@@ -22,8 +22,8 @@
 | R06 | 対人 vs 対猫の態度切り替え | フェーズ2 | 中〜高 | 完了 | `social.js`, `behavior.js`, `pose.js`, `audio.js` |
 | R07 | 徒党を組む・エサを持つ人間に群がる | フェーズ2 | 中〜高 | 完了 | `social.js`, `behavior.js` |
 | R08 | 高さ・狭さを追い求める探索行動 | フェーズ2 | 高 | 完了 | `needs.js`, `behavior.js` |
-| R09 | 撫でる手に頭を押し付けてくる（自律すり寄り） | フェーズ3 | 中 | 未着手 | `wand.js` (または `hand.js`), `pose.js` |
-| R10 | 前脚で人の手を掴む・押さえつける | フェーズ3 | 中 | 未着手 | `hand.js`, `pose.js`, `behavior.js` |
+| R09 | 撫でる手に頭を押し付けてくる（自律すり寄り） | フェーズ3 | 中 | 完了 | `hand.js`, `pose.js`, `behavior.js`, `ui.js`, `replay.js` |
+| R10 | 前脚で人の手を掴む・押さえつける | フェーズ3 | 中 | 完了 | `hand.js`, `pose.js`, `behavior.js` |
 | R11 | 回転入りで身体を擦り付ける（8の字すりすり） | フェーズ3 | 中 | 未着手 | `behavior.js`, `travel.js`, `pose.js` |
 | R12 | 邪魔なところをわざわざ通る・作業を邪魔する | フェーズ3 | 中 | 未着手 | `room.js`, `behavior.js` |
 | R13 | 臭さを探す（匂いスポット探索→フレーメン連動） | フェーズ4 | 高 | 完了 | `litter.js`, `behavior.js`, `gaze.js` |

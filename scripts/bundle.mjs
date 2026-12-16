@@ -30,6 +30,7 @@ const parts = [
   'litter',
   'props',
   'wand',
+  'hand',
   'audio',
   'replay',
   'ui',

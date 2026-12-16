@@ -96,7 +96,7 @@ function doAction(id, point) {
     if (id === 'ball' || id === 'mouse') playBall(c, id === 'mouse');
     if (id === 'feed') snack(c);
     if (id === 'pet') {
-      act(c, 'pet', 3.2);
+      startHand(c);
       if (t >= (c.voiceUntil || 0)) speak(c, 'trill');
       $('heart')
         .getAnimations()
@@ -550,6 +550,7 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => {
   keys.clear();
   releaseFeather();
+  releaseHand();
   drag = null;
   touches.clear();
 });
@@ -578,6 +579,7 @@ canvas.onpointerdown = (e) => {
   };
   if (touches.size === 2) {
     releaseFeather();
+    releaseHand();
     let [a, b] = touches.values();
     pinch =
       hypot(a.clientX - b.clientX, a.clientY - b.clientY) *
@@ -603,6 +605,8 @@ canvas.onpointermove = (e) => {
       review.elevation = cl(drag.elev + dy * 0.006, review.jump ? 0.016 : 0.15, PI * 0.5);
     } else if (selected.mode === 'flick' && !overview) {
       moveFeather(e);
+    } else if (selected.mode === 'pet' && !overview) {
+      moveHand(e);
     } else if (overview) {
       wideAngle = drag.angle - dx * 0.006;
       wideElev = cl(drag.elev + dy * 0.004, 0.44, 1.45);
@@ -614,11 +618,13 @@ canvas.onpointermove = (e) => {
 };
 canvas.onpointercancel = (e) => {
   releaseFeather();
+  releaseHand();
   touches.delete(e.pointerId);
   drag = null;
 };
 canvas.onpointerup = (e) => {
   releaseFeather();
+  releaseHand();
   touches.delete(e.pointerId);
   let click = drag && !drag.moved;
   drag = null;

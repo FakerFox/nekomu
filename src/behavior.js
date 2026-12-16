@@ -231,6 +231,7 @@ function act(c, mode, seconds = 0) {
   if (mode === 'tease') c.sparPaw = choosePaw(c, 0);
   if (mode === 'bat') c.batPaw = choosePaw(c, localFoot(c, ball.position).x);
   if (c.feather && mode !== 'wand' && mode !== 'flick') endWand(c);
+  if (c.petHand && mode !== 'pet') endHand(c);
   if (
     mode === 'listen' ||
     mode === 'roll' ||
@@ -288,6 +289,7 @@ function free(c) {
 }
 function disconnect(c) {
   endWand(c);
+  endHand(c);
   c.onPerch = null;
   c.knockProp = null;
   if (c === curious) curious = null;
@@ -328,6 +330,8 @@ function addCat(entering) {
   c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
   c.perchWatch = c.perchYaw = c.perchPitch = 0;
   c.nuzzle = 0;
+  c.petHand = null;
+  c.handWeight = c.handPress = c.handGrab = 0;
   resetGaze(c);
   resetVoice(c);
   resetNeeds(c);
@@ -374,6 +378,7 @@ function addCat(entering) {
 function select(c) {
   if (!c) return;
   if (wandCat && c !== wandCat) act(wandCat, 'wait', 1.2);
+  if (handCat && c !== handCat) act(handCat, 'wait', 1.2);
   if (selected?.mode === 'manual') act(selected, 'wait', 1.2);
   selected = c;
   $('name').textContent = c.name;
@@ -940,6 +945,7 @@ function update(dt) {
   stepProps(dt);
   litterStep(dt);
   if (wandCat) updateWand(wandCat, dt);
+  if (handCat) updateHand(handCat, dt);
   tickFur(dt);
 }
 function stepGroup(dt) {

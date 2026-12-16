@@ -78,7 +78,8 @@ function pose(c, dt) {
   let pet = fade('happy', +(mode === 'pet' || mode === 'groomed'), 6),
     eat = fade('bend', mode === 'eat' ? 1 : mode === 'sniff' ? 1.15 : 0);
   const visit = c.partner?.mode === 'tease' ? t - c.partner.since : -1;
-  const wake = sm(0.31, 0.61, visit) * sm(1.39, 0.96, visit);
+  const guard = mode === 'highNap' && c.partner?.mode === 'reachBed' ? defendBed(c) : null;
+  const wake = guard ? guard.wake : restPulse(visit, 0.31, 0.61, 0.96, 1.39);
   const swat = sm(0.53, 0.78, visit) * sm(1.09, 0.81, visit);
   const rest = restFrame(c, age, dt, wake);
   let stretch = fade(
@@ -110,8 +111,7 @@ function pose(c, dt) {
   const scratchCycle = 34 * care + 0.56 * sin(6 * care);
   const stroke = burst * sin(scratchCycle);
   const tap = burst * (0.5 + 0.5 * cos(scratchCycle));
-  let spar = mode === 'spar',
-    action = interaction(c, age),
+  let action = interaction(c, age),
     duel = fade('duel', action?.warn || 0, 14);
   let curiousPose = fade('interested', +(mode === 'punch'), 9),
     D = c.insideStep;
@@ -232,6 +232,10 @@ function pose(c, dt) {
   ]) {
     mixVec(p, spiral(z, 0, i === 1 ? 0.087 : 0.094), curl);
     if (c.place?.route) p.y -= 0.012 * curl;
+    if (guard && i === 2) {
+      p.y += 0.028 * wake;
+      p.x += 0.037 * guard.swat;
+    }
     let yaw = mix((i - 1) * (bend + 0.055 * sin(cyc) * stride * (1 - 0.57 * passing)), z / 0.108, curl);
     yaw += hand * ((i - 1) * 0.19 * scratch + i * 0.06 * wash);
     yaw +=
@@ -276,6 +280,7 @@ function pose(c, dt) {
   if (c.alertUntil > t && !gaze && !watch) goalYaw = cl(ang(yaw(c.p, c.alertPoint) - c.dir), -1.13, 1.13);
   const lead = sm(0.035, 0.32, abs(c.turnError)) * sideWeight;
   goalYaw = mix(goalYaw, cl(c.turnError, -1.22, 1.22), lead);
+  if (mode === 'peek') goalYaw = 0.1 * sin(age * 4);
   if (action || D) goalYaw = action?.gaze ?? 0;
   goalYaw = mix(goalYaw, 0.12 + 0.29 * sm(1.35, 2.63, age) * sm(4.7, 3.5, age), tailShow);
   let look = fade(
@@ -286,7 +291,8 @@ function pose(c, dt) {
   let pitch = fade(
     'pitch',
     (action?.pitch ??
-      (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2)) : watch ? 0.36 : 0.04 + 0.06 * sin(tm * 2.15))) +
+      (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2))
+        : mode === 'peek' ? -0.16 : watch ? 0.36 : 0.04 + 0.06 * sin(tm * 2.15))) +
       0.66 * eat -
       0.25 * pet +
       0.12 * stretch +
@@ -337,7 +343,7 @@ function pose(c, dt) {
       bob * (0.68 + 0.32 * walkLoad) +
       walkLoad * (0.0032 * cos(2 * cyc - 1.7) + 0.001),
   );
-  hp.z += 0.008 * slap;
+  hp.z += (mode === 'reachBed' ? -0.031 : 0.008) * slap;
   const neckTurn = 0.34 * bend + 0.33 * look * lead;
   hp.x += 0.096 * sin(neckTurn);
   hp.z -= 0.115 * (1 - cos(neckTurn));
@@ -374,6 +380,10 @@ function pose(c, dt) {
   mixVec(hp, spiral(0.225, 0.035, 0.084), curl);
   if (c.place?.route) hp.y -= 0.006 * curl;
   hp.y += 0.067 * curl * wake;
+  if (guard) {
+    hp.x = mix(hp.x, 0.079, wake);
+    hp.z = mix(hp.z, 0.052 * cos(guard.turn), wake);
+  }
   hp.x += (c.faceX - c.shoulderX) * sideWeight;
   hp.z -= 0.033 * turnArc ** 2;
   const nuzzle = fade('nuzzle', action?.cheek || 0, 12);
@@ -396,7 +406,7 @@ function pose(c, dt) {
       0.24 * curl,
   );
   if (rest) restHead(rest, chest, hp, headQ);
-  if (wake && curl) headQ.slerp(rot(0.09, 1.83, 0.14), wake * curl);
+  if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
   c.head.copy(hp);
   m[39].compose(hp, headQ, V(0.926, 0.937, 0.956));
   let neckMid = V().lerpVectors(chest, hp, 0.516);
@@ -425,7 +435,7 @@ function pose(c, dt) {
     let s = i ? 1 : -1,
       p = ears[i].position;
     const quiet = 1 - max(rest?.body || 0, 0.8 * tailShow);
-    const focus = rest?.focus[i] || 0;
+    const focus = guard ? -0.31 * wake : rest?.focus[i] || 0;
     const earQ = rot(
       -duel * 0.77 - 0.23 * nuzzle - 0.17 * abs(focus),
       -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * duel) + focus,
@@ -603,7 +613,8 @@ function pose(c, dt) {
     let procedural =
       1 -
       cl(
-        sprint + curl + sit + aim + stretch + eat + duel + bat + curiousPose + ((j && !j.step) || D ? 1 : 0),
+        sprint + curl + sit + aim + stretch + eat + duel + bat + curiousPose +
+          (action?.kind === 'edge' && striking ? raise : 0) + ((j && !j.step) || D ? 1 : 0),
       );
     root.lerp(walkRoot, procedural);
     if (front) {
@@ -630,6 +641,7 @@ function pose(c, dt) {
     }
     ankle.lerp(spiral(front ? 0.102 : -0.135, s * 0.046, 0.04), curl);
     mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079), curl);
+    if (guard && front && s === 1) bedPaw(c, guard, mid, ankle, toe, pawQ);
     // Answer the visitor with the free paw, leaving the other three planted.
     if (front && s === 1 && curl && swat) {
       mid.lerp(V(0.069, 0.065, 0.12), swat * curl);
@@ -646,7 +658,13 @@ function pose(c, dt) {
     }
     let sh = c.paws[l];
     sh.position.set(toe.x, 0.004, toe.z + 0.004);
-    sh.material.opacity = 0.75 * cl(1 - (toe.y - 0.019 - (g.floor ?? 0)) / 0.047);
+    if (J && j.bridge) {
+      // Each planted paw casts its shadow on its own board.
+      const h = (c.p.y - j.from.y) / c.size;
+      const floor = (jumpLeg.toe.y + h > j.height / 2 ? j.height : 0) - h;
+      sh.position.y += floor;
+      sh.material.opacity = 0.65 * sm(0.01, 0, abs(jumpLeg.toe.y - floor));
+    } else sh.material.opacity = 0.75 * cl(1 - (toe.y - 0.019 - (g.floor ?? 0)) / 0.047);
   }
   let base = V(0, 0.019 + 0.221, -0.176).applyMatrix4(m[0]),
     trail = fade('trail', tor, 3.7),

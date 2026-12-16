@@ -71,14 +71,20 @@ function buildShelves() {
       const bracket = group(board, -x, -0.038, side * width * 0.32);
       box(bracket, iron, 0.013, -0.095, 0, 0.026, 0.19, 0.032, 0.004);
       box(bracket, iron, x * 0.71, -0.011, 0, x * 1.42, 0.022, 0.032);
-      line(bracket, iron, [V(0.012, -0.155, 0), V(x * 1.17, -0.012, 0)], 0.012);
+      line(bracket, iron, [V(0.012, -0.155, 0), V(x * 0.78, -0.012, 0)], 0.012);
     }
     if (cap) box(board, sienna, -x + 0.026, 0.051, 0, 0.05, 0.078, width - 0.02, 0.022);
   }
 }
 buildShelves();
 
+function napHeading(route) {
+  // Keep the tucked forepaws near the approach, without turning the
+  // whole sleeper around when another cat appears.
+  return yaw(route.at(-1).top, route.at(-2).top) - (route === wallSteps ? 0.42 : 1.7);
+}
 function highNap(c) {
+  c.heading = c.dir;
   act(c, 'highNap', c.habit.linger ? rn(72, 145) : rn(32, 67));
 }
 function visitSteps(c, route, user = false) {
@@ -87,72 +93,106 @@ function visitSteps(c, route, user = false) {
     if (o.reserved?.route === route) return false;
     if (o.place?.route !== route) continue;
     if (o.mode !== 'highNap' || o.id >= residents()) return false;
-    if (!user && t - o.since < 12) return false;
+    if (!user && (t - o.since < 12 || t < o.quietUntil)) return false;
   }
   return jumpUp(c, route[0]);
 }
 function stepsTick(c, age) {
   if (c.mode === 'highNap') {
-    if (age >= c.timer) drop(c);
+    if (!c.partner && age >= c.timer) drop(c);
     return;
   }
-  if (c.mode === 'climbStep') {
-    if (age < c.timer) return;
-    const { route, level } = c.place;
-    if (level === route.length - 1) {
-      // Turn in place before tucking the head toward the open edge.
-      c.heading = route === wallSteps ? 0.1 : 3.27;
-      if (abs(ang(c.heading - c.dir)) < 0.09) highNap(c);
-      return;
-    }
-    const skip = route === wallSteps && level < 2 && available(route[level + 2]) &&
-      rand() < (c.habit === lively ? 0.72 : 0.25);
-    const nextStep = route[level + (skip ? 2 : 1)];
-    const owner = cats.find((o) => o.place === nextStep);
-    if (!owner) {
-      c.reserved = nextStep;
-      launch(c, nextStep.top, 'up');
-    } else if (owner.mode === 'highNap' && owner.id < residents()) {
-      c.partner = owner;
-      owner.partner = c;
-      for (const cat of [c, owner]) {
-        cat.heading = yaw(cat.p, cat.partner.p);
-        cat.lead = cat === c;
-        cat.sparPaw = choosePaw(cat, 0);
-        act(cat, 'faceOff', 0.8);
-      }
-    }
+  if (c.mode === 'offBalance') {
+    if (age >= c.timer) slipOff(c);
     return;
   }
-  const other = c.partner;
-  if (c.mode === 'faceOff') {
-    if (age > c.timer && [c, other].every((cat) => abs(ang(cat.dir - cat.heading)) < 0.13)) {
-      for (const cat of [c, other]) act(cat, 'spar', 1.92);
-    }
+  if (c.mode === 'reachBed') {
+    if (age >= c.timer) endVisit(c);
     return;
   }
-  if (age < c.timer || !c.lead) return;
-  c.partner = other.partner = null;
-  // A determined napper is more likely to keep the bed or win it back.
-  const wins = rand() < 0.44 + 0.21 * (!!c.habit.linger - !!other.habit.linger);
+  const { route, level } = c.place;
+  const nextStep = route[level + 1];
+  c.heading = nextStep ? yaw(c.p, nextStep.top) : napHeading(route);
+  // Turn through the open side of the pad so the nose clears the wall.
+  if (!nextStep && route === wallSteps && cos(c.dir) < 0) c.heading = PI / 2;
+  if (age < c.timer || abs(ang(c.heading - c.dir)) > 0.1) return;
+  if (!nextStep) return highNap(c);
+
+  const owner = cats.find((o) => o.place === nextStep);
+  if (!owner) {
+    c.reserved = nextStep;
+    launch(c, nextStep.top, 'up');
+  } else if (owner.mode === 'highNap' && owner.id < residents()) {
+    // A look from below doesn't interrupt the nap or even pair the cats.
+    if (c.mode !== 'peek') return act(c, 'peek', rn(0.8, 1.75));
+    if (rand() < (c.habit === lively ? 0.15 : 0.38)) return drop(c);
+    c.partner = owner;
+    owner.partner = c;
+    c.sparPaw = choosePaw(c, 0);
+    c.persistent = rand() < (c.habit === lively ? 0.72 : 0.39);
+    act(c, 'reachBed', c.persistent ? 2.42 : 1.32);
+  }
+}
+
+function endVisit(c) {
+  const owner = c.partner;
+  c.partner = owner.partner = null;
+  owner.quietUntil = t + rn(12, 24);
+  // Usually the visitor backs off. Only a second push can dislodge
+  // the sleeper. Keep its original nap clock and pose if it stays.
   const outcome = rand();
-  if (outcome < 0.16) {
-    slipOff(c);
-    slipOff(other);
-    return;
-  }
-  const loser = wins ? other : c;
-  if (outcome < 0.55) slipOff(loser);
-  else drop(loser);
-  if (wins) act(c, 'climbStep', 0.7);
-  else act(other, 'climbStep', 0.15);
+  if (c.persistent && outcome < (owner.habit.linger ? 0.24 : 0.43)) {
+    if (outcome < 0.1) act(c, 'offBalance', 0.54);
+    else act(c, 'climbStep', 0.78);
+    if (outcome < 0.18) act(owner, 'offBalance', 0.54);
+    else drop(owner);
+  } else if (outcome > (c.persistent ? 0.67 : 0.92)) slipOff(c);
+  else drop(c);
+}
+
+// The cat below leads each exchange. The paw crosses the lip at 0.4 s.
+// Only then does the sleeper lift its chin and sweep one foreleg down.
+function reachAge(c) {
+  const age = t - c.since;
+  return c.persistent && age >= 1.1 ? age - 1.1 : age;
+}
+function ledgeAction(c) {
+  const a = reachAge(c);
+  const lift = restPulse(a, 0.08, 0.29, 0.71, 0.96);
+  const reach = restPulse(a, 0.25, 0.46, 0.63, 0.83);
+  return {
+    paw: c.sparPaw, kind: 'edge', lift, reach, curl: lift - reach,
+    pitch: -0.14, gaze: 0, flinch: restPulse(a, 0.73, 0.87, 0.9, 1.1),
+  };
+}
+function defendBed(c) {
+  const visitor = c.partner;
+  const a = reachAge(visitor);
+  return {
+    turn: ang(yaw(c.p, visitor.p) - c.dir),
+    wake: restPulse(t - visitor.since, 0.4, 0.64, visitor.timer - 0.39, visitor.timer),
+    swat: restPulse(a, 0.56, 0.75, 0.8, 1.04),
+    lift: restPulse(a, 0.54, 0.66, 0.69, 0.84),
+  };
+}
+function bedPaw(c, guard, mid, ankle, toe, pawQ) {
+  const { turn, lift, swat } = guard;
+  const d = cl((range(c.p, c.partner.p) - 0.244 * c.partner.size) / c.size, 0.19, 0.254);
+  const height = cl((c.partner.p.y - c.p.y + 0.30 * c.partner.size) / c.size, 0.06, 0.15);
+  const p = V(sin(turn) * d, height, cos(turn) * d);
+  mid.lerp(V(p.x * 0.47, 0.091, 0.086 + p.z * 0.35), swat);
+  ankle.lerp(V(p.x * 0.81, p.y + 0.034, p.z * 0.85), swat);
+  toe.lerp(p, swat);
+  ankle.y += 0.052 * lift;
+  toe.y += 0.069 * lift;
+  pawQ.slerp(rot(0.47 - 0.54 * lift, turn, 0), swat);
 }
 
 function slipOff(c) {
   const { base } = c.place;
   // Opposite sides of the landing area, even if both lose their footing.
   const target = base.clone();
-  target.z += c.lead ? 0.29 : -0.29;
+  target.z += c.place === c.place.route.at(-1) ? -0.29 : 0.29;
   for (let i = 0; i < 4 && !clear(target, 0.39, c); i++)
     target.x -= Math.sign(base.x) * 0.16;
   launch(c, target, 'slip');

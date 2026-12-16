@@ -110,7 +110,9 @@ let labels = {
   tease: 'ちょっかいを出しています',
   climbStep: '次の段を見上げています',
   highNap: '最上段でお昼寝',
-  faceOff: '寝場所をめぐってにらめっこ',
+  peek: '一段下から様子見',
+  reachBed: '寝場所に前足を伸ばしています',
+  offBalance: 'おっと、足元が…',
 };
 const ahead = (p, a, d) => p.clone().add(V(sin(a) * d, 0, cos(a) * d)),
   yaw = (p, q) => atan2(q.x - p.x, q.z - p.z),
@@ -246,8 +248,8 @@ function cancelPair(c) {
   let o = c.partner;
   if (o) {
     o.partner = c.partner = null;
-    if (o.place?.route && o.place === o.place.route.at(-1)) act(o, 'climbStep', 0.15);
-    else if (o.place?.route) drop(o);
+    if (o.mode === 'highNap') return;
+    if (o.place?.route) drop(o);
     else if (!guardsRest(o)) act(o, 'wait', 0.64);
   }
 }
@@ -331,7 +333,7 @@ function addCat(entering) {
     } else if (id === 4) {
       c.p.copy(lookout.top);
       c.place = lookout;
-      c.heading = c.dir = 3.27;
+      c.heading = c.dir = napHeading(platforms);
       highNap(c);
     } else go(c, choose(c, 2.4, c.dir), 'sprint');
   }
@@ -419,7 +421,7 @@ function finishJump(c) {
     return;
   }
   if (c.place) {
-    if (c.place.route) return act(c, 'climbStep', rn(0.34, 0.77));
+    if (c.place.route) return act(c, 'climbStep', rn(0.16, 0.37));
     act(c, c.place === bedSpot ? 'bedrest' : 'perch', c.place.shelf ? rn(3.6, 7) : rn(1.5, 4.5));
     if (c.place.shelf) {
       if (onPerch) onPerch(c);
@@ -777,7 +779,7 @@ function tick(c, dt) {
       want = min(pace, max(0, dist - stop) * 5.9);
       drive = true;
     }
-  } else if (m === 'climbStep' || m === 'faceOff' || m === 'highNap' || (m === 'spar' && c.place?.route)) {
+  } else if (c.place?.route) {
     stepsTick(c, age);
   } else if (m === 'knock') {
     knockTick(c, age);

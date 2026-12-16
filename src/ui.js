@@ -191,7 +191,14 @@ function status() {
           ? '飛び降り！'
           : 'ジャンプ！';
   if (c.flight?.slip) msg = c.mode === 'air' ? '足を滑らせた！' : 'くるっと着地';
-  if (c.partner && guardsRest(c)) {
+  if (c.flight?.bridge) msg = '最後の段によじ登っています';
+  if (c.mode === 'highNap' && c.partner) {
+    const guard = defendBed(c);
+    if (guard.swat > 0) msg = '寝たまま前足でお断り';
+    else if (guard.wake > 0) msg = '顔を上げて様子見';
+  } else if (c.mode === 'reachBed') {
+    if (reachAge(c) > 0.73) msg = 'おっと、猫パンチ！';
+  } else if (c.partner && guardsRest(c)) {
     if (c.partner.mode === 'tease') msg = '寝たまま前足でお断り';
   } else if (c.partner && c.social === 'tease') {
     msg = coats[c.partner.id][0] + (c.mode === 'meet' ? 'のそばへ' : 'にちょっかい');
@@ -208,7 +215,6 @@ function status() {
         groomed: '毛づくろい',
       }[c.mode] || '遊んでいます');
   if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
-  if (c.partner && c.place?.route) msg = '寝場所をめぐる小競り合い';
   if (c.mode === 'punch')
     msg =
       t - c.since < 0.88
@@ -306,8 +312,11 @@ function view(dt) {
     }
     const route = c.place?.route || c.reserved?.route || c.flight?.route;
     if (route) {
-      focus.lerp(route === wallSteps ? V(-3, 0.96, -0.32) : V(2.82, 0.96, 0.35), c.mode === 'highNap' ? 0 : 0.28);
-      dist = max(dist, (c.mode === 'highNap' ? 1.14 : c.partner ? 2.25 : 2.85) * max(1, 1.08 / aspect));
+      if (c.mode === 'peek') focus.lerp(route.at(-1).top, 0.42);
+      const watching = c.mode === 'peek' || c.partner;
+      const asleep = c.mode === 'highNap' && !watching;
+      if (!asleep && !watching) focus.lerp(route === wallSteps ? V(-3, 0.96, -0.32) : V(2.82, 0.96, 0.35), 0.28);
+      dist = max(dist, (asleep ? 1.14 : watching ? 1.72 : 2.85) * max(1, 1.08 / aspect));
     } else if (c.flight || c.mode === 'climb' || c.mode === 'perch') {
       let spot = c.reserved || c.place;
       if (spot?.shelf && c.mode === 'perch') {
@@ -381,10 +390,11 @@ function view(dt) {
         : 0;
     a.shadow.position.y = 0.004 - h;
     a.shadow.scale.set(1, a.place?.route ? 0.48 : 1, 1);
-    a.shadow.visible = !a.flight || a.mode !== 'air' || a.flight.style === 'pounce';
+    const bridge = a.flight?.bridge && a.flight.ready;
+    a.shadow.visible = !bridge && (!a.flight || a.mode !== 'air' || a.flight.style === 'pounce');
     for (const [l, paw] of a.paws.entries()) {
       paw.visible = !a.flight || a.mode !== 'air';
-      paw.position.y = 0.004 - h + (a.ground?.[l].floor ?? 0);
+      if (!bridge) paw.position.y = 0.004 - h + (a.ground?.[l].floor ?? 0);
     }
   }
   markers.visible = overview;

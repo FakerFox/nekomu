@@ -11,7 +11,19 @@ function prepareJump(c, q, style) {
     pounce = style === 'pounce';
   const shelf = up ? c.reserved?.shelf : c.place?.shelf;
   const high = up && !!shelf;
+  const between = up && !!c.place?.route;
   const dir = yaw(from, q);
+  // The top pad is within reach of the forepaws. Step onto it while
+  // keeping support on the previous board instead of launching again.
+  if (between && h <= 0.18 && D <= 0.5) {
+    c.flight = {
+      from, to: q.clone(), dir, style, route: c.place.route, bridge: true,
+      distance: D / S, height: h / S, ready: false, progress: 0,
+    };
+    c.heading = dir;
+    c.speed = 0;
+    return act(c, 'coil', 0.93);
+  }
   // An oblique jump has a longer path to the shelf lip. Account for
   // this when unweighting the forepaws and folding the trailing feet.
   let rim = from.y > 0.4 ? 0.29 : 0.31;
@@ -19,25 +31,34 @@ function prepareJump(c, q, style) {
   if (down && shelf) rim = shelfDepth / (2 * cos(dir - shelf.rotation.y));
   let strength = up ? cl(h / 0.49, 0.33, 1) : 0;
   let launchY = down ? -0.043 : pounce ? -0.012 : high ? 0.13 : up ? 0.054 + 0.061 * strength : 0.039;
+  if (between) launchY = 0.123;
   if (slip) launchY = 0;
   let touchY = down ? (shelf ? 0.092 : 0.077) : pounce ? 0.022 : up ? 0.043 : 0.046;
+  if (between) touchY = 0.033;
   let top = max(S * launchY, h + S * touchY) + (down ? 0.005 : pounce ? 0.055 : up ? 0.064 : 0.164);
   if (style === 'bound') top += 0.16;
+  if (between) top = h + S * touchY + 0.044;
   let vy = sqrt(19.62 * (top - S * launchY)),
     impact = sqrt(19.62 * (top - h - S * touchY)),
     time = (vy + impact) / 9.81;
   let drive = pounce ? 0.116 : down ? 0.174 : high ? 0.139 : 0.153,
     crouch = pounce ? 0.066 : down ? (shelf ? 0.343 : 0.225) : high ? 0.384 : 0.304;
   if (slip) drive = 0;
+  if (between) {
+    drive = 0.136;
+    crouch = 0.185;
+  }
   let vx = D / (time + drive * 0.5 + 0.052);
   let push = min(down ? 0.163 : 0.137, (vx * drive * 0.5) / S, (D * 0.31) / S),
     brake = min(0.108, (vx * 0.052) / S, (D * 0.24) / S);
   let lead = down ? 0 : pounce ? 0.036 : high ? 0.124 : up ? 0.057 + 0.043 * strength : 0.071;
+  if (between) lead = 0.094;
   let j = (c.flight = {
     from,
     to: q.clone(),
     style,
     route: c.place?.route,
+    between,
     slip,
     dir,
     time,
@@ -69,6 +90,11 @@ function prepareJump(c, q, style) {
   });
   c.heading = j.dir;
   c.speed = 0;
+  if (between) {
+    j.out = -1.12;
+    j.into = 0.31;
+    j.plant = -0.101;
+  }
   if (slip) {
     // No crouch or deliberate takeoff. The body topples sideways, then
     // turns to face the landing while gravity controls the descent.
@@ -100,11 +126,27 @@ function jumpTick(c, dt) {
     }
     let a = t - c.since;
     j.progress = cl(a / c.timer);
+    if (j.bridge) {
+      const u = j.progress;
+      j.off = j.distance * sm(0, 1, u) - 0.033 * hump((u - 0.46) / 0.42);
+      j.chestY = j.height * sm(0.16, 0.43, u);
+      j.hipY = j.height * sm(0.55, 0.82, u);
+      p.copy(ahead(j.from, j.dir, S * j.off));
+      p.y += S * (j.chestY + j.hipY) * 0.5;
+      if (u === 1) {
+        p.copy(j.to);
+        c.place = c.reserved;
+        c.ground = null;
+        finishJump(c);
+      }
+      return;
+    }
     let f = cl((a - j.crouch) / j.drive);
     j.off = j.push * f * f;
     p.copy(ahead(j.from, j.dir, S * j.off));
     // During the push the centre accelerates toward its release velocity.
     let load = j.down ? 0.05 : j.pounce ? 0.077 : 0.092;
+    if (j.between) load = 0.069;
     // Rock back onto the hind feet. The shoulder girdle rises first.
     let lift = j.down ? 0 : j.pounce ? 0.008 : j.up ? 0.021 + 0.018 * j.strength : 0.022;
     let low = j.crouch - j.lead,
@@ -146,6 +188,7 @@ function jumpTick(c, dt) {
     j.runout = j.brake * pow(z, 2.48);
     p.copy(ahead(j.to, j.dir, -S * j.runout));
     let absorb = j.pounce ? 0.074 : j.highDrop ? 0.076 : j.down ? 0.053 : 0.052;
+    if (j.between) absorb = 0.041;
     let sinkTime = j.highDrop ? 0.083 : j.down ? 0.095 : 0.127;
     let v = cl(age / sinkTime);
     p.y = j.to.y + S * (mix(j.touchY, -absorb, 1 - (1 - v) ** 2) + absorb * sm(sinkTime, 0.336, age));
@@ -156,6 +199,22 @@ function jumpTick(c, dt) {
     }
   }
 }
+// Each limb first steps to the leading edge of its board. The two forepaws
+// support the chest before either hind foot crosses to the higher board.
+function bridgePaw(j, l) {
+  const u = j.progress, front = l < 2, right = l % 2;
+  const toe = j.stance[l].clone(), end = neutral(l);
+  const across = front ? 0.03 + right * 0.21 : 0.467 + right * 0.133;
+  const forward = front ? 0.49 + right * 0.22 : 0.02 + right * 0.21;
+  const a = cl((u - across) / (front ? 0.205 : 0.275));
+  const b = cl((u - forward) / 0.205);
+  const edge = front ? j.distance - (right ? 0.061 : 0.116) : right ? 0.112 : 0.046;
+  const first = front ? a : b, second = front ? b : a;
+  toe.z = mix(mix(toe.z, edge, sm(0, 1, first)), j.distance + end.z, sm(front ? 0 : 0.15, 1, second)) - j.off;
+  toe.x = mix(toe.x, end.x, sm(0, 1, first));
+  toe.y = j.height * sm(0, 0.54, a) + 0.042 * hump(a) + 0.029 * hump(b) - (j.chestY + j.hipY) / 2;
+  return { toe, roll: 0.54 * hump(a) + 0.31 * hump(b) };
+}
 function leapFrame(c) {
   let j = c.flight;
   if (!j?.ready || j.step) return null;
@@ -163,6 +222,17 @@ function leapFrame(c) {
     bend = c.mode === 'coil',
     air = c.mode === 'air',
     land = c.mode === 'land';
+  if (j.bridge) {
+    const tilt = (j.chestY - j.hipY) / 2;
+    const span = sqrt(0.122 ** 2 - tilt ** 2);
+    const front = V(0, 0.214 + tilt, span - 0.007);
+    const rear = V(0, 0.221 - tilt, -span - 0.007);
+    return {
+      j, age, bend, air, land, front, rear, hp: front.clone().add(V(0, 0.065, 0.102)),
+      pitch: 0.04 + 0.15 * hump(j.progress), blend: sm(0, 0.1, j.progress) * sm(1, 0.9, j.progress),
+      fly: 0, push: 0, compress: 0, arch: 0.012,
+    };
+  }
   let load = bend ? sm(0, j.crouch - j.lead, age) : 1,
     drive = bend ? cl((age - j.crouch) / j.drive) : 1;
   let fly = air ? j.progress : land ? 1 : 0;
@@ -179,6 +249,7 @@ function leapFrame(c) {
     : air
       ? mix(j.out, j.into, fly * (0.84 + 0.16 * fly))
       : mix(j.into + (j.down ? -0.033 : 0.093) * hump(age / 0.129), 0.03, recover);
+  if (j.between && air) angle = mix(j.out, j.into, sm(0, 0.93, fly));
   if (land && j.down) angle = mix(angle, 0.19, sm(0.018, 0.144, age) * (1 - sm(0.144, 0.267, age)));
   let push = sm(0, 0.97, drive) * (1 - sm(0.03, 0.73, fly));
   let compress = land ? hump(age / 0.228) : load * (1 - sm(0, 0.75, drive));
@@ -189,18 +260,30 @@ function leapFrame(c) {
     z = cos(angle) * len;
   let rear = V(0, center + y, -0.007 - z),
     front = V(0, center - y, -0.007 + z);
+  if (j.between) {
+    const tuck = load * (1 - sm(0, 0.39, fly));
+    const rock = 0.055 * tuck;
+    rear.z -= rock;
+    front.z -= rock;
+  }
   // Only the rear limbs are still loaded near the end of the drive.
   if (bend) {
     rear.y -= (j.down ? 0.034 : j.pounce ? 0.01 : 0) * hump(drive);
     front.y += 0.012 * hump(drive);
   }
-  let headSlope = cl(angle * 0.56, -0.32, 0.43);
+  let headSlope = j.between ? angle * 0.81 : cl(angle * 0.56, -0.32, 0.43);
   let hp = front.clone().add(V(0, 0.045 - 0.107 * sin(headSlope), 0.113 * cos(headSlope)));
   hp.y = max(hp.y, (land ? 0.115 : 0.086) - (c.p.y - (land || (air && j.down) ? j.to.y : j.from.y)) / c.size);
   let pitch = j.down ? 0.41 : mix(j.up ? -0.16 - 0.2 * j.strength : 0.03, 0.22, sm(0, 0.72, fly));
   if (j.high) pitch -= 0.22 * (1 - sm(0.05, 0.53, fly));
   if (j.highDrop && bend) pitch += 0.24 * load * (1 - drive);
   if (land) pitch = mix(pitch, 0.036, sm(0, 0.154, age));
+  if (land && j.between) {
+    // Draw the chin back as the shoulders sink. On the penultimate
+    // step the next pad is already at muzzle height.
+    hp.z -= 0.022 * hump(age / 0.32);
+    pitch -= 0.19 * sm(0.046, 0.19, age);
+  }
   let blend = bend ? sm(0, j.pounce ? 0.045 : 0.098, age) : 1 - recover;
   if (j.slip && air) blend *= sm(0, 0.21, fly);
   return {
@@ -239,13 +322,13 @@ function leapLeg(c, l, J) {
     hock = 0;
   // Air time zero is the instant the hind toes let go. The forepaws
   // unweight before the drive, flex under the chin, then unfold in flight.
-  let elapsed = bend ? age - j.crouch - j.drive : air ? age : j.time + age;
   let lag = s > 0 ? 0.014 : 0;
-  let landZ = front ? (pounce ? 0.169 : down ? 0.148 : 0.128) - s * 0.009 : -0.105 + s * 0.008;
+  let landZ = front ? (pounce ? 0.169 : down ? 0.148 : j.between ? 0.106 : 0.128) - s * 0.009 : -0.105 + s * 0.008;
   let late = front ? lag : (down ? 0.119 : pounce ? 0.072 : 0.103) + lag;
-  let liftAt = j.crouch - j.lead;
-  if (front && !down && !land) {
-    let arm = elapsed - lag,
+  if (j.bridge) {
+    ({ toe, roll } = bridgePaw(j, l));
+  } else if (front && !down && !land) {
+    let arm = (bend ? age - j.crouch - j.drive : age) - lag,
       flexTime = j.lead + j.drive;
     let released = sm(-flexTime, -j.drive * 0.66, arm);
     let [dz, dy, k, r] = spline(arm, [
@@ -260,8 +343,17 @@ function leapLeg(c, l, J) {
     ]);
     // Aim from the moving shoulder. Ease toward a fixed spot on the
     // surface once the front legs rotate down past the apex.
-    let meet = sm(0.79, 1, fly);
+    let meet = sm(j.between ? 0.62 : 0.79, 1, fly);
     let start = j.stance[l];
+    if (j.between) {
+      // Flex the wrists under the chin and unfold above the edge.
+      // The first part of this jump is mostly vertical.
+      const extend = sm(0, 0.39, fly);
+      dz = min(dz, mix(0.095, 0.144, extend));
+      dy -= 0.027 + 0.068 * sm(0.19, 0.4, fly) * (1 - sm(0.44, 0.67, fly));
+      k = max(k, (1 - extend) * released);
+      r += 0.52 * (1 - extend) * released;
+    }
     toe.x = mix(start.x, s * (0.04 + 0.012 * hump(fly)), released);
     toe.z = mix(start.z - j.off, J.front.z + dz, released);
     toe.y = mix(floorY + start.y * (1 - sm(0, 0.074, age)), J.front.y + dy - 0.019, released);
@@ -275,6 +367,7 @@ function leapLeg(c, l, J) {
     roll = r * released * (1 - meet);
   } else if (bend) {
     let start = j.stance[l];
+    let liftAt = j.crouch - j.lead;
     // Place the hind feet one after the other, then hold world-space
     // contact through hip extension and the final ankle push.
     let f = cl((age - lag * (pounce ? 0.85 : 4)) / max(0.027, liftAt * 0.57));
@@ -315,6 +408,12 @@ function leapLeg(c, l, J) {
       ]);
       toe.z = z;
       toe.y = h;
+      if (j.between) {
+        // Extend behind the hip on release before drawing the feet
+        // forward. A long-jump kick here folds the hock into the rump.
+        toe.z += 0.094 * sm(0, 0.18, u) * (1 - sm(0.24, 0.88, u));
+        toe.y -= 0.058 * sm(0, 0.24, u) * (1 - sm(0.32, 0.72, u));
+      }
       roll = r;
       if (down) {
         // Keep the folded hind paws clear of the edge until they pass it.

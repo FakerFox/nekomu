@@ -134,6 +134,36 @@ function stretchTail(st, angle, yaw, tm, f) {
     yaw: mix(yaw, 0.16 * sin(tm * 2.4 - 2.6 * f), lift * 0.75),
   };
 }
+function poseEyes(m, width, closed, yaw, pitch, squint) {
+  // As the pupil widens, leave enough iris between it and the corners
+  // even at the extremes of a sideways glance.
+  const travel = 1 - 0.69 * sm(0.76, 1.38, width),
+    dx = 0.0075 * cl(yaw, -0.24, 0.24),
+    dy = -0.0035 * cl(pitch, -0.2, 0.2),
+    pupilScale = width > 1 ? mix(1, width, 0.62) : width,
+    lidScale = max(sm(0.61, 0.76, closed), squint * 0.85, 0.00001),
+    lidLift = 0.0032 * squint * (1 - sm(0.68, 0.85, closed));
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1, p = eyes[i].position;
+    pivot(
+      m[42 + i],
+      p,
+      p.clone().add(V(0, 0, -0.009 * sm(0.7, 0.8, closed))),
+      rot(),
+      V(1, max(0.002, 1 - closed * 1.12), 1),
+    ).premultiply(m[39]);
+    // Gaze shifts the pupil within the opening, leaving the corners in place.
+    m[48 + i]
+      .makeTranslation((dx - s * 0.00146) * travel, dy * travel, 0)
+      .scale(V(pupilScale, 1, 1))
+      .multiply(eyeInverse[i])
+      .premultiply(eyes[i].matrix)
+      .premultiply(m[42 + i]);
+    pivot(m[44 + i], p, p.clone().add(V(0, lidLift, 0)), rot(), V(1, 1, 1).multiplyScalar(lidScale)).premultiply(
+      m[39],
+    );
+  }
+}
 function pose(c, dt) {
   let { m, mode, phase, turn, flight: j } = c,
     age = t - c.since,
@@ -614,6 +644,7 @@ function pose(c, dt) {
     rb?.closed || 0,
     gx.closed,
   );
+  poseEyes(m, c.pupilWidth, closed, gx.eyeYaw + (pw?.eyeYaw || 0), gx.eyePitch + (pw?.eyePitch || 0), gx.lidSquint);
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
       p = ears[i].position;
@@ -637,21 +668,6 @@ function pose(c, dt) {
     );
     if (rest) restEar(i, m[39], earQ);
     pivot(m[40 + i], p, p, earQ).premultiply(m[39]);
-    p = eyes[i].position;
-    pivot(
-      m[42 + i],
-      p,
-      p.clone().add(V(0, 0, -0.015 * sm(0.71, 0.88, closed))),
-      rot(gx.eyePitch + (pw ? pw.eyePitch : 0), gx.eyeYaw + (pw ? pw.eyeYaw : 0), 0),
-      V(1, max(0.002, 1 - closed * 1.12), 1),
-    ).premultiply(m[39]);
-    // Scale only the black pupil in the eye's tilted local coordinates.
-    m[48 + i].copy(m[42 + i]).multiply(eyes[i].matrix).scale(V(c.pupilWidth, 1, 1)).multiply(eyeInverse[i]);
-    const lidScale = max(cl((closed - 0.71) * 5, 0.00001, 1), gx.lidSquint * 0.85);
-    const lidLift = 0.0032 * gx.lidSquint * (1 - sm(0.68, 0.85, closed));
-    pivot(m[44 + i], p, p.clone().add(V(0, lidLift, 0)), rot(), V(1, 1, 1).multiplyScalar(lidScale)).premultiply(
-      m[39],
-    );
   }
   let lickAmount = cl((wash + groom) * sm(0.09, 0.86, lick) + eat * 0.35);
   const flehmenMouth = gx.flehmen * 0.42;

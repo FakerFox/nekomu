@@ -1,17 +1,34 @@
 const head = new T.Group(),
   wave = (v) => sm(0.22, 0.87, cos(v));
-function facePaint({ x, y, z }, u) {
+const eyeX = 0.0238,
+  eyeY = 0.002;
+function facePaint({ x, y, z }) {
   let a = abs(x),
-    e = hypot((a - 0.026) / 0.017, (y - 0.0045) / 0.013);
+    e = hypot((a - eyeX) / 0.015, (y - eyeY - (a - eyeX) * 0.12) / 0.0115);
   let white = sm(-0.016, -0.029, y + 0.42 * a - 0.014 * sm(0.03, 0.066, z)) * sm(-0.034, 0.022, z);
-  white = max(white, sm(0.013, 0.004, a + y * 0.44 + 0.001 * sin(y * 340)) * sm(0.032, 0.046, z));
-  let brow = sm(0.01, 0.024, y) * wave(a * 390 + sin(y * 140) * 0.69 + sin(z * 230) * 0.24 + 2.6);
+  white = max(white, sm(0.011, 0.003, a + y * 0.4 + 0.001 * sin(y * 340)) * sm(0.032, 0.046, z));
+  let brow = sm(0.009, 0.022, y) * wave(a * 390 + sin(y * 140) * 0.69 + sin(z * 230) * 0.24 + 2.6);
   let cheek = sm(0.029, 0.046, a) * sm(0.024, 0.004, y) * wave(y * 402 + z * 99 + sin(z * 120) * 0.48);
   let eyeliner =
-    sm(0.003, 0.007, y) * sm(0.027, 0.038, a) * sm(0.006, 0, abs(y - 0.009 - (a - 0.037) * 0.54));
-  let c = ginger(0.84 * brow + 0.85 * cheek + eyeliner, white, sm(0.025, -0.026, y) * 0.65);
-  if (z > 0.023) c.lerp(ivory, 0.72 * sm(1.64, 1.07, e)).lerp(C(0xbd7840), 0.22 * sm(1.06, 0.76, e));
+    sm(0.003, 0.007, y) * sm(0.027, 0.038, a) * sm(0.006, 0, abs(y - 0.007 - (a - 0.037) * 0.54));
+  if (z > 0.03) {
+    white = max(white, sm(1.32, 0.77, hypot((a - 0.01) / 0.019, (y + 0.027) / 0.015)));
+  }
+  let c = ginger(0.86 * brow + 0.85 * cheek + eyeliner, white, sm(0.025, -0.026, y) * 0.65);
+  if (z > 0.023) {
+    c.lerp(ivory, 0.37 * sm(1.43, 1.02, e));
+    c.lerp(C(0x85452b), 0.1 * sm(1.12, 0.94, e));
+  }
   return c;
+}
+
+// The bridge, whisker pads and chin share the head surface. Sample that
+// same profile for the lip seam and whisker roots, including in side views.
+function muzzleDepth(a, y) {
+  const bridge = sm(0.017, -0.021, y) * sm(0.021, 0.002, a);
+  const pad = sm(1.32, 0, hypot((a - 0.011) / 0.021, (y + 0.025) / 0.016));
+  const chin = sm(1.1, 0, hypot(a / 0.025, (y + 0.039) / 0.014));
+  return 0.056 - 8 * a * a + 0.0085 * bridge + 0.0135 * pad + 0.0085 * chin - 0.006 * sm(-0.028, -0.045, y);
 }
 fur(
   head,
@@ -20,64 +37,99 @@ fur(
     [-0.054, 0, 0, 0.022],
     [-0.053, 0.009, 0.013, 0.022],
     [-0.049, 0.033, 0.036, 0.014],
-    [-0.037, 0.05, 0.05, 0.008],
-    [-0.019, 0.06, 0.056, 0.001],
-    [0, 0.061, 0.055, 0],
+    [-0.037, 0.052, 0.05, 0.008],
+    [-0.019, 0.064, 0.056, 0.001],
+    [0, 0.064, 0.055, 0],
     [0.021, 0.06, 0.052, -0.003],
     [0.038, 0.05, 0.045, -0.007],
     [0.051, 0.031, 0.031, -0.01],
     [0.056, 0, 0, -0.011],
   ],
   facePaint,
-  19900,
+  24700,
   0.0078,
   'face',
-  112,
-  81,
-  (q, u) => {
-    let a = abs(q.x);
-    q.z +=
-      sm(0.018, 0.05, q.z) *
-      (0.016 * sm(0.026, 0, a) * sm(0.018, -0.02, q.y) - 0.004 * sm(0.019, 0, hypot(a - 0.026, q.y - 0.005)));
+  144,
+  90,
+  (q) => {
+    const a = abs(q.x), y = q.y;
+    const muzzle = sm(0.024, 0.045, q.z) * sm(0.04, 0.026, a) * sm(0.013, -0.009, y) * sm(-0.053, -0.046, y);
+    q.z = mix(q.z, muzzleDepth(a, y), muzzle);
+    q.z -= 0.00165 * sm(0.02, 0.04, q.z) * sm(0.017, 0, hypot(a - eyeX, y - eyeY));
   },
 );
-const irisMap = texture(512, (g, n) => {
-  g.translate(256, 256);
-  let gr = g.createRadialGradient(0, 0, 0, 0, 0, 256);
-  for (let [s, c] of [
-    [0, '#241e16'],
-    [0.43, '#a88242'],
-    [0.64, '#d4ba69'],
-    [0.82, '#97a054'],
-    [0.96, '#495232'],
-    [1, '#241b17'],
-  ])
-    gr.addColorStop(s, c);
-  g.fillStyle = gr;
-  g.fillRect(-256, -256, n, n);
-  for (let i = 0; i < 2300; i++) {
-    g.rotate(rand() * TAU);
-    g.strokeStyle = rand() > 0.5 ? '#472c1460' : '#fff6c85c';
-    g.lineWidth = rn(0.3, 2.3);
-    g.beginPath();
-    g.moveTo(0, rn(90, 219));
-    g.lineTo(rn(-5, 5), rn(175, 252));
-    g.stroke();
-  }
-  gr = g.createLinearGradient(0, -256, 0, 234);
-  gr.addColorStop(0, '#1f120df5');
-  gr.addColorStop(0.64, '#1f120d00');
-  g.fillStyle = gr;
-  g.fillRect(-256, -256, n, n);
-});
 const eyes = [],
-  pupils = [],
   lids = [],
   ears = [],
   ink = mat(0x301c17),
-  white = mat(0xfff8ec),
+  lip = mat(0x643a31),
   shine = new T.MeshBasicMaterial({ color: 0xffffff }),
   whisker = new T.MeshBasicMaterial({ color: 0xfff9e5, transparent: true, opacity: 0.76 });
+
+// Rings from the pupil to the lid form a single cornea. Only the inner
+// rings move with the pupil, so dilation cannot expose a gap or a second edge.
+function makeEye(s) {
+  const eye = group(head, s * eyeX, eyeY, 0.04965);
+  eye.rotation.y = s * 0.455;
+  eye.scale.y = 0.915;
+  eyes.push(eye);
+  const rings = [
+    // horizontal radius, vertical radius, depth, colour
+    [0, 0, 0.0037, 0x0c0e14],
+    [0.0046, 0.0047, 0.0032, 0x0b0d12],
+    [0.00787, 0.00769, 0.00255, 0x100f14],
+    [0.00807, 0.00785, 0.0025, 0x806436],
+    [0.00825, 0.008, 0.00245, 0xefcd71],
+    [0.0133, 0.01045, 0.00145, 0xadb968],
+    [0.01368, 0.0107, 0.0012, 0x687951],
+    [0.01395, 0.01099, 0.00095, 0x37422b],
+    [0.01415, 0.0112, 0.0009, 0x261614],
+    [0.01493, 0.0119, 0.00035, 0x301c19],
+    [0.01545, 0.01233, -0.002, 0x492625],
+  ];
+  const pupilRings = 5,
+    segments = 96,
+    lens = new T.RingGeometry(0, 1, segments, rings.length - 1),
+    colors = [];
+  for (let [i, [rx, ry, z, tint]] of rings.entries()) {
+    // The lower lid stays round while the upper lid tapers towards both corners.
+    const pupil = i < pupilRings;
+    for (let j = 0; j <= segments; j++) {
+      const angle = (j * TAU) / segments,
+        x = cos(angle),
+        y = sin(angle),
+        h = pupil ? y : y * (1 - (y > 0 ? 0.16 : 0.04) * x * x) + s * x * 0.1;
+      const k = i * (segments + 1) + j;
+      lens.attributes.position.setXYZ(k, rx * x, ry * h, z - (pupil ? 0 : 0.00043 * x * x + 0.00125 * y));
+      const c = C(tint);
+      if (i >= 3 && i <= 7) {
+        const fiber = 1 + 0.09 * sin(angle * 43) + 0.06 * sin(angle * 29 + i);
+        c.multiplyScalar(fiber * (1.17 - 1.12 * sm(-0.68, 0.93, y)));
+      }
+      if (i <= 6) c.lerp(C(0x6c8fb1), 0.21 * sm(-0.001, 0.005, ry * h) * sm(0.0105, 0.006, ry * h));
+      colors.push(c.r, c.g, c.b);
+    }
+  }
+  attr(lens, 'color', colors);
+  lens.computeVertexNormals();
+  lens.userData.pupilCount = pupilRings * (segments + 1);
+  mesh(eye, lens, ink);
+  oval(eye, shine, -0.00365, 0.00455, 0.00326, 0.00205, 0.0019, 0.00052, false);
+  oval(eye, shine, -0.0007, 0.0053, 0.00335, 0.0007, 0.00074, 0.00024, false);
+  const lid = line(
+    eye,
+    ink,
+    [
+      V(-s * 0.014, -0.0014, 0.0008),
+      V(-s * 0.007, 0.0004, 0.0022),
+      V(0, 0.0012, 0.0027),
+      V(s * 0.007, 0.001, 0.0022),
+      V(s * 0.014, 0.0001, 0.0007),
+    ],
+    0.00064,
+  );
+  lids.push(lid);
+}
 for (let s of [-1, 1]) {
   let ear = group(head, s * 0.042, 0.028, -0.009);
   ears.push(ear);
@@ -107,76 +159,25 @@ for (let s of [-1, 1]) {
     30,
     (q, u, t) => (q.z -= 0.016 * sm(0.14, 0.98, cos(u)) * sin(t * PI)),
   );
-  let eye = group(head, s * 0.026, 0.004, 0.0475);
-  eye.rotation.order = 'YXZ';
-  eye.rotation.y = s * 0.425;
-  eye.rotation.z = s * 0.156;
-  eyes.push(eye);
-  lids.push(
-    line(
-      head,
-      ink,
-      [V(s * 0.012, 0.002, 0.056), V(s * 0.025, 0.003, 0.055), V(s * 0.04, 0.005, 0.045)],
-      0.00085,
-    ),
-  );
-  oval(eye, ink, 0, 0, -0.0008, 0.01532, 0.01165, 0.0059);
-  let lens = new T.RingGeometry(0.00001, 1, 48, 10),
-    lp = lens.attributes.position;
-  for (let j = 0; j < lp.count; j++) {
-    let x = lp.getX(j),
-      y = lp.getY(j);
-    lp.setXYZ(j, x, y * (1 - 0.24 * x * x), 0.0035 * (1 - x * x - y * y));
-  }
-  let iris = mesh(eye, lens, new T.MeshBasicMaterial({ map: irisMap }), 0, -0.00035, 0.0034, false);
-  iris.scale.set(0.0139, 0.01015, 1);
-  pupils.push(oval(eye, mat(0x0a0c0c, { roughness: 0.18 }), 0, 0.00035, 0.00488, 0.00725, 0.01065, 0.00266, false));
-  oval(eye, shine, -0.0044, 0.0049, 0.00742, 0.0023, 0.0018, 0.0005, false);
-  oval(eye, shine, -0.0011, 0.0048, 0.00743, 0.00065, 0.00093, 0.0003, false);
-  oval(
-    eye,
-    new T.MeshBasicMaterial({ color: 0xf9efd2 }),
-    0.007,
-    -0.006,
-    0.00618,
-    0.00075,
-    0.00075,
-    0.00035,
-    false,
-  );
-  let cheek = group(head, s * 0.012, -0.024, 0.055);
-  fur(
-    cheek,
-    [
-      [-0.014, 0.001, 0.001],
-      [-0.011, 0.013, 0.012],
-      [-0.004, 0.018, 0.016],
-      [0.005, 0.017, 0.015],
-      [0.012, 0.008, 0.009],
-      [0.013, 0, 0],
-    ],
-    () => ivory.clone(),
-    2400,
-    0.003,
-    'face',
-    32,
-    18,
-  );
+  makeEye(s);
+  const onPad = (a, y) => V(s * a, y, muzzleDepth(a, y) + 0.00025);
   for (let j = 0; j < 11; j++) {
-    let a = rn(0.01, 0.026),
-      y = -0.02 - j * 0.0011,
-      z = 0.072 - (a - 0.01) * 0.35;
-    oval(head, 0x91634c, s * a, y, z, 0.00065, 0.00054, 0.00055, false);
+    const row = Math.floor(j / 3), col = j % 3;
+    const a = 0.0106 + col * 0.0052 + 0.0014 * (row % 2) + rn(-0.0006, 0.0006),
+      y = -0.0204 - row * 0.0028 + 0.00115 * col + rn(-0.00025, 0.00025),
+      root = onPad(a, y);
+    oval(head, 0xb2876a, root.x, root.y, root.z, 0.00059, 0.00043, 0.0004, false);
+    const lift = (3.3 - row * 3 + col) * 0.0028 + rn(-0.001, 0.001);
     line(
       head,
       whisker,
       [
-        V(s * a, y, z),
-        V(s * 0.043, y + 0.005 - j * 0.001, 0.077),
-        V(s * 0.079, y + 0.011 - j * 0.0025, 0.07),
-        V(s * rn(0.095, 0.128), y + 0.01 - j * 0.0045, rn(0.026, 0.067)),
+        root,
+        V(s * 0.04, y + lift * 0.31, 0.078 - col * 0.0025),
+        V(s * 0.079, y + lift, 0.072 - col * 0.003),
+        V(s * rn(0.098, 0.119), y + 1.7 * lift - 0.01, rn(0.045, 0.063) - col * 0.005),
       ],
-      rn(0.000095, 0.000211),
+      rn(0.000085, 0.000148),
     );
   }
   for (let j = 0; j < 4; j++)
@@ -184,42 +185,50 @@ for (let s of [-1, 1]) {
       head,
       whisker,
       [
-        V(s * 0.024, 0.024, 0.037),
-        V(s * 0.041, 0.039, 0.048),
-        V(s * (0.055 + j * 0.01), 0.069 - j * 0.009, 0.043),
+        V(s * (0.023 + j * 0.002), 0.024, 0.034),
+        V(s * (0.031 + j * 0.004), 0.037 - j * 0.0015, 0.047),
+        V(s * (0.044 + j * 0.009), 0.067 - j * 0.007, 0.036),
       ],
-      0.00012,
+      0.000088,
     );
   line(
     head,
-    ink,
+    lip,
     [
-      V(0, -0.032, 0.073),
-      V(s * 0.007, -0.035, 0.0718),
-      V(s * 0.014, -0.035, 0.069),
-      V(s * 0.021, -0.033, 0.0656),
+      onPad(0, -0.0295),
+      onPad(0.004, -0.0315),
+      onPad(0.009, -0.0325),
+      onPad(0.013, -0.0318),
+      onPad(0.017, -0.0307),
     ],
-    0.00049,
+    0.00042,
   );
 }
-oval(head, white, 0, -0.039, 0.049, 0.019, 0.012, 0.016);
-let pink = mat(0xe88a82, { roughness: 0.5 });
 const nose = fur(
   head,
   [
-    [-0.022, 0.001, 0.001, 0.074],
-    [-0.018, 0.006, 0.003, 0.074],
-    [-0.014, 0.009, 0.003, 0.073],
-    [-0.012, 0.005, 0.002, 0.072],
-    [-0.011, 0, 0, 0.072],
+    [-0.023, 0, 0, 0.073],
+    [-0.021, 0.003, 0.0022, 0.073],
+    [-0.017, 0.0078, 0.0038, 0.0715],
+    [-0.014, 0.0083, 0.0036, 0.07],
+    [-0.0126, 0.004, 0.0025, 0.069],
+    [-0.012, 0, 0, 0.068],
   ],
-  () => C(0xe4857b),
+  (q) => C(0xf39791).lerp(C(0x9b4545), 0.54 * sm(-0.014, -0.022, q.y)),
   0,
   0,
   'y',
-  32,
-  12,
+  40,
+  18,
 );
 for (let s of [-1, 1])
-  oval(head, 0x622e28, s * 0.0054, -0.0167, 0.076, 0.002, 0.00092, 0.00075, false).rotation.z = s * 0.43;
-line(head, ink, [V(0, -0.021, 0.074), V(0, -0.026, 0.073), V(0, -0.033, 0.072)], 0.00065);
+  oval(head, 0x6f3530, s * 0.00535, -0.0178, 0.0743, 0.0018, 0.0008, 0.00062, false).rotation.z = s * 0.53;
+line(
+  head,
+  lip,
+  [-0.022, -0.025, -0.028, -0.0295].map((y) => V(0, y, muzzleDepth(0, y) + 0.00025)),
+  0.00038,
+);
+
+// Keep face detail independent of the original coat and room random sequence.
+seed = 3163022840;

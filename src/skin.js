@@ -17,8 +17,7 @@ function collectFace(low, tufts) {
     let eye = eyes.indexOf(part),
       lid = lids.indexOf(o),
       ear = ears.indexOf(part);
-    let bone = o === tongue ? 46 : eye >= 0 ? 42 + eye : lid >= 0 ? 44 + lid : ear >= 0 ? 40 + ear : 39;
-    if (eye >= 0 && o === pupils[eye]) bone = 48 + eye;
+    let bone = o === tongue ? 46 : lid >= 0 ? 44 + lid : eye >= 0 ? 42 + eye : ear >= 0 ? 40 + ear : 39;
     let coloured = (o.material === coat || tufts) && o !== nose;
     let g = o.geometry;
     if (low && g === sph && o.scale.x < 0.0015) return;
@@ -38,16 +37,10 @@ function collectFace(low, tufts) {
       nr.push(a.x, a.y, a.z);
       if (colour) c.fromBufferAttribute(colour, j);
       else c.copy(o.material.color);
-      if (o.material.map === irisMap) {
-        let r = hypot(P.getX(j), P.getY(j));
-        c.setHex(0xe2cf78)
-          .lerp(C(0x526745), sm(0.54, 1, r))
-          .multiplyScalar((1 - P.getY(j) * 0.54) * rn(0.86, 1.13));
-      }
       if (o.material === shine) c.multiplyScalar(2.6);
       if (!coloured) c.r = -c.r - 0.0001;
       col.push(c.r, c.g, c.b);
-      ii.push(bone, 0, 0, 0);
+      ii.push(j < g.userData.pupilCount ? 48 + eye : bone, 0, 0, 0);
       ww.push(1, 0, 0, 0);
     }
     if (g.index) for (let k of g.index.array) idx.push(i0 + k);
@@ -65,6 +58,7 @@ const nearBody = bodyMesh(0.004),
   tailShape = makeTail();
 const modelHigh = mergeGeometries([nearBody, collectFace(false, false), tailShape]),
   modelLow = mergeGeometries([farBody, collectFace(true, false), tailShape]);
+seed = 1602923462; // Original start of the body hair sequence, independent of eye colours.
 const bodyHair = hairMesh(nearBody, 62500), hairSeed = seed;
 const fuzz = mergeGeometries([bodyHair, collectFace(false, true), hairMesh(tailShape, 6400, true)]);
 seed = hairSeed; // Additional guard hairs must not change the room layout.

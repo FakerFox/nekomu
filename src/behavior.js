@@ -311,7 +311,8 @@ function choose(c, d, a = c.dir, r = 0.35) {
 }
 function newCat(id, profile = pets[id]) {
   const c = makeRig(id);
-  setCoat(c, profile.coat);
+  setCoat(c, profile.coat, profile.marking);
+  setCollar(c, profile.collar, profile.bell);
   // Keep the original five cats' builds. Each cat draws its own size,
   // pace and motion offset independently of the room clock and arrival order.
   let state = [352848, 2878479379, 1108528689, 1249833977, 3210716827][id] ?? Math.imul(id + 1, 0x9e3779b9);
@@ -580,7 +581,7 @@ function showIdentity(c) {
   $('name').textContent = c.name;
   $('sexMark').textContent = c.sex === 'オス' ? '♂' : '♀';
   $('sexMark').setAttribute('aria-label', c.sex);
-  $('editCats').firstElementChild.replaceWith(catBadge(c.coat));
+  $('editCats').firstElementChild.replaceWith(catBadge(c.coat, c));
   $('editCats').setAttribute('aria-label', 'うちの猫　' + c.name + '（' + c.sex + '）');
 }
 function available(spot) {

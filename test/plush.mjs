@@ -31,6 +31,7 @@ export function checkPlush() {
   const toy = plushPool.find((p) => p.root.visible && p.kind === 'bunny');
   check(toy && !c.plush && !o.plush, 'toy was handed directly instead of falling');
   const [headPart, bodyPart] = toy.model.children;
+  check(plushStyle(toy.outfit), 'missing outfit on new toy');
   check(toy.root.position.y > 2.0, 'toy did not fall from the sky');
   until(() => !toy.falling);
   check(toy.root.position.y === toy.height, 'toy did not settle');
@@ -54,6 +55,7 @@ export function checkPlush() {
   const other = rival.plush;
   check(stretch > 1.15 && finder.mode === 'plushRecoil' && !rival.partner && !finder.partner, 'missing pull or release');
   check(toy.side === -1 && other.side === 1 && other.model === bodyPart, 'wrong torn ends');
+  check(other.outfit === toy.outfit && headPart.userData.outfit === toy.outfit, 'wrong outfit on torn ends');
   check(headPart.getObjectByName('stuffing').visible && bodyPart.getObjectByName('stuffing').visible, 'hidden filling');
   check(cottonPuffs.some((p) => p.visible), 'no puff at the seam');
   until(() => finder.mode !== 'plushRecoil');

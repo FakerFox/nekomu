@@ -4,25 +4,28 @@ const plushRoom = group(), plushModels = new Map(), plushPool = [];
 const plushNames = { bear: 'くま', bunny: 'うさぎ', fish: 'さかな' };
 const plushCream = cloth(0xfff4da), plushInk = mat(0x35212a), stuffing = mat(0xfffaed);
 
-function plushModel(kind) {
-  if (plushModels.has(kind)) return plushModels.get(kind).clone();
+function plushModel(kind, outfit = 0) {
+  const key = kind + ':' + outfit;
+  if (plushModels.has(key)) return plushModels.get(key).clone();
+  const style = plushStyle(outfit);
   const model = new T.Group(), front = group(model), back = group(model);
   const fish = kind === 'fish', bunny = kind === 'bunny';
   const fabric = cloth(fish ? 0x38babe : bunny ? 0xffa2b8 : 0xc47a3c);
-  const trim = cloth(fish ? 0xff914b : bunny ? 0xdd4d70 : 0x309893);
+  const trim = style?.fabric ?? cloth(fish ? 0xff914b : bunny ? 0xdd4d70 : 0x309893);
   function buttonEye(parent, x, y, z, s = 1) {
     oval(parent, plushInk, x, y, z, 0.0045, 0.0051, 0.0039);
     oval(parent, 0xffffff, x - 0.0013, y + 0.0017, z + 0.0033 * s, 0.0014, 0.0014, 0.001, false);
   }
   if (fish) {
     oval(front, fabric, -0.039, 0, 0, 0.057, 0.046, 0.034);
-    oval(back, fabric, 0.035, 0, 0, 0.051, 0.036, 0.029);
+    oval(back, style?.cut ? style.fabric : fabric, 0.035, 0, 0, 0.051, 0.036, 0.029);
+    if (style) dressFish(front, back, style);
     oval(front, trim, -0.018, 0.039, 0, 0.031, 0.018, 0.01).rotation.z = 0.32;
     oval(front, plushCream, -0.022, 0, 0, 0.013, 0.047, 0.035);
     for (const s of [-1, 1]) {
       buttonEye(front, -0.066, 0.009, s * 0.03, s);
       line(front, plushInk, [V(-0.092, -0.006, s * 0.011), V(-0.083, -0.01, s * 0.019), V(-0.078, -0.006, s * 0.023)], 0.0013);
-      oval(back, trim, 0.024, -0.006, 0.03 * s, 0.022, 0.012, 0.008).rotation.z = -0.35;
+      oval(back, style?.cut ? style.seam : trim, 0.024, -0.006, 0.03 * s, 0.022, 0.012, 0.008).rotation.z = -0.35;
       oval(back, trim, 0.085, 0.017 * s, 0, 0.032, 0.016, 0.012).rotation.z = s * 0.65;
     }
   } else {
@@ -30,11 +33,13 @@ function plushModel(kind) {
     const face = group(front, -0.045), body = group(back, 0.037);
     face.rotation.z = body.rotation.z = PI / 2;
     oval(face, fabric, 0, 0, 0, 0.052, 0.046, 0.04);
-    oval(body, fabric, 0, 0, 0, 0.039, 0.05, 0.032);
-    oval(body, plushCream, 0, -0.006, 0.02, 0.027, 0.034, 0.015);
-    for (let i = 0; i < 15; i++) {
-      const a = (TAU * i) / 15;
-      oval(body, fabric, 0.021 * cos(a), 0.026 * sin(a) - 0.006, 0.0295, 0.001, 0.003, 0.001, false).rotation.z = a;
+    oval(body, style?.cut === 1 ? style.fabric : style?.cut === 2 ? plushCream : fabric, 0, 0, 0, 0.039, 0.05, 0.032);
+    if (!style?.cut) {
+      oval(body, plushCream, 0, -0.006, 0.02, 0.027, 0.034, 0.015);
+      for (let i = 0; i < 15; i++) {
+        const a = (TAU * i) / 15;
+        oval(body, fabric, 0.021 * cos(a), 0.026 * sin(a) - 0.006, 0.0295, 0.001, 0.003, 0.001, false).rotation.z = a;
+      }
     }
     for (const s of [-1, 1]) {
       const ear = group(face, 0.031 * s, 0.034);
@@ -47,12 +52,13 @@ function plushModel(kind) {
       oval(body, fabric, s * 0.04, 0.01, 0, 0.014, 0.029, 0.017).rotation.z = s * 0.57;
       oval(body, fabric, s * 0.026, -0.038, 0.008, 0.021, 0.025, 0.024);
       oval(body, plushCream, s * 0.026, -0.043, 0.028, 0.012, 0.013, 0.005);
-      oval(face, trim, s * 0.012, -0.043, 0.022, 0.014, 0.01, 0.008).rotation.z = s * 0.22;
+      if (!style) oval(face, trim, s * 0.012, -0.043, 0.022, 0.014, 0.01, 0.008).rotation.z = s * 0.22;
     }
     oval(face, plushCream, 0, -0.011, 0.036, 0.021, 0.016, 0.009);
     oval(face, plushInk, 0, -0.006, 0.045, 0.006, 0.004, 0.0025);
     line(face, plushInk, [V(0, -0.008, 0.046), V(0, -0.013, 0.046), V(0.006, -0.016, 0.045)], 0.001);
-    oval(face, trim, 0, -0.043, 0.027, 0.008, 0.008, 0.007);
+    if (style) dressPlush(face, body, style);
+    else oval(face, trim, 0, -0.043, 0.027, 0.008, 0.008, 0.007);
   }
   for (const half of [front, back]) {
     const tufts = group(half);
@@ -65,7 +71,8 @@ function plushModel(kind) {
     }
     line(tufts, trim, [V(0, 0, 0.018), V(0.022 * s, -0.014, 0.021), V(0.031 * s, -0.033, 0.013)], 0.0013);
   }
-  plushModels.set(kind, model);
+  for (const part of [model, front, back]) part.userData.outfit = outfit;
+  plushModels.set(key, model);
   return model.clone();
 }
 
@@ -82,7 +89,7 @@ function plushPiece(kind, model, side = 0) {
   p.shadow.scale.x = side ? 0.58 : 1;
   const height = kind === 'fish' ? 0.037 : side === 1 ? 0.032 : 0.04;
   return Object.assign(p, {
-    kind, model, side, height, itemId: null,
+    kind, model, side, height, outfit: model.userData.outfit, itemId: null,
     vy: 0, falling: false, skyDrop: false, driftPhase: 0, dropped: false, claimedBy: null,
     vanishAt: Infinity, biteAt: null, napRequested: false,
     found: false, sleepAfterCarry: true,
@@ -111,7 +118,8 @@ function approachPlush(c, p, found = false, sleepAfterCarry = false) {
 }
 
 function dropPlushFromSky(kind) {
-  const p = plushPiece(kind, plushModel(kind));
+  const outfit = 1 + crypto.getRandomValues(new Uint32Array(1))[0] % outfitCount;
+  const p = plushPiece(kind, plushModel(kind, outfit));
   const spot = pickSkyDropSpot(0.55);
   const facing = rn(-PI, PI);
   p.root.position.set(spot.x, rn(2.35, 2.75), spot.z);
@@ -167,8 +175,8 @@ function keepPlush(c) {
   c.favoritePlush = c.plush;
   c.plush.vanishAt = Infinity;
   c.plush.itemId ??= T.MathUtils.generateUUID();
-  const { itemId, kind, side } = c.plush;
-  pets[c.id].favorite = { itemId, kind, side };
+  const { itemId, kind, side, outfit } = c.plush;
+  pets[c.id].favorite = { itemId, kind, side, outfit };
   scheduleHouseholdSave();
 }
 
@@ -176,7 +184,7 @@ function restoreFavorite(c) {
   const saved = pets[c.id].favorite;
   if (!saved || c.favoritePlush) return;
   const { kind, side, itemId } = saved;
-  let model = plushModel(kind);
+  let model = plushModel(kind, saved.outfit);
   if (side) {
     model = model.children[side < 0 ? 0 : 1];
     exposeStuffing(model, side);

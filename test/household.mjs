@@ -16,12 +16,19 @@ export async function checkHousehold(browser) {
   `);
   try {
     await page.goto(new URL('../src/index.html', import.meta.url).href);
+    const legacy = JSON.stringify({
+      order: Array.from({ length: 100 }, (_, i) => i), count: 5, bonds: [],
+      cats: [{ id: 3, name: 'しろゆき', coat: 3, temper: 'sleepy',
+        favorite: { itemId: 'original', kind: 'fish', side: 0 } }],
+    });
+    await page.evaluate((data) => localStorage.setItem('nekomu.household.v1', data), legacy);
     await page.addScriptTag({ content: source });
     const before = await page.evaluate(() => window.prepare());
     await page.reload();
     await page.addScriptTag({ content: source });
     assert.deepEqual(await page.evaluate(() => window.snapshot()), before);
     await page.evaluate(() => window.verify());
+    assert.equal(await page.evaluate(() => localStorage.getItem('nekomu.household.v1')), legacy);
     assert.deepEqual(errors, []);
     console.log('checkHousehold passed.');
   } finally {
@@ -32,18 +39,27 @@ export async function checkHousehold(browser) {
 function snapshot() {
   const c = pool[1];
   const p = c.favoritePlush;
+  paintPortrait ??= createPortrait();
+  paintPortrait(pets[c.id], 1);
+  const portrait = $('coatPreview').toDataURL();
+  if (!c.marking || JSON.stringify(c.marking) !== JSON.stringify(drawMarking(c.coat, c.marking.seed)))
+    throw Error('unexpected V1 recipe');
+  if (pool[3].name !== 'しろゆき' || pool[3].marking || pool[3].collar || pool[3].bell ||
+      pool[3].favoritePlush.outfit !== 0)
+    throw Error('old cat or toy was restyled');
   return {
+    portrait, marking: c.marking, collar: c.collar, bell: c.bell,
     order: cats.map((o) => o.id),
     profile: [c.name, c.sex, c.size, c.nature, c.offset, c.pawBias, c.coat, c.catInterest, habitKey(c)],
     coat: [c.coatUniforms.baseCoat.value.getHex(), c.coatUniforms.catNo.value, c.coatUniforms.pattern.value],
     bond: catAffinity(c, pool[0]),
-    favorite: [p.itemId, p.kind, p.side, p.model.getObjectByName('stuffing').visible],
+    favorite: [p.itemId, p.kind, p.side, p.outfit, p.model.getObjectByName('stuffing').visible],
   };
 }
 
 function prepare() {
   const [a, b] = cats;
-  const half = plushModel('bunny').children[1];
+  const half = plushModel('bunny', 9).children[1];
   exposeStuffing(half, 1);
   b.plush = plushPiece('bunny', half, 1);
   keepPlush(b);
@@ -53,6 +69,23 @@ function prepare() {
   $('petName').value = 'あまぐり';
   $('petName').dispatchEvent(new Event('input'));
   document.querySelector('[data-coat="15"]').click();
+  const roomSeed = seed;
+  tryMarking(15, drawMarking(15, 0));
+  const saved = $('coatPreview').toDataURL();
+  $('shuffleMark').click();
+  if ($('coatPreview').toDataURL() === saved || b.marking) throw Error('no preview or draft leaked');
+  $('undoMark').click();
+  document.querySelector('[data-coat="3"]').click();
+  document.querySelector('[data-coat="15"]').click();
+  if ($('coatPreview').toDataURL() !== saved || seed !== roomSeed) throw Error('changed draw or room seed');
+  document.querySelector('[data-collar="red"]').click();
+  const strap = $('coatPreview').toDataURL();
+  $('petBell').click();
+  if (strap === saved || $('coatPreview').toDataURL() === strap || b.collar) throw Error('collar preview');
+  document.querySelector('[data-collar=""]').click();
+  if ($('coatPreview').toDataURL() !== saved || !$('petBell').disabled) throw Error('collar changed fur');
+  document.querySelector('[data-collar="green"]').click();
+  $('petBell').click();
   document.querySelector('[data-temper="cuddly"]').click();
   $('moveEarlier').click();
   $('savePets').click();
@@ -73,10 +106,16 @@ function verify() {
       update(1 / 60);
       for (const cat of cats) pose(cat, 1 / 60);
       check(new Set(cats).size === cats.length, 'duplicated cat');
+      if (passenger === b) check(b.strap.material.clippingPlanes === doorwayClip &&
+        b.charm.material.clippingPlanes === doorwayClip, 'accessories visible past the door');
       check(cats.includes(selected) && isResident(selected), 'lost selection');
     }
     check(done(), 'door stalled');
   }
+  check(b.collar === 'green' && b.bell && b.strap.visible && b.charm.visible &&
+    b.strap.skeleton === b.model.skeleton && b.charm.skeleton === b.model.skeleton, 'lost collar');
+  check(b.marking?.seed === 0 && toy.outfit === 9 && toy.model.userData.outfit === 9, 'lost seed or clothing');
+  const before = window.snapshot();
   check(b.id === 1 && toy.root.visible && toy.itemId && toy.side === 1, 'lost torn toy');
   check(catAffinity(a, b) === 0.575, 'lost last nudge');
   check(!a.favoritePlush && !third.favoritePlush, 'favorite transferred');
@@ -101,8 +140,10 @@ function verify() {
   $('moveEarlier').click();
   $('savePets').click();
   until(() => residents() === 5);
+  check(!b.strap.material.clippingPlanes && !b.charm.material.clippingPlanes, 'clipping after re-entry');
   check(cats[3] === b && b.favoritePlush === toy && !toy.claimedBy, 'lost individual on return');
   check(catAffinity(a, b) === 0.575 && habitKey(b) === 'cuddly', 'changed personality on return');
+  check(window.snapshot().portrait === before.portrait && b.marking.seed === 0, 'new markings on return');
 
   // Replace everyone, then change the desired order during a crossing.
   homeOrder.unshift(...homeOrder.splice(98, 2));
@@ -116,7 +157,14 @@ function verify() {
   const previous = selected;
   $('next').click();
   check(selected !== previous && isResident(selected), 'high ID skipped by selection');
-  check(!cats.some((c) => c.favoritePlush), 'newcomer inherited toy');
+  check(!cats.some((c) => c.favoritePlush || c.collar || c.bell), 'newcomer inherited toy or collar');
+
+  const newer = JSON.parse(localStorage.getItem(householdKey));
+  newer.cats[1].collar = 'blue';
+  localStorage.setItem(householdKey, JSON.stringify(newer));
+  saveHousehold();
+  check(storageWarning.includes('別のタブ') && localStorage.getItem(householdKey) === JSON.stringify(newer),
+    'stale tab overwrote newer appearance');
 }
 
 export async function checkRosterUI(browser) {
@@ -127,6 +175,10 @@ export async function checkRosterUI(browser) {
     await page.goto(new URL('../dist/nekomu.html', import.meta.url).href);
     await page.click('#pause');
     await page.click('#editCats');
+    const original = await page.locator('#coatPreview').evaluate((c) => c.toDataURL());
+    await page.click('#shuffleMark');
+    await page.click('[data-collar="blue"]');
+    await page.click('#petBell');
     await page.fill('#petName', 'キャンセル');
     await page.click('#sendOut');
     await page.keyboard.press('Escape');
@@ -135,10 +187,18 @@ export async function checkRosterUI(browser) {
     await page.locator('#amount').press('Home');
     await page.click('#editCats');
     assert.ok(await page.isDisabled('#sendOut'));
+    assert.ok(await page.isDisabled('#petBell'));
+    assert.ok(original === await page.locator('#coatPreview').evaluate((c) => c.toDataURL()));
     await page.selectOption('#candidate', '99');
     await page.click('#welcomePet');
     await page.fill('#petName', 'だいず');
     await page.click('[data-coat="3"]');
+    await page.click('#shuffleMark');
+    await page.click('[data-collar="pink"]');
+    await page.click('#petBell');
+    const chosen = await page.locator('#coatPreview').evaluate((c) => c.toDataURL());
+    await page.click('#turnPet');
+    assert.ok(chosen !== await page.locator('#coatPreview').evaluate((c) => c.toDataURL()));
     await page.click('[data-temper="lively"]');
     await page.click('#moveEarlier');
     await page.click('#savePets');
@@ -147,14 +207,30 @@ export async function checkRosterUI(browser) {
     assert.equal(await page.innerText('#number'), '2匹');
     assert.equal(await page.innerText('#name'), 'だいず');
     await page.click('#editCats');
-    for (const selector of ['[data-coat="3"]', '[data-temper="lively"]', '[data-cat="99"]'])
+    assert.ok(chosen === await page.locator('#coatPreview').evaluate((c) => c.toDataURL()));
+    for (const selector of ['[data-coat="3"]', '[data-temper="lively"]', '[data-cat="99"]', '[data-collar="pink"]', '#petBell'])
       assert.equal(await page.getAttribute(selector, 'aria-pressed'), 'true');
     await page.click('#cancelPets');
     await page.click('#next');
     assert.equal(await page.innerText('#name'), 'こむぎ');
-    await page.evaluate(() => localStorage.setItem('nekomu.household.v1', '{'));
+    const future = await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem('nekomu.household.v2'));
+      data.cats[99].marking.version = 99;
+      const json = JSON.stringify(data);
+      localStorage.setItem('nekomu.household.v2', json);
+      return json;
+    });
+    await page.reload();
+    await page.click('#editCats');
+    assert.match(await page.innerText('#saveNote'), /上書きしません/);
+    await page.click('#savePets');
+    assert.equal(await page.evaluate(() => localStorage.getItem('nekomu.household.v2')), future);
+    await page.evaluate(() => localStorage.setItem('nekomu.household.v2', '{'));
     await page.reload();
     assert.equal(await page.innerText('#number'), '5匹');
+    await page.click('#editCats');
+    await page.click('#savePets');
+    assert.equal(await page.evaluate(() => localStorage.getItem('nekomu.household.v2')), '{');
     await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
       get() { throw new Error('Storage disabled'); },
     }));

@@ -1414,7 +1414,7 @@ aside {
 #household {
   --pad: clamp(14px, 3vw, 24px);
   width: min(720px, 95vw);
-  height: min(646px, 94dvh);
+  height: min(748px, 94dvh);
   max-height: calc(100dvh - 16px - env(safe-area-inset-bottom));
   font-size: 14px;
 }
@@ -1496,10 +1496,81 @@ aside {
 #household #petList [aria-pressed="true"] { background: #914623; color: white }
 #household #petList button[aria-pressed="false"]:hover { background: #f5e6d1 }
 #household svg { width: 42px; height: 42px; flex: none; color: #79401e }
-.petEditor { padding: 18px var(--pad) }
+.petEditor { padding: 16px var(--pad) }
+.petProfile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46%;
+  gap: 14px;
+  align-items: center;
+}
+#household #turnPet {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  background: #f9edda;
+  width: 100%;
+  aspect-ratio: 1.5;
+}
+#household #turnPet svg {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  width: 20px;
+  height: 20px;
+}
+#coatPreview { cursor: pointer; touch-action: manipulation }
+.accessories, #collars {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.accessories { margin-top: 8px; font-weight: 700 }
+#collars { flex: 1; justify-content: space-between; gap: 0 }
+#household #collars button, #household #petBell {
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+#household #collars button:not([data-collar=""]) {
+  flex: 1;
+  padding: 0;
+  background: none;
+}
+#collars button:not([data-collar=""])::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 -3px 0 #4c22212e;
+}
+#collars button[aria-pressed="true"]:not([data-collar=""])::before {
+  outline: 2px solid #63351b;
+  outline-offset: 2px;
+}
+#household #collars button:not([data-collar=""]):focus-visible { outline-color: #914623 }
+#household #petBell { display: flex; gap: 3px }
+#household #petBell svg { width: 18px; height: 18px; color: inherit }
+#household #petBell[aria-pressed="true"] svg { fill: #ffd553; stroke: #63351b }
+.coatActions {
+  display: flex;
+  align-items: center;
+  margin: 10px 0 7px;
+  gap: 6px;
+  font-weight: 700;
+}
+#household .coatActions button {
+  display: inline-flex;
+  padding: 0 10px;
+  gap: 4px;
+  min-height: 34px;
+  font-size: 13px;
+}
+#household #undoMark { margin-left: auto; background: none }
+#household #shuffleMark svg { width: 17px; height: 17px; color: inherit }
 .petTitle, .petEditor label { display: block; font-weight: 700; margin-bottom: 6px }
 .petTitle { margin-top: 15px }
-#petInfo { color: #725a47; margin-top: 5px; font-size: 13px }
+#petInfo { white-space: pre-line; color: #725a47; margin-top: 5px; font-size: 13px }
 #coats, #tempers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
 #tempers { grid-template-columns: repeat(3, 1fr) }
 #household #coats button { padding: 5px 2px; font-size: 12px; gap: 3px }
@@ -1519,7 +1590,13 @@ aside {
 #saveNote { margin-right: auto; color: #725a47; font-size: 12px }
 #household #savePets { min-width: 90px }
 @media (max-width: 620px) {
-  #household { height: min(715px, 96dvh); border-radius: 18px }
+  #household { height: min(778px, 96dvh); border-radius: 18px }
+  .petProfile { gap: 8px }
+  .accessories { gap: 4px; margin-top: 4px }
+  #household #collars button, #household #petBell { padding-inline: 5px; font-size: 12px }
+  #collars button:not([data-collar=""])::before { width: 19px; height: 19px }
+  .coatActions { margin-block: 4px }
+  #household .coatActions button { font-size: 12px; padding-inline: 8px }
   .houseHead { flex-wrap: wrap; padding-block: 9px; gap: 7px }
   .houseHead h2 { font-size: 19px }
   .welcome { width: 100% }
@@ -1546,7 +1623,8 @@ aside {
   #petList { padding-block: 4px }
   .petTitle, .petActions { margin-top: 6px }
   .petTitle, .petEditor label { margin-bottom: 3px }
-  .petActions { padding-top: 6px }
+  .petActions { padding-top: 4px }
+  #household .coatActions button { min-height: 29px }
   #household .petActions button, #household #tempers button { min-height: 34px }
 }
 @media (max-height: 500px) {

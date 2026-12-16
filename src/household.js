@@ -1,6 +1,9 @@
 // Only durable data crosses the storage boundary. No meshes, positions,
 // timers or object references from the live room belong in a save.
-const householdKey = 'nekomu.household.v1';
+// V1 tabs can keep saving without overwriting a newer coat or outfit.
+const householdKey = 'nekomu.household.v2';
+let lastHousehold = null;
+let protectSave = false;
 const temperaments = {
   ordinary: ['マイペース', ordinary],
   lively: ['活発', lively],
@@ -9,18 +12,19 @@ const temperaments = {
   cuddly: ['あまえんぼう', ordinary],
   explorer: ['好奇心旺盛', ordinary],
 };
-const pets = profiles.map((p) => ({ ...p, temper: habitKey(p), favorite: null }));
+const pets = profiles.map((p) => ({ ...p, temper: habitKey(p), marking: null, collar: null, bell: false, favorite: null }));
 const changedBonds = new Set();
 let saveTimer, storageWarning = '';
 
-function editPet({ id, name, coat, temper }) {
+function editPet({ id, name, coat, temper, marking = null, collar = null, bell = false }) {
   const pet = pets[id];
   const habit = temperaments[temper][1];
-  Object.assign(pet, { name, coat, temper, habit });
+  Object.assign(pet, { name, coat, temper, habit, marking, collar, bell });
   const c = pool[id];
   if (!c) return;
   c.name = name;
-  if (coat !== c.coat) setCoat(c, coat);
+  if (coat !== c.coat || marking !== c.marking) setCoat(c, coat, marking);
+  if (collar !== c.collar || bell !== c.bell) setCollar(c, collar, bell);
   if (temper !== c.temper) {
     c.temper = temper;
     c.habit = habit;
@@ -32,7 +36,8 @@ function editPet({ id, name, coat, temper }) {
 function loadHousehold() {
   const validId = (id) => Number.isInteger(id) && id >= 0 && id < MAX_CATS;
   try {
-    const json = localStorage.getItem(householdKey);
+    lastHousehold = localStorage.getItem(householdKey);
+    const json = lastHousehold ?? localStorage.getItem('nekomu.household.v1');
     if (!json) return;
     const { order, count, cats: saved, bonds } = JSON.parse(json);
     if (!Array.isArray(order) || order.length !== MAX_CATS || !order.every(validId) ||
@@ -46,11 +51,19 @@ function loadHousehold() {
       if (!pet || !validId(pet.id) || !validId(pet.coat) || typeof pet.name !== 'string' ||
           !pet.name.trim() || pet.name.length > 12 ||
           typeof pet.temper !== 'string' || !Object.hasOwn(temperaments, pet.temper)) continue;
-      editPet(pet);
+      const collar = collarColors.has(pet.collar) ? pet.collar : null;
+      // Keep unknown versions intact if an older offline copy opens a newer save.
+      if ((pet.marking != null && !validMarking(pet.marking)) || (pet.collar != null && !collar) ||
+          (pet.favorite?.outfit != null && pet.favorite.outfit !== 0 && !plushStyle(pet.favorite.outfit))) {
+        protectSave = true;
+        storageWarning = '一部の見た目を読み込めません。元のデータは上書きしません。';
+      }
+      editPet({ ...pet, marking: validMarking(pet.marking) ? pet.marking : null,
+        collar, bell: !!collar && pet.bell === true });
       const toy = pet.favorite;
       if (toy && typeof toy.itemId === 'string' && toy.itemId && !items.has(toy.itemId) &&
           typeof toy.kind === 'string' && Object.hasOwn(plushNames, toy.kind) && [-1, 0, 1].includes(toy.side)) {
-        pets[pet.id].favorite = toy;
+        pets[pet.id].favorite = { ...toy, outfit: plushStyle(toy.outfit) ? toy.outfit : 0 };
         items.add(toy.itemId);
       }
     }
@@ -63,20 +76,30 @@ function loadHousehold() {
       affinityMap.set(key, cl(value, -1, 1));
     }
   } catch {
-    storageWarning = '保存した猫を読み込めませんでした。';
+    protectSave = lastHousehold !== null;
+    storageWarning = protectSave ? '保存した猫を読み込めません。元のデータは上書きしません。'
+      : '保存した猫を読み込めませんでした。';
   }
 }
 
 function saveHousehold() {
   clearTimeout(saveTimer);
   saveTimer = null;
+  if (protectSave) return;
   try {
-    localStorage.setItem(householdKey, JSON.stringify({
+    if (localStorage.getItem(householdKey) !== lastHousehold) {
+      storageWarning = '別のタブで保存されました。再読み込みしてから編集してください。';
+      return;
+    }
+    const json = JSON.stringify({
       order: homeOrder,
       count: requested,
-      cats: pets.map(({ id, name, coat, temper, favorite }) => ({ id, name, coat, temper, favorite })),
+      cats: pets.map(({ id, name, coat, temper, marking, collar, bell, favorite }) =>
+        ({ id, name, coat, temper, marking, collar, bell, favorite })),
       bonds: Array.from(changedBonds, (key) => [...key.split(':').map(Number), affinityMap.get(key)]),
-    }));
+    });
+    localStorage.setItem(householdKey, json);
+    lastHousehold = json;
     storageWarning = '';
   } catch {
     storageWarning = '保存できないため、このページを開いている間だけ有効です。';

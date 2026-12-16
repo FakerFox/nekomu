@@ -43,11 +43,14 @@ function count(n, persist = true) {
   still = 0;
   status();
 }
+function passageParts(c) {
+  return [c.model, c.hair, c.strap, c.charm, c.shadow, ...c.paws].filter(Boolean);
+}
 function startPassage(c, entering) {
   passenger = c;
   act(c, entering ? 'enter' : 'leave');
   c.heading = entering ? PI / 2 : -PI / 2;
-  for (const part of [c.model, c.hair, c.shadow, ...c.paws]) {
+  for (const part of passageParts(c)) {
     part.material.clippingPlanes = doorwayClip;
     part.material.clipShadows = true;
   }
@@ -68,7 +71,7 @@ function crossDoor(c, dt) {
 }
 function finishPassage(c) {
   passenger = null;
-  for (const part of [c.model, c.hair, c.shadow, ...c.paws]) part.material.clippingPlanes = null;
+  for (const part of passageParts(c)) part.material.clippingPlanes = null;
   if (c.mode === 'leave') {
     cats.splice(cats.indexOf(c), 1);
     c.root.visible = false;

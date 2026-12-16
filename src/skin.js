@@ -66,9 +66,17 @@ const eyeInverse = eyes.map((eye) => eye.matrix.clone().invert());
 // Tapetum lucidum reflection colours (yellow-green to warm gold / pale teal).
 const tapetumPalette = [0xc2ff6b, 0xffdc5e, 0xa2ff88, 0xffe878, 0x8ef5c4];
 // Body and guard hairs read the same coat, including after a shader recompile.
-function setCoat(c, coat) {
-  const { base, dark, pattern } = profiles[coat];
+function setCoat(c, coat, marking = null) {
+  const { base, dark, pattern } = marking ?? profiles[coat];
+  if (!!c.marking !== !!marking) c.model.material.needsUpdate = c.hair.material.needsUpdate = true;
   c.coat = coat;
+  c.marking = marking;
+  const { bands, bib, patches } = c.coatUniforms;
+  if (marking) {
+    bands.value.fromArray(marking.values);
+    bib.value.fromArray(marking.values, 4);
+    patches.value.fromArray(marking.values, 8);
+  } else bands.value.x = -1;
   c.coatUniforms.baseCoat.value.setHex(base);
   c.coatUniforms.darkCoat.value.setHex(dark);
   c.coatUniforms.pattern.value = pattern;
@@ -76,18 +84,20 @@ function setCoat(c, coat) {
 }
 function colorMat(coatUniforms, furry, furUniforms, eyeUniforms) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, side: furry ? T.DoubleSide : T.FrontSide });
+  const custom = () => coatUniforms.bands.value.x >= 0;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, coatUniforms);
     if (eyeUniforms) Object.assign(s.uniforms, eyeUniforms);
     s.vertexShader =
       'uniform vec3 baseCoat,darkCoat; uniform float pattern,catNo;\n' +
+      (custom() ? 'uniform vec4 bands,bib,patches;\n' : '') +
       (eyeUniforms ? 'varying float vEyeGlow;\n' : '') +
       s.vertexShader.replace(
         '#include <color_vertex>',
         `
   #include <color_vertex>
   if(color.r<0.)vColor.r=-color.r;
-  else {
+  else {` + (custom() ? markingV1 : `
    vec3 q=position;
    float ratio=color.g/max(.001,color.r);
    float white=smoothstep(.38,.85,ratio);
@@ -106,7 +116,7 @@ function colorMat(coatUniforms, furry, furUniforms, eyeUniforms) {
    }
    if(pattern==1.||pattern==2.) tint=mix(tint,vec3(1.,.927,.824),white);
    vColor.rgb=tint*tone;
-   if(catNo==0.)vColor.rgb=color;
+   if(catNo==0.)vColor.rgb=color;`) + `
   }` +
           (eyeUniforms
             ? `
@@ -149,7 +159,7 @@ function colorMat(coatUniforms, furry, furUniforms, eyeUniforms) {
       );
     }
   };
-  m.customProgramCacheKey = () => (furry ? 'coat-hair' : 'coat-base');
+  m.customProgramCacheKey = () => (furry ? 'coat-hair' : 'coat-base') + (custom() ? '-v1' : '');
   return m;
 }
 const rigCount = 50;
@@ -160,6 +170,8 @@ function makeRig(id) {
     coatUniforms = {
       baseCoat: { value: new T.Color() }, darkCoat: { value: new T.Color() },
       pattern: { value: 0 }, catNo: { value: 0 },
+      bands: { value: new T.Vector4(-1, 0, 0, 0) },
+      bib: { value: new T.Vector4() }, patches: { value: new T.Vector4() },
     },
     furUniforms = makeFurUniforms(),
     eyeUniforms = {

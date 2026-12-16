@@ -1219,6 +1219,21 @@ aside {
     font-size: 12px;
     min-width: 26px;
   }
+  aside {
+    right: 8px;
+    gap: 3px;
+  }
+  aside button {
+    width: 31px;
+    height: 31px;
+  }
+  aside svg {
+    width: 16px;
+    height: 16px;
+  }
+  #full {
+    display: none;
+  }
 }
 @media (max-width: 364px) {
   .bar > button {

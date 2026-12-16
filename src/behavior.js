@@ -324,6 +324,7 @@ function addCat(entering) {
   c.quietUntil = 0;
   c.alertUntil = 0;
   c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
+  c.perchWatch = c.perchYaw = c.perchPitch = 0;
   c.nuzzle = 0;
   resetGaze(c);
   resetVoice(c);

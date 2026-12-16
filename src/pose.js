@@ -376,6 +376,7 @@ function pose(c, dt) {
     pet,
     tailShow,
   });
+  const pw = perchWatch(c, age, dt, { guard, rest, lounge, st, action, D, J, curl, gx });
   let gaze = mode === 'greet' || mode === 'pet',
     watch = stalking || mode === 'chase' || mode === 'bat' || mode === 'snack';
   let goalYaw = gaze
@@ -389,6 +390,7 @@ function pose(c, dt) {
   if (mode === 'peek') goalYaw = 0.1 * sin(age * 4);
   if (action || D) goalYaw = action?.gaze ?? 0;
   goalYaw = mix(goalYaw, 0.12 + 0.29 * sm(1.35, 2.63, age) * sm(4.7, 3.5, age), tailShow);
+  if (pw) goalYaw = mix(goalYaw, pw.yaw, pw.weight);
   if (gx.yawWeight > 0.001) goalYaw = mix(goalYaw, gx.yaw, gx.yawWeight);
   goalYaw += gx.yawOffset;
   let look = fade(
@@ -410,6 +412,7 @@ function pose(c, dt) {
     0.28 * aim +
     0.16 * duel -
     0.45 * recoil;
+  if (pw) goalPitch = mix(goalPitch, pw.pitch, pw.weight);
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
   goalPitch += gx.pitchOffset;
   const vf =
@@ -581,7 +584,7 @@ function pose(c, dt) {
       m[42 + i],
       p,
       p.clone().add(V(0, 0, -0.015 * sm(0.71, 0.88, closed))),
-      rot(gx.eyePitch, gx.eyeYaw, 0),
+      rot(gx.eyePitch + (pw ? pw.eyePitch : 0), gx.eyeYaw + (pw ? pw.eyeYaw : 0), 0),
       V(1, max(0.002, 1 - closed * 1.12), 1),
     ).premultiply(m[39]);
     const lidScale = max(cl((closed - 0.71) * 5, 0.00001, 1), gx.lidSquint * 0.85);
@@ -860,10 +863,12 @@ function pose(c, dt) {
     if (st && st.body > 0.001) {
       ({ angle, yaw } = stretchTail(st, angle, yaw, tm, f));
     }
+    if (pw) ({ angle, yaw } = perchTail(pw, angle, yaw, tm, f));
     let q = rot(angle, -yaw, 0);
     if (k) base.add(V(0, 0, -0.35 / 16).applyQuaternion(q));
     let ground = J && !J.air ? ((J.bend ? j.from.y : j.to.y) - c.p.y) / c.size : 0;
-    base.y = max(0.021 + ground, base.y);
+    const floorY = pw && !J ? mix(0.021, max(0.021 - c.p.y / c.size, -0.22), pw.weight * sm(0.28, 0.55, f)) : 0.021;
+    base.y = max(floorY + ground, base.y);
     pivot(m[22 + k], V(0, 0, -0.35 * f), base, q);
   }
   if (j?.slip && J?.air) {

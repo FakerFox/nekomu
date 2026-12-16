@@ -197,3 +197,107 @@ function slipOff(c) {
     target.x -= Math.sign(base.x) * 0.16;
   launch(c, target, 'slip');
 }
+
+// High-perch lookdown gaze and draped tail sway with periodic tip taps.
+function perchWatch(c, age, dt, ctx) {
+  const { guard, rest, lounge, st, action, D, J, curl, gx } = ctx;
+  const high =
+    !!c.place &&
+    c.place !== bedSpot &&
+    !c.flight &&
+    !J &&
+    !guard &&
+    !rest &&
+    !lounge &&
+    !action &&
+    !D &&
+    !(st && st.weight > 0.05) &&
+    (c.mode === 'perch' || c.mode === 'highNap');
+  const awake = 1 - sm(0.25, 0.82, curl || 0);
+  const targetWeight = high ? awake : 0;
+  const weight = (c.perchWatch = damp(
+    c.perchWatch || 0,
+    targetWeight,
+    targetWeight > (c.perchWatch || 0) ? 4.5 : 9,
+    dt,
+  ));
+  if (weight < 0.001) {
+    c.perchWatch = 0;
+    return null;
+  }
+
+  const headY = c.p.y + 0.29 * c.size;
+  let best = null;
+  for (const o of cats) {
+    if (o === c || !o.root.visible) continue;
+    if (o.p.y > c.p.y - 0.25) continue;
+    const d = range(c.p, o.p);
+    if (d < 0.25 || d > 5.5) continue;
+    const rel = ang(yaw(c.p, o.p) - c.dir);
+    if (abs(rel) > 1.85) continue;
+    const spd = o.actual || 0;
+    const score = ((1 + spd * 2.2 + (o.flight ? 1.5 : 0)) / (0.6 + d)) * (1 - 0.25 * (abs(rel) / 1.85));
+    if (!best || score > best.score) {
+      best = { score, rel, d, y: o.p.y + 0.2 * o.size };
+    }
+  }
+
+  let goalYaw, goalPitch;
+  if (best) {
+    goalYaw = cl(best.rel, -1.12, 1.12);
+    goalPitch = cl(-atan2(best.y - headY, max(0.35, best.d)), 0.18, 0.62);
+  } else {
+    const camPos = camera.position;
+    const camDistSq = camPos.x * camPos.x + camPos.y * camPos.y + camPos.z * camPos.z;
+    const camRel = camDistSq > 0.01 ? ang(yaw(c.p, camPos) - c.dir) : PI;
+    if (abs(camRel) < 1.55) {
+      const horiz = max(0.5, range(c.p, camPos));
+      goalYaw = cl(camRel, -1.05, 1.05);
+      goalPitch =
+        camPos.y < headY
+          ? cl(-atan2(camPos.y - headY, horiz), 0.18, 0.56)
+          : 0.28 + 0.05 * sin((t + c.offset) * 1.1);
+    } else {
+      const tm = t + c.offset;
+      goalYaw = 0.28 * sin(tm * 0.72) + 0.08 * sin(tm * 1.9);
+      goalPitch = 0.34 + 0.06 * sin(tm * 1.15);
+    }
+  }
+
+  const py = (c.perchYaw = damp(c.perchYaw || 0, goalYaw, 5.2, dt));
+  const pp = (c.perchPitch = damp(c.perchPitch || 0, goalPitch, 5.2, dt));
+  const eyeScale = weight * (1 - cl((gx?.lock || 0) + (gx?.stare || 0) + (gx?.flehmen || 0)));
+  return {
+    weight,
+    yaw: py,
+    pitch: pp,
+    eyeYaw: cl((py - (c.look || 0)) * 0.45 + py * 0.1, -0.2, 0.2) * eyeScale,
+    eyePitch: cl((pp - (c.pitch || 0)) * 0.4 + 0.08, -0.08, 0.18) * eyeScale,
+    side: c.id % 2 ? 1 : -1,
+  };
+}
+
+function perchTail(pw, angle, yaw, tm, f) {
+  const w = pw.weight;
+  // Drape over the ledge: gentle slope from the rump, then steep drop past the rim.
+  const drape = -0.35 - 0.85 * sm(0.12, 0.68, f) + 0.16 * sm(0.76, 1, f);
+  // Rhythmic double downward flick ("tap-tap") at the tail tip every ~3.7 s.
+  const u = ((((tm - 0.14 * f) * 0.27) % 1) + 1) % 1;
+  const flick = (start) => {
+    const d = u - start;
+    if (d <= 0 || d >= 0.16) return 0;
+    const pre = sm(0, 0.04, d) * sm(0.065, 0.04, d);
+    const down = sm(0.04, 0.075, d) * sm(0.16, 0.085, d);
+    return 0.18 * pre - 0.48 * down;
+  };
+  const snap = (flick(0.12) + flick(0.3)) * sm(0.36, 0.94, f);
+  const targetAngle = drape + snap;
+  // Slow, broad pendulum sway from side to side.
+  const swayAmp = 0.14 + 0.74 * sm(0.14, 0.92, f);
+  const targetYaw =
+    pw.side * (swayAmp * sin(tm * 1.15 - 2.1 * f) + 0.14 * sm(0.35, 1, f) * sin(tm * 0.53 - 1.3 * f + 0.7));
+  return {
+    angle: mix(angle, targetAngle, w),
+    yaw: mix(yaw, targetYaw, w),
+  };
+}

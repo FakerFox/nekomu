@@ -174,6 +174,7 @@ const GAZE_EXCLUSIVE_MODES = new Set([
   'boxout',
   'wash',
   'scratch',
+  'claw',
   'groom',
   'groomed',
   'eat',

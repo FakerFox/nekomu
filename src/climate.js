@@ -260,7 +260,7 @@ function climateLabel(c) {
   if (m === 'walk' && c.toSun) return '日なたへ向かっています';
   if (m === 'walk' && c.warmSeek) return '窓際は寒いみたい';
   if (c.basking) return m === 'roll' ? '日なたでごろごろ' : m === 'loaf' ? '日なたで香箱座り' : '日なたでお昼寝';
-  if (m === 'nap' && coldNow() > 0.7 && !c.place && autonomousAllowed(c)) return '寒くて丸まっています';
+  if (m === 'nap' && !c.sleepPlan.poses && coldNow() > 0.7 && !c.place && autonomousAllowed(c)) return '寒くて丸まっています';
   return null;
 }
 

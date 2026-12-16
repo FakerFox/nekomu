@@ -15,6 +15,7 @@ const platforms = steps([
   V(2.83, 1.49, -0.31),
 ], (i) => i ? 1.67 : 1.79);
 const lookout = platforms.at(-1);
+let scratchingPost;
 function buildTower() {
   const rope = texture(128, (ctx) => {
     ctx.fillStyle = '#efcd9c';
@@ -35,7 +36,8 @@ function buildTower() {
     const cap = spot === lookout;
     const r = cap ? 0.182 : 0.173;
     const post = x + (cap ? 0.089 : 0.04);
-    cyl(tower, sisal, post, y / 2, z, 0.054, 0.054, y - 0.052);
+    const pole = cyl(tower, sisal, post, y / 2, z, 0.054, 0.054, y - 0.052);
+    if (spot === platforms[2]) scratchingPost = pole;
     cyl(tower, walnut, post, 0.077, z, 0.064, 0.064, 0.048);
     cyl(tower, wood, x, y - 0.039, z, r, r, 0.044, 48);
     cyl(tower, cap ? sand : jade, x, y - 0.009, z, r, r, 0.018, 48);
@@ -108,6 +110,20 @@ function leaveSteps(c, bySteps = false) {
 function stepsTick(c, age) {
   if (c.mode === 'highNap') {
     if (!c.partner && age >= c.timer) leaveSteps(c);
+    else if (age >= c.sleepPlan.slipAt - rimLead) {
+      // Recheck throughout the roll. An arriving visitor, including a
+      // reservation below, takes precedence over this one chance to slip.
+      const { route, base, top } = c.place;
+      // No push-off. Land closer to the pad than on a deliberate jump.
+      const landing = base.clone();
+      landing.x += Math.sign(top.x) * 0.36;
+      if (c.partner || t < c.quietUntil || !route.slice(0, -1).every(available) || !clear(landing, 0.5, c)) {
+        c.sleepPlan.slipAt = Infinity;
+      } else if (age >= c.sleepPlan.slipAt) {
+        c.p.x -= Math.sign(top.x) * napRim;
+        launch(c, landing, 'slip');
+      }
+    }
     return;
   }
   if (c.mode === 'offBalance') {
@@ -214,6 +230,54 @@ function slipOff(c) {
   for (let i = 0; i < 4 && !clear(target, 0.39, c); i++)
     target.x -= Math.sign(base.x) * 0.16;
   launch(c, target, 'slip');
+}
+
+// Relative to loss of support. The first two flicks barely disturb the
+// curl. The chin and wrist jerk up, then a hind leg pushes the hips over.
+const rimLead = 2.1;
+const napRim = 0.18;
+function rimFrame(c, age, dt) {
+  const air = c.flight?.napSlip && c.mode === 'air';
+  const at = air ? age : age - (c.sleepPlan?.slipAt ?? Infinity);
+  if (at >= 0.29) {
+    c.rim = null;
+    return null;
+  }
+  if (at < -rimLead) {
+    // A visitor or a new command can interrupt even the last rock.
+    if (!c.rim) return null;
+    c.rim.weight *= Math.exp(-12 * dt);
+    if (c.rim.weight < 0.001) c.rim = null;
+    return c.rim;
+  }
+  const side = Math.sign(air ? c.flight.from.x : c.place.top.x);
+  const flick = restPulse(at, -2.05, -1.96, -1.91, -1.74) + 0.6 * restPulse(at, -1.62, -1.55, -1.51, -1.38);
+  const jerk = restPulse(at, -1.14, -1.02, -0.97, -0.67);
+  const down = restPulse(at, -1.02, -0.37, 0.06, 0.29);
+  // Keep accelerating through the rim at about 1 m/s, the horizontal
+  // speed of the short fall. The flight then owns the translation.
+  const shift = air ? 0 : 0.28 * sm(-0.91, -0.45, at) + 0.72 * pow(cl(1 + at / 0.36), 2.8);
+  c.rim = {
+    weight: 1, side, flick, jerk, down,
+    back: 0.65 * restPulse(at, -0.54, -0.06, 0, 0.17),
+    hips: 0.58 * restPulse(at, -0.3, 0.02, 0.07, 0.26),
+    kick: restPulse(at, -0.49, -0.32, -0.24, 0.05),
+    shift,
+  };
+  return c.rim;
+}
+
+// Turn the lengthening body along the lip. The spine and limbs already
+// roll independently in the supported rest pose. Track their centre so
+// unfolding the spine alone cannot slide the cat off the pad.
+function positionAtRim(c, rim, waist) {
+  const weight = rim.down * rim.weight;
+  const center = V(waist.x * weight, 0, 0);
+  const shift = -rim.side * napRim * rim.shift * rim.weight / c.size;
+  const to = V(shift * cos(c.dir), 0, shift * sin(c.dir));
+  const turn = pivot(M(), center, to, rot(0, cl(-ang(c.dir), -1.3, 1.3) * weight));
+  for (const bone of c.m) bone.premultiply(turn);
+  c.head.applyMatrix4(turn);
 }
 
 // High-perch lookdown gaze and draped tail sway with periodic tip taps.

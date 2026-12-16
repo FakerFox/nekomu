@@ -12,8 +12,9 @@ scene.background = new T.Color(0xfff2d8);
 const { sin, cos, PI, abs, sqrt, pow, max, min, atan2, hypot } = Math,
   TAU = PI * 2;
 let seed = 3572;
+const nextSeed = (value) => (Math.imul(value, 1664525) + 1013904223) >>> 0;
 function rand() {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  seed = nextSeed(seed);
   return seed / 4294967296;
 }
 const rn = (a, b) => a + (b - a) * rand(),

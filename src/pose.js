@@ -42,11 +42,11 @@ function segment(out, a, b, A, B, width = 1) {
   out.makeRotationFromQuaternion(q).multiply(stretch);
   out.setPosition(A.clone().sub(a.clone().applyMatrix4(out)));
 }
-function joint(a, b, l1, l2, sign, s) {
+function joint(a, b, l1, l2, sign, s, down = 0) {
   let d = b.clone().sub(a),
     len = max(0.001, d.length());
   d.divideScalar(len);
-  let axis = V(s * 0.095, 0, sign);
+  let axis = V(s * 0.095, -down, sign);
   axis.addScaledVector(d, -axis.dot(d)).normalize();
   let u = cl((l1 * l1 + len * len - l2 * l2) / (2 * len), 0.19 * len, len * 0.82);
   let h = sqrt(max(0.00002, l1 * l1 - u * u));
@@ -179,7 +179,7 @@ function pose(c, dt) {
     return (c[key] = damp(cur, goal, rate, dt));
   }
   let motion = fade('motion', max(moving, 0.59 * cl(abs(c.yawRate) / 3)), 12),
-    curl = fade('curl', +sleep, 3.25),
+    curl = fade('curl', +(sleep && !c.sleepPlan?.poses), j?.napSlip ? 12 : 3.25),
     sit = fade(
       'sit',
       +(['sit', 'wash', 'scratch', 'groom', 'groomed'].includes(mode) || (mode === 'interfere' && c.interferePose === 'sit')),
@@ -203,10 +203,15 @@ function pose(c, dt) {
   const guard = mode === 'highNap' && c.partner?.mode === 'reachBed' ? defendBed(c) : null;
   const wake = guard ? guard.wake : restPulse(visit, 0.31, 0.61, 0.96, 1.39);
   const swat = sm(0.53, 0.78, visit) * sm(1.09, 0.81, visit);
-  const rest = restFrame(c, age, dt, wake);
+  const rim = rimFrame(c, age, dt);
+  const jerk = rim ? rim.jerk * rim.weight : 0;
+  const twitch = rim ? rim.flick * rim.weight : napTwitch(c, age);
+  const rest = restFrame(c, age, dt, wake, rim);
+  const rimRoll = rest?.onRim ? rest.down : 0;
   const lounge = loungeFrame(c, age, dt);
   const st = stretchFrame(c, age, dt);
   const lt = litterFrame(c, age, dt);
+  const claws = clawFrame(c, age);
   const hd = handFrame(c, age, dt);
   const rb = rubFrame(c, age, dt);
   const stretch = st?.weight || 0,
@@ -346,6 +351,7 @@ function pose(c, dt) {
     chest.y += lt.chestY;
     chest.z += lt.chestZ;
   }
+  if (claws) clawBody(c, claws, rear, chest);
   rear.y += 0.014 * duel - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise;
   rear.y -= 0.046 * duck + 0.064 * cower + 0.028 * prowl;
   chest.y -= (0.062 + 0.022 * flinch) * duck + 0.064 * cower + 0.038 * prowl;
@@ -402,6 +408,7 @@ function pose(c, dt) {
   ]) {
     mixVec(p, spiral(z, 0, i === 1 ? 0.087 : 0.094), curl);
     if (c.place?.route) p.y -= 0.012 * curl;
+    p.y += i * 0.014 * jerk;
     if (guard && i === 2) {
       p.y += 0.028 * wake;
       p.x += 0.037 * guard.swat;
@@ -483,6 +490,7 @@ function pose(c, dt) {
   if (pw) goalYaw = mix(goalYaw, pw.yaw, pw.weight);
   if (gx.yawWeight > 0.001) goalYaw = mix(goalYaw, gx.yaw, gx.yawWeight);
   if (lt) goalYaw *= 1 - lt.headWeight;
+  if (claws) goalYaw = 0.07 * claws.rock;
   goalYaw += gx.yawOffset;
   if (c.plush || mode === 'tug' || mode === 'plushDrop') goalYaw = cl(ang(c.heading - c.dir), -0.48, 0.48);
   if (mode === 'plushSearch') goalYaw += 0.32 * sin(4.1 * age) * sm(0.35, 1.15, range(c.p, c.goal));
@@ -518,6 +526,7 @@ function pose(c, dt) {
   if (pw) goalPitch = mix(goalPitch, pw.pitch, pw.weight);
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
   if (lt) goalPitch = mix(goalPitch, lt.headPitch, lt.headWeight);
+  if (claws) goalPitch = (claws.upright ? mix(-0.29, 0.08, claws.weight) : 0.47) - 0.39 * claws.startle;
   goalPitch += gx.pitchOffset;
   if (mode === 'plushSearch') goalPitch = 0.32 + 0.07 * sin(age * 6);
   else if (mode === 'plushPick') {
@@ -615,7 +624,8 @@ function pose(c, dt) {
   }
   mixVec(hp, spiral(0.225, 0.035, 0.084), curl);
   if (c.place?.route) hp.y -= 0.006 * curl;
-  hp.y += 0.067 * curl * wake;
+  hp.y += 0.067 * curl * wake + 0.052 * jerk;
+  hp.z += 0.031 * jerk;
   if (guard) {
     hp.x = mix(hp.x, 0.079, wake);
     hp.z = mix(hp.z, 0.052 * cos(guard.turn), wake);
@@ -651,7 +661,12 @@ function pose(c, dt) {
   if (rb) rubHead(rb, hp, headQ);
   if (lounge) loungeHead(lounge, chest, hp, headQ, look);
   if (rest) restHead(rest, chest, hp, headQ);
+  if (jerk) headQ.slerp(rot(-0.12, 2.1, 0.48), jerk);
   if (hd) handHead(c, hd, hp, headQ);
+  if (claws) {
+    hp.z -= (claws.floor ? 0.004 : 0.05) * claws.weight;
+    hp.y += 0.024 * claws.weight + 0.012 * claws.startle;
+  }
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
   c.head.copy(hp);
   m[39].compose(hp, headQ, V(0.926, 0.937, 0.956));
@@ -675,6 +690,7 @@ function pose(c, dt) {
       ? 1
       : mix(mix(1.28 + 0.18 * outside.darkLevel - 0.5 * effectiveDay, 1.58, fear), 0.32, dazzle);
   c.pupilWidth = damp(c.pupilWidth ?? width, width, dazzle > 0 || fear > 0.5 ? 13 : 3, dt);
+  const drowsy = j?.napSlip && mode === 'air' ? sm(0.12, 0.008, age) : 1;
   let closed = max(
     neutralEyes ? 0 : sm(0.025, 0.095, sinceFlash) * sm(0.245, 0.13, sinceFlash),
     tailShow * 0.87 * sm(1, 1.46, age) * sm(2.19, 1.72, age),
@@ -683,12 +699,12 @@ function pose(c, dt) {
     flinch * 0.88,
     bonk * sm(1.35, 0.35, age) * 0.95,
     pet * 0.96,
-    curl * (1 - 0.86 * wake),
+    curl * (1 - 0.86 * wake) * drowsy,
     eat * 0.56,
     st?.closed || 0,
     wash * 0.69,
     scratch * 0.85,
-    rest?.closed || 0,
+    (rest?.closed || 0) * drowsy,
     lounge?.closed || 0,
     0.93 * (hd?.press || 0),
     rb?.closed || 0,
@@ -699,8 +715,9 @@ function pose(c, dt) {
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
       p = ears[i].position;
-    const quiet = 1 - max(rigid, fear, rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
-    const focus = guard ? -0.31 * wake : rest?.focus[i] || 0;
+    const quiet = 1 - max(rigid, fear, curl, rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
+    const flick = s === (rest?.side ?? 1) ? s * 0.42 * twitch : 0;
+    const focus = guard ? -0.31 * wake : (rest?.focus[i] || 0) + flick - s * 0.37 * jerk;
     const flat = max(duel, 0.44 * tug, 0.95 * fear * (1 - (rest?.body || 0)), flinch);
     const earQ = rot(
       -flat * 0.77 - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
@@ -942,6 +959,18 @@ function pose(c, dt) {
     ankle.lerp(spiral(front ? 0.102 : -0.135, s * 0.046, 0.04), curl);
     mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079), curl);
     if (guard && front && s === 1) bedPaw(c, guard, mid, ankle, toe, pawQ);
+    if (twitch && front && s === 1 && !rest) {
+      toe.y += 0.015 * twitch;
+      ankle.y += 0.009 * twitch;
+      pawQ.multiply(rot(0.29 * twitch));
+    }
+    if (jerk && front && s === 1) {
+      mid.y += 0.033 * jerk;
+      ankle.y += 0.067 * jerk;
+      toe.y += 0.086 * jerk;
+      toe.x += 0.035 * jerk;
+      pawQ.multiply(rot(0.74 * jerk));
+    }
     // Answer the visitor with the free paw, leaving the other three planted.
     if (front && s === 1 && curl && swat) {
       mid.lerp(V(0.069, 0.065, 0.12), swat * curl);
@@ -949,10 +978,11 @@ function pose(c, dt) {
       toe.lerp(V(0.18, 0.131, 0.07), swat * curl);
       pawQ.slerp(rot(0, 1.88), swat * curl);
     }
-    if (rest) restLeg(rest, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat);
+    if (rest) restLeg(rest, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twitch);
     else {
       if (lounge) loungeLeg(lounge, m, front, s, root, mid, ankle, toe, pawQ);
       if (hd && front) handLeg(hd, s, root, mid, ankle, toe, pawQ);
+      if (claws && front) clawLeg(c, claws, s, root, mid, ankle, toe, pawQ);
       if (front && mode === 'windowWatch' && c.windowKind === 'rain' && s === c.windowPaw)
         windowPaw(c, root, mid, ankle, toe, pawQ);
       segment(m[b], ref[0], ref[1], root, mid);
@@ -968,7 +998,7 @@ function pose(c, dt) {
       const floor = ((jumpLeg.toe.y + h) / j.height > 0.5 ? j.height : 0) - h;
       sh.position.y += floor;
       sh.material.opacity = 0.65 * sm(0.01, 0, abs(jumpLeg.toe.y - floor));
-    } else sh.material.opacity = 0.75 * cl(1 - (toe.y - 0.019 - (g.floor ?? 0)) / 0.047);
+    } else sh.material.opacity = 0.75 * cl(1 - (toe.y - 0.019 - (g.floor ?? 0)) / 0.047) * (1 - rimRoll);
   }
   let base = V(0, 0.019 + 0.221, -0.176).applyMatrix4(m[0]),
     trail = fade('trail', tor, 3.7),
@@ -1015,6 +1045,10 @@ function pose(c, dt) {
     ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
     if (lt && lt.freeze > 0.001) ({ angle, yaw } = litterTail(lt, angle, yaw, f));
     if (rb) ({ angle, yaw } = rubTail(rb, angle, yaw, tm, f));
+    if (claws) {
+      angle = mix(angle, 0.18 + 0.65 * f, claws.weight);
+      yaw += 0.48 * sin(age * 5.8 - f * 3) * f * claws.weight;
+    }
     // Let the tail trail in a dash, hold it still when frozen, wrap it
     // close to the flank on the floor. Override social tail greetings.
     angle = mix(angle, -0.88 + 0.63 * f + 0.39 * motion, tuck);
@@ -1027,15 +1061,26 @@ function pose(c, dt) {
     base.y = max(floorY + ground + (0.022 - 0.006 * f) * (thickness - 1), base.y);
     pivot(m[22 + k], V(0, 0, -0.35 * f), base, q, V(thickness, thickness, 1));
   }
+  if (rim?.down) positionAtRim(c, rim, waist);
   if (j?.slip && J?.air) {
-    const tip = Math.sign(j.turn) * hump(J.fly / 0.87);
     const center = V(0, 0.2, 0);
-    const righting = M();
-    pivot(righting, center, center, rot(0, 0, -0.71 * tip));
-    for (const bone of m) bone.premultiply(righting);
-    c.head.applyMatrix4(righting);
+    // Unfold in the air without making the torso spring up off the pad.
+    // The head and forequarters finish righting before the pelvis.
+    const target = center.clone();
+    const free = 1 - (rest?.body || 0);
+    if (j.napSlip) target.y -= 0.105 * (1 - curl) * free * sm(0.95, 0.26, J.fly);
+    const right = (end) => pivot(M(), center, target, rot(0, 0, -0.71 * Math.sign(j.turn) * free * hump(J.fly / end)));
+    const front = right(j.napSlip ? 0.56 : 0.87);
+    const waist = j.napSlip ? right(0.71) : front;
+    const rear = j.napSlip ? right(0.87) : front;
+    for (const [i, bone] of m.entries()) {
+      // Pelvis, hind legs and tail move together.
+      bone.premultiply(i === 1 ? waist : i === 0 || (i >= 14 && i <= 38) ? rear : front);
+    }
+    c.head.applyMatrix4(front);
   }
-  c.shadow.position.x = rest ? waist.x * rest.down : 0;
-  c.shadow.material.opacity = 0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0) + 0.14 * (lounge?.weight || 0);
+  c.shadow.position.x = rest && !rest.onRim ? waist.x * rest.down : 0;
+  c.shadow.material.opacity = (0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0) + 0.14 * (lounge?.weight || 0)) *
+    (rim ? 1 - rim.shift * rim.weight : 1);
   tickFurFx(c, dt);
 }

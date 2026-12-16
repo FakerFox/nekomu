@@ -80,3 +80,145 @@ export function checkSleep() {
     if (spot !== spots[0]) check(c.mode === 'walk', 'lost command during descent');
   }
 }
+
+export function checkSleepingPoses() {
+  const [c, other] = cats;
+  cats.length = 1;
+  count(1);
+  c.p.set(0, 0, 0);
+  c.dir = c.heading = c.root.rotation.y = 0;
+  const check = (ok, message) => {
+    if (!ok) throw Error(message + ' at ' + (t - c.since).toFixed(2) + ' (' + c.mode + ')');
+  };
+  function advance(frames) {
+    for (let i = 0; i < frames; i++) {
+      update(1 / 60);
+      pose(c, 1 / 60);
+      check(c.m.every((m) => m.elements.every(Number.isFinite)), 'invalid sleeping transform');
+    }
+  }
+  function sample(habit) {
+    c.habit = habit;
+    seed = 42;
+    let side = 0, back = 0, twitch = 0, slip = 0;
+    for (let i = 0; i < 500; i++) {
+      seed = nextSeed(seed);
+      const before = seed;
+      const nap = planNap(c, 30, false);
+      if (nap.poses?.[0].kind === 'sleepSide') side++;
+      if (nap.poses?.[0].kind === 'sleepBack') back++;
+      if (nap.twitches.length) twitch++;
+      c.place = lookout;
+      const high = planNap(c, 48, true);
+      check(!high.poses && seed === before, 'perch posture or shared random sequence changed');
+      if (Number.isFinite(high.slipAt)) slip++;
+      c.place = null;
+    }
+    return { side, back, twitch, slip };
+  }
+  const quiet = sample(sleepy), relaxed = sample(laidBack), active = sample(lively);
+  check(quiet.side > 2 * relaxed.side && relaxed.back > 2 * quiet.back, 'missing posture preferences');
+  check(active.twitch > relaxed.twitch && relaxed.twitch > quiet.twitch, 'missing movement preferences');
+  check(active.slip > quiet.slip && active.slip < 125, 'wrong fall frequency');
+
+  c.habit = { ...lively, sprawl: 1, bellyUp: 0, restless: 1 };
+  c.p.z = 1.85;
+  act(c, 'nap', 24);
+  check(!c.sleepPlan.poses, 'stretched into furniture');
+  c.p.z = 0;
+  act(c, 'nap', 24);
+  advance(132);
+  const plan = c.sleepPlan, since = c.since;
+  const chest = () => V(0, 1, 0).transformDirection(c.m[2]);
+  const paw = (s) => V(s * 0.044, 0.019, 0.127).applyMatrix4(c.m[s > 0 ? 13 : 9]);
+  check(abs(chest().y) < 0.16 && c.head.y < 0.07 && c.eyeOpen < 0.01, 'expected sleeping flank');
+  check(paw(-1).y < 0.032 && paw(1).z > c.head.z + 0.04, 'forepaws should rest past the cheek');
+  const up = paw(1), down = paw(-1);
+  advance(Math.round((plan.twitches[0] + 0.1 - (t - since)) * 60));
+  check(paw(1).distanceTo(up) > 0.008 && paw(-1).distanceTo(down) < 0.005, 'wrong paw twitch');
+  advance(Math.round((plan.poses[1].start + 1.3 - (t - since)) * 60));
+  check(chest().y < -0.95 && c.eyeOpen < 0.01 && c.head.y < 0.085, 'did not roll in sleep');
+  doAction('sleep');
+  advance(60);
+  check(c.sleepPlan === plan && c.since === since && chest().y < -0.95, 'repeated sleep rewound the roll');
+  status();
+  check($('state').textContent === '仰向けでお昼寝', 'wrong sleeping label');
+  doAction('walk', V(0, 0, 1));
+  advance(1);
+  check(chest().y < -0.8, 'interrupted pose snapped upright');
+  advance(80);
+  check(!c.sleepPlan && !c.recline && c.p.z > 0.1, 'could not interrupt a nap');
+
+  // Compress the wait before a rare slip, leaving the roll and flight intact.
+  function perch(route) {
+    c.place = route.at(-1);
+    c.p.copy(c.place.top);
+    c.dir = c.heading = c.root.rotation.y = napHeading(route);
+    c.speed = 0;
+    highNap(c);
+    c.sleepPlan.slipAt = 3;
+    advance(62);
+    check(paw(1).y > 0.031 && paw(-1).y < 0.025 && c.head.y < 0.09, 'missing small sleeping twitch');
+    advance(58);
+    check(c.head.y > 0.12 && paw(1).y > 0.09 && c.eyeOpen < 0.01, 'missing sleeping startle');
+    advance(32);
+    check(abs(chest().y) < 0.3 && !available(c.place), 'did not uncurl onto the flank');
+  }
+  for (const [route, habit] of [[platforms, laidBack], [wallSteps, sleepy]]) {
+    c.habit = habit;
+    perch(route);
+    advance(17);
+    check(chest().y < -0.55 && V(0, 1, 0).transformDirection(c.m[0]).y > -0.25, 'hips rolled with shoulders');
+    check(c.eyeOpen < 0.01 && c.p.equals(c.place.top), 'woke or left the perch before rolling');
+    advance(13);
+    check(!c.place && available(route.at(-1)) && c.flight?.napSlip && c.mode === 'air', 'failed to slip');
+    const landing = c.flight.to;
+    check(range(c.flight.from, landing) < 0.7, 'launched as far as a deliberate jump');
+    if (route === wallSteps) {
+      // A wide tracking shot along the wall used to hide the shelves mid-fall.
+      overview = false;
+      camAngle = 0;
+      zoom = 2.6;
+      resetView = true;
+      view(1 / 60);
+      check(wallShelves.visible && walls.every((w) => w.position.x > -3.3 || w.visible), 'lost wall during fall');
+    }
+    advance(19);
+    check(c.p.y < 1.1 && c.p.y > 0 && c.eyeOpen > 0.95, 'failed to wake in midair');
+    check(abs(chest().x) < 0.05 && abs(V(0, 1, 0).transformDirection(c.m[0]).x) > 0.25, 'hips should turn last');
+    advance(6);
+    const hindPaw = joints[1][3].clone().applyMatrix4(c.m[21]);
+    check(hindPaw.y < 0.22, 'hind paw stayed up on the pad');
+    advance(24);
+    check(c.mode === 'land' && c.wash < 0.01, 'lifted a paw before landing');
+    seed = 7; // The same draw should start a wash only for the laid-back cat.
+    advance(8);
+    check(!c.flight && c.p.y === 0 && c.p.distanceTo(landing) < 0.01, 'missed landing');
+    if (habit === laidBack) {
+      check(c.mode === 'wash' && c.wash < 0.01, 'expected a seated pause before grooming');
+      advance(48);
+      check(c.sit > 0.95 && paw(c.careSide).y > 0.19 && paw(-c.careSide).y < 0.04, 'missing paw wash');
+      doAction('walk', V());
+      advance(45);
+      check(c.mode === 'walk' && c.wash < 0.01, 'could not interrupt grooming');
+    } else check(c.mode === 'wait', 'every cat washed after a fall');
+  }
+  c.habit = { ...laidBack, washAfterFall: 1 };
+  perch(platforms);
+  advance(30);
+  doAction('walk', V());
+  advance(57);
+  check(c.mode === 'walk' && !c.queue && c.wash < 0.01, 'grooming overrode a queued command');
+  perch(platforms);
+  cats.push(other);
+  count(2);
+  other.p.copy(lookout.base);
+  act(other, 'wait', 60);
+  advance(50);
+  check(c.mode === 'highNap' && !c.rim && c.sleepPlan.slipAt === Infinity, 'fell onto another cat');
+  other.p.set(0, 0, 0);
+  other.reserved = platforms[0];
+  c.sleepPlan.slipAt = t - c.since + 0.3;
+  advance(30);
+  check(c.mode === 'highNap' && c.p.equals(lookout.top) && !c.flight, 'fell during a visit');
+}

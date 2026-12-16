@@ -288,7 +288,7 @@ function ripPlush(c) {
     piece.root.position.copy(seam).add(V(-half.position.x, 0, 0).applyQuaternion(piece.root.quaternion));
     piece.root.scale.setScalar(1);
   }
-  puffPlush(seam);
+  puffStuffing(seam);
   cancelPair(c);
   o.plush = q;
   // Sometimes both leave with a souvenir. More often one drops its end.
@@ -370,7 +370,7 @@ function posePlush() {
 }
 
 const cottonPuffs = [];
-function puffPlush(seam) {
+function puffStuffing(seam, floorY = 0) {
   let puff = cottonPuffs.find((g) => !g.visible);
   if (!puff) {
     puff = group(plushRoom);
@@ -386,6 +386,7 @@ function puffPlush(seam) {
   puff.visible = true;
   puff.position.copy(seam);
   puff.userData.start = t;
+  puff.userData.floorY = floorY;
 }
 
 function vanishPlush(p, age) {
@@ -457,7 +458,7 @@ function stepPlush(dt) {
     puff.children.forEach((tuft, i) => {
       const r = (0.12 + 0.12 * sin(i * 4)) * (1 - Math.exp(-age * 4));
       const y = (0.56 + 0.32 * cos(i)) * age - 1.43 * age * age;
-      tuft.position.set(r * sin(i * 2.4), max(0.009 - puff.position.y, y), r * cos(i * 2.4));
+      tuft.position.set(r * sin(i * 2.4), max(puff.userData.floorY + 0.009 - puff.position.y, y), r * cos(i * 2.4));
       tuft.scale.setScalar((0.011 + 0.004 * cos(i)) * sm(1.1, 0.48, age));
     });
   }

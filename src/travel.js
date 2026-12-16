@@ -124,6 +124,7 @@ function strideTick(c, dt, speed) {
       'groomed',
       'wash',
       'scratch',
+      'claw',
       'bat',
       'punch',
       'boxin',

@@ -161,6 +161,7 @@ export function checkRoom() {
   check([cat, owner].every((c) => c.m.every((m) => m.elements.every(Number.isFinite))), 'invalid fall rig');
   advance(44);
   check(!cat.flight && !owner.flight && !cat.p.y && !owner.p.y, 'failed to land');
+  check(cat.mode === 'wait' && owner.mode === 'wait', 'bed dispute triggered a sleep-fall wash');
 
   count(1);
   until(() => passenger?.mode === 'leave', 18, 'no exit');

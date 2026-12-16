@@ -130,7 +130,7 @@ box(room, trim, 0, 0.063, -2.78, 6.6, 0.126, 0.04, 0.003);
 const doorZ = -1.94;
 // Half width and height of the pet flap opening cut into the hall wall.
 const flapW = 0.21, flapH = 0.48;
-wall(3.34, 1.5, 0, 0.08, 3, 5.6);
+const rightWall = wall(3.34, 1.5, 0, 0.08, 3, 5.6);
 box(room, trim, 3.282, 0.063, 0, 0.038, 0.126, 5.6, 0.003);
 // The room door opens out to the hall, clear of the cushion and bookcase.
 function hallDoor() {
@@ -314,6 +314,8 @@ rug.rotation.x = -PI / 2;
 const jade = cloth(0x66857b),
   sand = cloth(0xffebc2),
   sienna = cloth(0xde7754);
+const sofaPillows = [];
+let sofaArm;
 function sofa() {
   let g = group(room, 1.78, 0, -2.022);
   ao(g, 0, 0, 3.65, 1.68, 0.7);
@@ -327,9 +329,11 @@ function sofa() {
   for (let s of [-1, 1]) {
     box(g, jade, s * 0.464, 0.4, 0.064, 0.915, 0.17, 0.728, 0.065);
     box(g, jade, s * 0.467, 0.627, -0.298, 0.937, 0.695, 0.25, 0.081).rotation.x = -0.137;
-    box(g, jade, s * 0.996, 0.464, 0, 0.17, 0.443, 0.918, 0.066);
+    const arm = box(g, jade, s * 0.996, 0.464, 0, 0.17, 0.443, 0.918, 0.066);
+    if (s < 0) sofaArm = arm;
     let pillow = box(g, s > 0 ? sienna : sand, s * 0.675, 0.656, -0.016, 0.427, 0.438, 0.189, 0.085);
     pillow.rotation.set(-0.34, s * -0.4, s * -0.24);
+    sofaPillows.push(pillow);
   }
 }
 sofa();

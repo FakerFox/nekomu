@@ -1,14 +1,95 @@
-// Social stance switching (R06: human vs. cat attitude) and
-// flocking / behavior contagion (R07: gathering around food & interesting activity).
+// Social stance switching (R06: human vs. cat attitude),
+// pairwise cat affinity & cat-interest temperament (bonded snuggling, rival sparring, aloof independence),
+// and flocking / behavior contagion (R07: gathering around food & interesting activity).
 // Loaded between needs.js and behavior.js in the shared simulation bundle.
 
 const HUMAN_STANCE_MODES = new Set(['call', 'pet', 'greet', 'wand', 'flick']);
 const CAT_STANCE_MODES = new Set(['meet', 'groom', 'groomed', 'spar', 'pursue', 'flee', 'tease', 'reachBed']);
-const CONTAGION_MODES = new Set(['inspect', 'punch', 'stare', 'eat', 'highNap', 'perch']);
+const CONTAGION_MODES = new Set(['inspect', 'punch', 'stare', 'eat', 'highNap', 'perch', 'nap', 'loaf', 'sideSit', 'roll']);
 const FLOCK_IDLE_MODES = new Set(['wait', 'sit', 'loaf', 'sideSit', 'walk', 'sniff']);
 const HUMAN_VOICE_MODES = new Set(['call', 'pet', 'greet', 'wait', 'sit', 'walk', 'loaf', 'sideSit', 'perch']);
+const REST_SNUGGLE_MODES = new Set(['nap', 'loaf', 'sideSit', 'roll', 'listen']);
+const SNUGGLE_ACTIVE_MODES = new Set(['nap', 'loaf', 'sideSit', 'roll', 'listen', 'sit']);
 
+// Curated pairwise affinities (-1: rivals, +1: inseparable) so the default room
+// and larger groups immediately show distinct relationships.
+const AFFINITY_PRESETS = {
+  '0:1': 0.86,   // こむぎ & すず: いつも寄り添う仲良し
+  '0:2': -0.80,  // こむぎ & くろ: 近づくとすぐ喧嘩
+  '1:4': 0.64,   // すず & あずき: 仲良し
+  '2:4': -0.70,  // くろ & あずき: 相性が悪い
+  '5:8': 0.82,   // むぎ & もも: 仲良し
+  '6:14': -0.76, // ハチ & こてつ: 喧嘩っ早い
+  '7:11': 0.76,  // そら & しお: 仲良し
+  '13:19': -0.72,// ラテ & モカ: 相性が悪い
+  '15:18': 0.80, // みけ & きなこ: 仲良し
+};
+
+const affinityMap = new Map();
 let socialScanAt = -1;
+
+function pairId(a, b) {
+  const ia = typeof a === 'number' ? a : a?.id;
+  const ib = typeof b === 'number' ? b : b?.id;
+  if (ia == null || ib == null || ia === ib) return null;
+  return ia < ib ? ia + ':' + ib : ib + ':' + ia;
+}
+
+function baseAffinity(ia, ib) {
+  const key = ia < ib ? ia + ':' + ib : ib + ':' + ia;
+  if (AFFINITY_PRESETS[key] !== undefined) return AFFINITY_PRESETS[key];
+  const lo = min(ia, ib);
+  const hi = max(ia, ib);
+  const h = sin((lo + 1) * 23.17 + (hi + 1) * 41.53 + lo * hi * 7.13) * 43758.5453;
+  const u = (h - Math.floor(h)) * 2 - 1;
+  // Mildly spread values across [-0.82, 0.82] with a mix of friends, neutrals and rivals.
+  return cl(Math.sign(u) * Math.pow(abs(u), 0.85) * 0.82, -0.85, 0.85);
+}
+
+function catAffinity(a, b) {
+  const key = pairId(a, b);
+  if (!key) return 0;
+  if (!affinityMap.has(key)) {
+    const ia = typeof a === 'number' ? a : a.id;
+    const ib = typeof b === 'number' ? b : b.id;
+    affinityMap.set(key, baseAffinity(ia, ib));
+  }
+  return affinityMap.get(key);
+}
+
+function setAffinity(a, b, value) {
+  const key = pairId(a, b);
+  if (!key) return;
+  affinityMap.set(key, cl(value, -1, 1));
+}
+
+function nudgeAffinity(a, b, delta) {
+  const key = pairId(a, b);
+  if (!key) return;
+  affinityMap.set(key, cl(catAffinity(a, b) + delta, -1, 1));
+}
+
+function resetAffinities() {
+  affinityMap.clear();
+}
+
+function catInterest(c) {
+  if (!c) return 0.55;
+  if (typeof c.catInterest === 'number') return cl(c.catInterest, 0, 1);
+  return cl(profiles[c.id]?.catInterest ?? 0.55, 0, 1);
+}
+
+function isAloof(c) {
+  return catInterest(c) < 0.22;
+}
+
+function isBonded(a, b) {
+  return !!(a && b && a !== b && !isAloof(a) && !isAloof(b) && catAffinity(a, b) >= 0.45);
+}
+
+function isRival(a, b) {
+  return !!(a && b && a !== b && !isAloof(a) && !isAloof(b) && catAffinity(a, b) <= -0.4);
+}
 
 function inReplay(c) {
   if (typeof review !== 'undefined' && review) return true;
@@ -27,12 +108,33 @@ function resetSocial(c) {
   c.humanRubNext = t + 5;
   c.socialCooldown = t + 3;
   c.flock = null;
+  c.snuggleWith = null;
   c.contagionUntil = 0;
   c.lastBroadcastKey = null;
 }
 
 function clearFlock(c) {
-  if (c) c.flock = null;
+  if (!c) return;
+  c.flock = null;
+  if (c.snuggleWith && c.snuggleWith.snuggleWith === c) c.snuggleWith.snuggleWith = null;
+  c.snuggleWith = null;
+}
+
+function socialLabel(c) {
+  if (!c) return null;
+  if (c.flock?.kind === 'snuggle' && c.flock.leader) return c.flock.leader.name + 'のそばへ';
+  if (c.flock?.kind === 'avoid') return 'ひとりの場所へ';
+  if (
+    c.snuggleWith &&
+    SNUGGLE_ACTIVE_MODES.has(c.mode) &&
+    c.snuggleWith.root?.visible &&
+    !c.snuggleWith.place &&
+    !tucked(c.snuggleWith) &&
+    range(c.p, c.snuggleWith.p) < 0.85
+  ) {
+    return c.snuggleWith.name + 'と寄り添っています';
+  }
+  return null;
 }
 
 function socialCanAct(c) {
@@ -79,21 +181,45 @@ function tickSocial(c, dt) {
     c.humanBlend = 0;
     c.catBlend = 0;
     c.catAlert = 0;
+    c.snuggleWith = null;
     return;
+  }
+
+  // Keep or clear the current snuggle companion.
+  if (c.snuggleWith) {
+    const buddy = c.snuggleWith;
+    if (
+      !SNUGGLE_ACTIVE_MODES.has(c.mode) ||
+      c.place ||
+      c.flight ||
+      tucked(c) ||
+      !buddy.root?.visible ||
+      buddy.place ||
+      buddy.flight ||
+      tucked(buddy) ||
+      range(c.p, buddy.p) > 0.92
+    ) {
+      if (buddy.snuggleWith === c) buddy.snuggleWith = null;
+      c.snuggleWith = null;
+    }
   }
 
   const near = nearestResidentCat(c);
   const closeCamera = c === selected && !overview && camDist < 2.35;
   const awake = !c.flight && (c.curl || 0) < 0.25 && !tucked(c);
+  const aloof = isAloof(c);
+  const nearAff = near.cat ? catAffinity(c, near.cat) : 0;
+  const nearRival = near.cat ? isRival(c, near.cat) : false;
+  const nearBonded = near.cat ? isBonded(c, near.cat) : false;
 
   if (c.partner || CAT_STANCE_MODES.has(c.mode)) {
     setStance(c, 'cat', c.partner || near.cat);
   } else if (HUMAN_STANCE_MODES.has(c.mode)) {
     c.humanHoldUntil = max(c.humanHoldUntil || 0, t + 3.5);
     setStance(c, 'human', null);
-  } else if (closeCamera && awake && (!near.cat || near.dist > 0.95)) {
+  } else if (closeCamera && awake && (!near.cat || aloof || near.dist > (nearRival ? 1.25 : 0.95))) {
     setStance(c, 'human', null);
-  } else if (near.cat && near.dist < 1.35 && awake) {
+  } else if (near.cat && awake && !aloof && near.dist < (nearRival ? 1.65 : 1.35)) {
     setStance(c, 'cat', near.cat);
   } else if (closeCamera && awake && t < (c.humanHoldUntil || 0)) {
     setStance(c, 'human', null);
@@ -113,9 +239,14 @@ function tickSocial(c, dt) {
     } else if (c.mode === 'groom' || c.mode === 'groomed') {
       targetAlert = 0;
     } else if (c.partner) {
-      targetAlert = c.social === 'groom' ? 0.1 : 0.6;
+      targetAlert = c.social === 'groom' ? 0.05 : 0.6;
+    } else if (near.cat && nearBonded) {
+      targetAlert = (c.warnTail || 0) * 0.25;
+    } else if (near.cat && nearRival && near.dist < 1.65) {
+      targetAlert = max(sm(1.65, 0.5, near.dist) * (0.68 + 0.32 * -nearAff), (c.warnTail || 0) * 0.95);
     } else if (near.cat && near.dist < 1.25) {
-      targetAlert = max(sm(1.25, 0.45, near.dist) * 0.72, (c.warnTail || 0) * 0.85);
+      const bias = cl(0.72 - nearAff * 0.45, 0.12, 0.95);
+      targetAlert = max(sm(1.25, 0.45, near.dist) * bias, (c.warnTail || 0) * 0.85);
     }
   }
   c.catAlert = damp(c.catAlert || 0, targetAlert, targetAlert > (c.catAlert || 0) ? 9 : 4.5, dt);
@@ -124,6 +255,8 @@ function tickSocial(c, dt) {
     tickHumanStance(c, dt, closeCamera);
   } else if (isCat) {
     tickCatStance(c, dt, near);
+  } else if (aloof && near.cat && near.dist < 0.9 && awake) {
+    tickAloofProximity(c, dt, near);
   }
   tickFlockMember(c);
 }
@@ -163,6 +296,58 @@ function tickFlockMember(c) {
         const nextMode = rand() < 0.55 ? 'sniff' : rand() < 0.75 ? 'greet' : 'sit';
         act(c, nextMode, rn(1.4, 2.4));
         hear(c, food.position, 1.4);
+      }
+    }
+    return;
+  }
+
+  if (f.kind === 'snuggle') {
+    const buddy = f.leader;
+    if (
+      !buddy ||
+      !buddy.root?.visible ||
+      buddy.place ||
+      buddy.flight ||
+      tucked(buddy) ||
+      t > f.until ||
+      !socialCanAct(c) ||
+      range(buddy.p, f.target) > 0.95
+    ) {
+      c.flock = null;
+      return;
+    }
+    if (c.mode === 'walk' && range(c.p, c.goal) < 0.16) {
+      c.heading = buddy.dir + rn(-0.34, 0.34);
+      c.snuggleWith = buddy;
+      if (SNUGGLE_ACTIVE_MODES.has(buddy.mode) && !buddy.snuggleWith) buddy.snuggleWith = c;
+      if (buddy.mode === 'nap' || (c.needs?.sleep || 0) > 0.45) {
+        act(c, 'nap', rn(26, 58));
+      } else if (rand() < 0.44) {
+        act(c, 'loaf', rn(18, 42));
+      } else if (rand() < 0.52) {
+        act(c, 'sideSit', rn(16, 36));
+      } else {
+        act(c, 'nap', rn(22, 48));
+      }
+      if (t >= (c.voiceUntil || 0) && rand() < 0.38) speak(c, 'trill');
+      nudgeAffinity(c, buddy, 0.02);
+      c.flock = null;
+    }
+    return;
+  }
+
+  if (f.kind === 'avoid') {
+    if (t > f.until || !socialCanAct(c)) {
+      c.flock = null;
+      return;
+    }
+    if (c.mode === 'walk' && range(c.p, c.goal) < 0.18) {
+      c.flock = null;
+      if (rand() < 0.35 && seekHighOrTight(c)) return;
+      if (rand() < 0.45) {
+        act(c, rand() < 0.5 ? 'loaf' : 'sideSit', rn(10, 22));
+      } else {
+        relax(c);
       }
     }
     return;
@@ -228,33 +413,103 @@ function tickHumanStance(c, dt, closeCamera) {
   }
 }
 
+// Aloof cats have almost no interest in other cats: they either ignore a cat
+// walking near them, or calmly drift away to a quieter spot to do their own thing.
+function tickAloofProximity(c, dt, near) {
+  if (!near.cat || c.partner || !socialCanAct(c) || c.flock) return;
+  if (t < (c.socialCooldown || 0)) return;
+  if (rand() >= dt * 0.45) return;
+
+  c.socialCooldown = t + rn(6.5, 13.0);
+  const crowdChance = near.dist < 0.62 ? 0.58 : 0.28;
+  if (rand() < crowdChance) {
+    seekAloneSpot(c);
+  }
+  // Otherwise do nothing at all: completely ignore the other cat.
+}
+
 function tickCatStance(c, dt, near) {
   const o = near.cat;
   if (!o || c.partner || !socialCanAct(c) || c.flock) return;
-  if (near.dist > 1.15 || t < (c.socialCooldown || 0)) return;
+  if (isAloof(c)) return;
+  if (t < (c.socialCooldown || 0)) return;
 
-  // Keep ears/gaze aware of the nearby cat.
-  if (near.dist < 0.95 && t >= (c.alertUntil || 0)) {
-    hear(c, o.p, 0.85);
+  const aff = catAffinity(c, o);
+  const rival = isRival(c, o);
+  const bonded = isBonded(c, o);
+  const otherAloof = isAloof(o);
+  const triggerDist = rival ? 1.48 : bonded ? 1.25 : 1.15;
+  if (near.dist > triggerDist) return;
+
+  // Keep ears/gaze aware of the nearby cat (stronger for rivals, softer for friends).
+  if (near.dist < (rival ? 1.35 : 0.95) && t >= (c.alertUntil || 0)) {
+    hear(c, o.p, rival ? 1.2 : 0.75);
   }
 
-  if (rand() >= dt * 0.62) return;
-  c.socialCooldown = t + rn(4.5, 9.5);
+  const rate = rival ? 1.15 + 0.85 * -aff : bonded ? 0.75 + 0.4 * aff : 0.62;
+  if (rand() >= dt * rate) return;
+  c.socialCooldown = t + (rival ? rn(2.2, 4.8) : bonded ? rn(4.0, 8.0) : rn(4.5, 9.5));
 
-  // Playfully tease a cat that is already rolling/napping nearby.
-  if ((o.mode === 'roll' || o.mode === 'nap') && !o.partner && !o.place && near.dist < 1.1 && rand() < 0.32) {
+  // If the other cat is aloof, it ignores invitations; just sniff briefly or move on.
+  if (otherAloof) {
+    if (c.mode === 'wait' || c.mode === 'sit') {
+      c.heading = yaw(c.p, o.p);
+      act(c, 'sniff', rn(0.9, 1.6));
+    }
+    return;
+  }
+
+  // Incompatible cats quickly spar or chase each other off when they get close.
+  const canPair = near.dist < triggerDist && free(o) && !guardsRest(o) && autonomousAllowed(o) && !o.flock;
+  if (rival) {
+    if (canPair && rand() < 0.86) {
+      pair(c, rand() < 0.72 ? 'spar' : 'pursue', false);
+      return;
+    }
+    if ((o.mode === 'roll' || o.mode === 'nap') && !o.partner && !o.place && near.dist < 1.1 && rand() < 0.35) {
+      if (pair(c, 'tease', false)) return;
+    }
+    if (c.mode === 'wait' || c.mode === 'sit') {
+      c.heading = yaw(c.p, o.p);
+      act(c, 'sit', rn(1.2, 2.2));
+    }
+    return;
+  }
+
+  // Bonded friends snuggle up when one is resting, or groom each other instead of fighting.
+  if (bonded) {
+    if (REST_SNUGGLE_MODES.has(o.mode) && !o.partner && !o.place && !c.snuggleWith && rand() < 0.76) {
+      if (seekSnuggle(c, o)) return;
+    }
+    if (canPair && rand() < 0.72) {
+      if (rand() < 0.42 && seekSnuggle(c, o)) return;
+      pair(c, 'groom', false);
+      return;
+    }
+    if (c.mode === 'wait' || c.mode === 'sit') {
+      if (rand() < 0.45 && seekSnuggle(c, o)) return;
+      if (rand() < 0.35 && clear(c.p, 0.52, c)) act(c, 'roll', rn(10, 18));
+      else {
+        c.heading = yaw(c.p, o.p);
+        act(c, 'sniff', rn(1.0, 1.8));
+      }
+    }
+    return;
+  }
+
+  // Neutral relationship: balanced playful teasing, grooming, sparring, or sniffing.
+  if ((o.mode === 'roll' || o.mode === 'nap') && !o.partner && !o.place && near.dist < 1.1 && rand() < 0.28) {
     if (pair(c, 'tease', false)) return;
   }
 
-  const canPair = near.dist < 1.15 && free(o) && !guardsRest(o) && autonomousAllowed(o) && !o.flock;
   const r = rand();
-  if (canPair && c.habit === lively && r < 0.54) {
-    pair(c, rand() < 0.48 ? 'pursue' : 'spar', false);
-  } else if (canPair && (c.habit === laidBack || (c.needs?.affection || 0) > 0.45) && r < 0.46) {
+  if (canPair && c.habit === lively && r < 0.52) {
+    pair(c, rand() < 0.52 ? 'pursue' : 'spar', false);
+  } else if (canPair && (c.habit === laidBack || (c.needs?.affection || 0) > 0.45 || aff > 0.15) && r < 0.46) {
     if (rand() < 0.35 && clear(c.p, 0.52, c)) act(c, 'roll', rn(10, 18));
     else pair(c, 'groom', false);
   } else if (canPair && r < 0.42) {
-    pair(c, rand() < 0.58 ? 'spar' : 'pursue', false);
+    pair(c, rand() < 0.52 - aff * 0.3 ? 'spar' : 'pursue', false);
   } else if (c.mode === 'wait' || c.mode === 'sit') {
     if (rand() < 0.22 && clear(c.p, 0.52, c)) act(c, 'roll', rn(9, 16));
     else {
@@ -296,6 +551,108 @@ function socialTail(c, angle, tailYaw, tm, f, ctx) {
   }
 
   return { angle, yaw: tailYaw };
+}
+
+// Helper: pick a cozy floor spot right beside a bonded friend for snuggling.
+function pickSnuggleSpot(c, buddy) {
+  const gap = 0.38 * (c.size + buddy.size) * 0.5;
+  const sideBias = c.id % 2 ? 1 : -1;
+  const angles = [
+    buddy.dir + sideBias * (PI / 2),
+    buddy.dir - sideBias * (PI / 2),
+    buddy.dir + sideBias * (PI / 2 + 0.45),
+    buddy.dir - sideBias * (PI / 2 + 0.45),
+    buddy.dir + sideBias * (PI / 2 - 0.45),
+    buddy.dir - sideBias * (PI / 2 - 0.45),
+    buddy.dir + PI,
+    buddy.dir,
+  ];
+  for (let d of [gap, gap + 0.07, gap + 0.13]) {
+    for (let a of angles) {
+      const q = within(ahead(buddy.p, a, d));
+      q.y = 0;
+      if (range(q, buddy.p) < gap * 0.85) continue;
+      if (!valid(q) || !clear(q, 0.35, c, buddy)) continue;
+      return q;
+    }
+  }
+  return null;
+}
+
+// Walk over and curl up right beside a bonded friend.
+function seekSnuggle(c, preferred = null) {
+  if (!socialCanAct(c) || c.flock || isAloof(c)) return false;
+  const maxId = residents();
+  let best = null;
+  let bestScore = -1e9;
+
+  const list = preferred ? [preferred] : cats;
+  for (let i = 0; i < list.length; i++) {
+    const o = list[i];
+    if (!o || o === c || !o.root?.visible || o.id >= maxId) continue;
+    if (o.place || o.flight || tucked(o) || o.exit || o === passenger) continue;
+    if (!isBonded(c, o)) continue;
+    const d = range(c.p, o.p);
+    if (d > 4.6) continue;
+    const restingBonus = REST_SNUGGLE_MODES.has(o.mode) ? 0.55 : o.mode === 'sit' || o.mode === 'wait' ? 0.18 : -0.35;
+    if (!preferred && restingBonus < 0) continue;
+    const score = catAffinity(c, o) * 1.4 + restingBonus - d * 0.16;
+    if (score > bestScore) {
+      bestScore = score;
+      best = o;
+    }
+  }
+  if (!best) return false;
+
+  const q = pickSnuggleSpot(c, best);
+  if (!q) return false;
+
+  // Already right beside the bonded friend: settle down immediately.
+  if (range(c.p, best.p) < 0.56 && range(c.p, q) < 0.25) {
+    c.heading = best.dir + rn(-0.32, 0.32);
+    c.snuggleWith = best;
+    if (SNUGGLE_ACTIVE_MODES.has(best.mode) && !best.snuggleWith) best.snuggleWith = c;
+    act(c, best.mode === 'nap' ? 'nap' : rand() < 0.5 ? 'loaf' : 'nap', rn(22, 52));
+    if (t >= (c.voiceUntil || 0) && rand() < 0.35) speak(c, 'trill');
+    nudgeAffinity(c, best, 0.02);
+    return true;
+  }
+
+  c.flock = { kind: 'snuggle', leader: best, target: q.clone(), arrived: false, until: t + 13 };
+  go(c, q, 'walk');
+  return true;
+}
+
+// Pick a floor spot that maximizes distance from all other visible resident cats.
+function pickQuietSpot(c) {
+  const maxId = residents();
+  let best = null;
+  let bestMinDist = -1;
+  for (let i = 0; i < 18; i++) {
+    const q = randomPoint();
+    if (!valid(q) || !clear(q, 0.42, c)) continue;
+    let nearest = 10;
+    for (let j = 0; j < cats.length; j++) {
+      const o = cats[j];
+      if (o === c || !o.root?.visible || o.id >= maxId || tucked(o)) continue;
+      nearest = min(nearest, range(q, o.p));
+    }
+    if (nearest > bestMinDist) {
+      bestMinDist = nearest;
+      best = q;
+    }
+  }
+  return best;
+}
+
+// Calmly drift away from nearby cats to a quieter corner of the room.
+function seekAloneSpot(c) {
+  if (!socialCanAct(c) || c.flock) return false;
+  const q = pickQuietSpot(c);
+  if (!q || range(c.p, q) < 0.65) return false;
+  c.flock = { kind: 'avoid', target: q.clone(), arrived: false, until: t + 11 };
+  go(c, q, 'walk');
+  return true;
 }
 
 // Helper: pick an unobstructed floor spot around an anchor point for flocking.
@@ -356,14 +713,17 @@ function updateFoodFlock() {
       if (d > 3.6) continue;
       const hunger = c.needs?.hunger || 0.3;
       const curiosity = c.needs?.curiosity || 0.3;
+      if (isAloof(c) && hunger < 0.52) continue;
       if (hunger < 0.22 && curiosity < 0.32 && d > 2.0) continue;
-      candidates.push({ c, score: hunger * 1.4 + curiosity * 0.8 - d * 0.22 });
+      const ownerAff = foodOwner ? catAffinity(c, foodOwner) : 0;
+      candidates.push({ c, score: hunger * 1.4 + curiosity * 0.8 + ownerAff * 0.3 - d * 0.22 });
     }
     candidates.sort((a, b) => b.score - a.score);
 
     for (let i = 0; i < candidates.length && flockers.length < 3; i++) {
       const c = candidates[i].c;
-      const q = pickFlockSpot(c, food.position, 0.48, 0.78, false);
+      const minR = foodOwner && isRival(c, foodOwner) ? 0.72 : 0.48;
+      const q = pickFlockSpot(c, food.position, minR, minR + 0.3, false);
       if (!q) continue;
       c.flock = { kind: 'food', target: food.position.clone(), arrived: false, until: t + 11 };
       go(c, q, 'walk');
@@ -373,7 +733,7 @@ function updateFoodFlock() {
   }
 }
 
-// R07: Behavior contagion when a cat starts inspect / punch / stare / highNap / perch.
+// R07: Behavior contagion when a cat starts inspect / punch / stare / highNap / perch / resting.
 function updateContagion() {
   // Broadcast newly started interesting behaviors to nearby idle cats.
   const maxId = residents();
@@ -389,6 +749,7 @@ function updateContagion() {
     const isInspect = leader.mode === 'inspect' || leader.mode === 'punch';
     const isStare = leader.mode === 'stare';
     const isPerch = leader.mode === 'highNap' || leader.mode === 'perch';
+    const isRest = REST_SNUGGLE_MODES.has(leader.mode) && !leader.place;
     const anchor = isInspect && visitor.visible
       ? visitor.position.clone()
       : isStare && leader.gazeState?.starePoint
@@ -401,11 +762,33 @@ function updateContagion() {
     for (let j = 0; j < cats.length && recruited < 2; j++) {
       const o = cats[j];
       if (o === leader || !socialCanAct(o) || o.flock || t < (o.contagionUntil || 0)) continue;
+      if (isAloof(o)) continue;
       if (!FLOCK_IDLE_MODES.has(o.mode)) continue;
+
+      const aff = catAffinity(o, leader);
+      if (aff <= -0.3) continue;
+
+      // Floor rest contagion is specifically for bonded friends snuggling together.
+      if (isRest) {
+        if (!isBonded(o, leader) || o.snuggleWith) continue;
+        if (range(o.p, leader.p) > 3.8) continue;
+        const prob = 0.38 + 0.35 * aff + 0.22 * (o.needs?.sleep || 0.3);
+        if (rand() >= prob) continue;
+        if (seekSnuggle(o, leader)) {
+          o.contagionUntil = t + rn(14, 24);
+          recruited++;
+        }
+        continue;
+      }
+
       const dist = isStare ? range(o.p, leader.p) : range(o.p, anchor);
       if (dist > 3.0) continue;
 
-      const prob = 0.28 + 0.35 * (o.needs?.curiosity || 0.3) + (isPerch ? 0.18 * (o.needs?.sleep || 0.3) : 0);
+      const prob =
+        0.24 +
+        0.32 * (o.needs?.curiosity || 0.3) +
+        max(0, aff) * 0.25 +
+        (isPerch ? 0.18 * (o.needs?.sleep || 0.3) : 0);
       if (rand() >= prob) continue;
 
       o.contagionUntil = t + rn(12, 22);

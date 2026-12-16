@@ -180,9 +180,9 @@ function choose(c, d, a = c.dir, r = 0.35) {
 }
 function newCat(id) {
   let c = makeRig(id);
-  const { name, sex, pawBias, habit } = profiles[id];
+  const { name, sex, pawBias, habit, catInterest } = profiles[id];
   Object.assign(c, {
-    id, name, sex, pawBias, habit,
+    id, name, sex, pawBias, habit, catInterest,
     plump: [3, 9, 16].includes(id) ? 1 : 0,
     planted: [],
     size: id === 0 ? 1 : rn(0.84, 1.075),
@@ -267,6 +267,8 @@ function cancelPair(c) {
   let o = c.partner;
   if (o) {
     o.partner = c.partner = null;
+    c.socialCooldown = max(c.socialCooldown || 0, t + rn(5, 9));
+    o.socialCooldown = max(o.socialCooldown || 0, t + rn(5, 9));
     if (o.mode === 'highNap') return;
     if (o.place?.route) drop(o);
     else if (!guardsRest(o)) act(o, 'wait', 0.64);
@@ -500,7 +502,8 @@ function next(c) {
     if (routes.some((route) => visitSteps(c, route))) return;
   }
   if (c.habit.linger && rand() < c.habit.rest * 0.6) return settleDown(c);
-  if (c.habit === lively && rand() < 0.16 && pair(c, 'tease')) return;
+  if (!isAloof(c) && rand() < 0.18 * catInterest(c) && seekSnuggle(c)) return;
+  if (!isAloof(c) && c.habit === lively && rand() < 0.16 && pair(c, 'tease')) return;
   let v = rand();
   if (v < 0.042 && available(bedSpot)) visitBed(c);
   else if (v < 0.071 && shelfSpots.some(available)) jumpUp(c, 'shelf');
@@ -508,16 +511,18 @@ function next(c) {
   else if (v < 0.24) beam(c);
   else if (v < 0.285 && dens.filter((d) => d.owner).length < 2 && seekBox(c)) return;
   else if (v < 0.317 && !curious) investigate(c);
-  else if (v < 0.422 && pair(c, rand() < 0.44 ? 'pursue' : rand() < 0.48 ? 'spar' : 'groom', false)) return;
+  else if (v < 0.422 && !isAloof(c) && pair(c, rand() < 0.44 ? 'pursue' : rand() < 0.48 ? 'spar' : 'groom', false)) return;
   else if (v < 0.49 && ballOwner === null && c.p.distanceTo(ball.position) < 1.8) playBall(c, rand() < 0.42);
   else if (v < 0.52 && seekLitter(c)) return;
   else if (v < 0.57 && seekScent(c)) return;
   else if (v < 0.61 && seekRub(c)) return;
   else if (v < 0.64 && seekInterfere(c)) return;
+  else if (isAloof(c) && rand() < 0.68 && seekAloneSpot(c)) return;
   else go(c, choose(c, rn(1.04, 3.9), c.dir + rn(-2.9, 2.9)));
 }
 function settleDown(c, settled = false) {
   if (!settled && avoidChill(c)) return;
+  if (!settled && !isAloof(c) && rand() < 0.34 * catInterest(c) && seekSnuggle(c)) return;
   if (rand() < rollOdds(c) && clear(c.p, 0.52, c)) act(c, 'roll');
   else if (rand() < 0.24) act(c, 'loaf');
   else act(c, 'nap');
@@ -563,14 +568,27 @@ function visitRestingCat(c, o) {
   return false;
 }
 function pair(c, style, user = false) {
+  if (!user && isAloof(c)) return false;
   let near = cats
     .filter((o) => {
       if (o === c || o === curious || o.den || o.litter || o.id >= residents() || (!user && o === selected && t <= latest + 7)) return false;
+      if (!user && isAloof(o)) return false;
+      if (!user) {
+        const aff = catAffinity(c, o);
+        if (style === 'groom' && aff < -0.25) return false;
+        if (style === 'spar' && aff > 0.45 && !guardsRest(o)) return false;
+      }
       if (guardsRest(o)) return !o.partner && (user || t >= o.quietUntil) && o.since + o.timer - t > 4;
       if (style === 'tease') return false;
       return free(o) || (user && !o.flight && !o.place && !o.reserved && o !== foodOwner && o !== ballOwner);
     })
-    .sort((a, b) => range(a.p, c.p) - range(b.p, c.p));
+    .sort((a, b) => {
+      if (user) return range(a.p, c.p) - range(b.p, c.p);
+      const bias = style === 'groom' ? -1.1 : style === 'spar' || style === 'pursue' ? 1.1 : 0;
+      const sa = range(a.p, c.p) + bias * catAffinity(c, a);
+      const sb = range(b.p, c.p) + bias * catAffinity(c, b);
+      return sa - sb;
+    });
   if (!near.length && user) {
     let waiting = cats.find(
       (o) => o !== c && o.id < residents() && o !== curious && !o.den && !o.litter && !o.partner && !o.flight && !o.place && !guardsRest(o),
@@ -893,6 +911,7 @@ function tick(c, dt) {
       go(c, choose(c, 1.25, yaw(o.p, p), 0.43));
     } else if (o) {
       let spar = m === 'spar';
+      if (m === 'spar' || m === 'groom') nudgeAffinity(c, o, spar ? -0.02 : 0.02);
       cancelPair(c);
       if (spar) beam(c);
       else act(c, 'sit', 1.67);

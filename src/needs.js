@@ -126,6 +126,8 @@ function tickNeeds(c, dt) {
       delta = relief[k] < 0 ? relief[k] : delta + relief[k];
     } else if (k === 'perch' && elevated) {
       delta = -0.025;
+    } else if (k === 'affection' && c.snuggleWith) {
+      delta = -0.025;
     }
     c.needs[k] = cl(c.needs[k] + delta * dt, 0, 1);
   }
@@ -217,6 +219,7 @@ function chooseNeedAction(c, fromRelax = false) {
   }
   if (topKey === 'sleep') {
     if (!fromRelax && seekSun(c, 1.2)) return true;
+    if (!fromRelax && !isAloof(c) && rand() < 0.32 * catInterest(c) && seekSnuggle(c)) return true;
     if (!fromRelax && available(bedSpot) && rand() < 0.34) return visitBed(c);
     if (!fromRelax && c.needs.perch > 0.44 && seekHighOrTight(c)) return true;
     settleDown(c);
@@ -227,8 +230,8 @@ function chooseNeedAction(c, fromRelax = false) {
       playBall(c, rand() < 0.42);
       return true;
     }
-    if (pair(c, rand() < 0.5 ? 'pursue' : 'spar', false)) return true;
-    if (c.habit === lively && rand() < 0.32 && pair(c, 'tease', false)) return true;
+    if (!isAloof(c) && pair(c, rand() < 0.5 ? 'pursue' : 'spar', false)) return true;
+    if (!isAloof(c) && c.habit === lively && rand() < 0.32 && pair(c, 'tease', false)) return true;
     if (!fromRelax) {
       beam(c);
       return true;
@@ -251,7 +254,8 @@ function chooseNeedAction(c, fromRelax = false) {
     return true;
   }
   if (topKey === 'affection') {
-    if (pair(c, 'groom', false)) return true;
+    if (!isAloof(c) && rand() < 0.45 && seekSnuggle(c)) return true;
+    if (!isAloof(c) && pair(c, 'groom', false)) return true;
     if (rand() < 0.42 && clear(c.p, 0.52, c)) {
       act(c, 'roll');
       return true;

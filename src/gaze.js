@@ -75,6 +75,7 @@ function findCrossingTarget(c) {
 
   for (const o of cats) {
     if (o === c || !o.root.visible) continue;
+    if (isAloof(c) && o !== c.partner) continue;
     const jumping = !!o.flight;
     const spd = o.actual || 0;
     if (spd < 0.22 && !jumping) continue;

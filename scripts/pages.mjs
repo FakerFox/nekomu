@@ -22,6 +22,9 @@ const topics = {
   G02: ['背中をかく', 'scratch'],
   R01: ['聞き耳と寝返り'],
   J02: ['壁の階段と寝場所の取り合い'],
+  R02: ['なでる手と前足'],
+  R03: ['雷鳴と稲光'],
+  R04: ['窓辺の視線と顔立ち'],
 };
 const toc = [];
 function shortcuts(id) {
@@ -53,6 +56,9 @@ class Notebook extends Renderer {
   link(token) {
     if (token.href.startsWith('../')) {
       return super.link({ ...token, href: repository + '/blob/main/' + token.href.slice(3) });
+    }
+    if (/^(?:\.\/)?[^/:#]+\.md(?:$|#)/.test(token.href)) {
+      return super.link({ ...token, href: repository + '/blob/main/docs/' + token.href.replace(/^\.\//, '') });
     }
     return super.link(token);
   }

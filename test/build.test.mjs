@@ -39,7 +39,14 @@ test('the guide identifies the build and links to the repository', () => {
 });
 
 test('relative links in the project notes resolve in the checkout', () => {
-  for (const file of ['README.md', 'docs/motion-notes.md']) {
+  for (const file of [
+    'README.md',
+    'AGENTS.md',
+    'docs/motion-notes.md',
+    'docs/development.md',
+    'docs/roadmap.md',
+    'docs/ui-design.md',
+  ]) {
     const url = new URL(file, root);
     const markdown = readFileSync(url, 'utf8');
     for (const [, link] of markdown.matchAll(/\]\(([^)]+)\)/g)) {

@@ -22,7 +22,7 @@ function circleForNap(c) {
 }
 
 function restingPaw(c) {
-  return (c.mode === 'nap' && !c.napPlan.poses) || c.id % 2 === 0 ? 1 : -1;
+  return (c.mode === 'nap' && !c.sleepPlan.poses) || c.id % 2 === 0 ? 1 : -1;
 }
 
 // Choose once per nap. A cat needs room for both the outstretched
@@ -65,8 +65,8 @@ function planNap(c, duration, high) {
 }
 
 function napTwitch(c, age) {
-  if (!c.napPlan || c.partner) return 0;
-  const start = c.napPlan.twitches.find((at) => at <= age && age < at + 0.65);
+  if (!c.sleepPlan || c.partner) return 0;
+  const start = c.sleepPlan.twitches.find((at) => at <= age && age < at + 0.65);
   if (start === undefined) return 0;
   const u = age - start;
   return restPulse(u, 0, 0.09, 0.12, 0.27) + 0.6 * restPulse(u, 0.32, 0.4, 0.43, 0.65);
@@ -133,7 +133,7 @@ function rollPose(c, time, weight) {
 }
 function restFrame(c, age, dt, wake, rim) {
   const rolling = c.mode === 'roll';
-  const sprawled = !!c.napPlan?.poses;
+  const sprawled = !!c.sleepPlan?.poses;
   const hugging = c.mode === 'plushNap';
   const active = rolling || sprawled || hugging || c.mode === 'listen';
   if (!active && !c.recline && !rim?.down) return null;

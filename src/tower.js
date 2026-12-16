@@ -108,7 +108,7 @@ function leaveSteps(c, bySteps = false) {
 function stepsTick(c, age) {
   if (c.mode === 'highNap') {
     if (!c.partner && age >= c.timer) leaveSteps(c);
-    else if (age >= c.napPlan.slipAt - rimLead) {
+    else if (age >= c.sleepPlan.slipAt - rimLead) {
       // Recheck throughout the roll. An arriving visitor, including a
       // reservation below, takes precedence over this one chance to slip.
       const { route, base, top } = c.place;
@@ -116,8 +116,8 @@ function stepsTick(c, age) {
       const landing = base.clone();
       landing.x += Math.sign(top.x) * 0.36;
       if (c.partner || t < c.quietUntil || !route.slice(0, -1).every(available) || !clear(landing, 0.5, c)) {
-        c.napPlan.slipAt = Infinity;
-      } else if (age >= c.napPlan.slipAt) {
+        c.sleepPlan.slipAt = Infinity;
+      } else if (age >= c.sleepPlan.slipAt) {
         c.p.x -= Math.sign(top.x) * napRim;
         launch(c, landing, 'slip');
       }
@@ -236,7 +236,7 @@ const rimLead = 2.1;
 const napRim = 0.18;
 function rimFrame(c, age, dt) {
   const air = c.flight?.napSlip && c.mode === 'air';
-  const at = air ? age : age - (c.napPlan?.slipAt ?? Infinity);
+  const at = air ? age : age - (c.sleepPlan?.slipAt ?? Infinity);
   if (at >= 0.29) {
     c.rim = null;
     return null;

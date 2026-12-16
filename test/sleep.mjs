@@ -124,11 +124,11 @@ export function checkSleepingPoses() {
   c.habit = { ...lively, sprawl: 1, bellyUp: 0, restless: 1 };
   c.p.z = 1.85;
   act(c, 'nap', 24);
-  check(!c.napPlan.poses, 'stretched into furniture');
+  check(!c.sleepPlan.poses, 'stretched into furniture');
   c.p.z = 0;
   act(c, 'nap', 24);
   advance(132);
-  const plan = c.napPlan, since = c.since;
+  const plan = c.sleepPlan, since = c.since;
   const chest = () => V(0, 1, 0).transformDirection(c.m[2]);
   const paw = (s) => V(s * 0.044, 0.019, 0.127).applyMatrix4(c.m[s > 0 ? 13 : 9]);
   check(abs(chest().y) < 0.16 && c.head.y < 0.07 && c.eyeOpen < 0.01, 'expected sleeping flank');
@@ -140,14 +140,14 @@ export function checkSleepingPoses() {
   check(chest().y < -0.95 && c.eyeOpen < 0.01 && c.head.y < 0.085, 'did not roll in sleep');
   doAction('sleep');
   advance(60);
-  check(c.napPlan === plan && c.since === since && chest().y < -0.95, 'repeated sleep rewound the roll');
+  check(c.sleepPlan === plan && c.since === since && chest().y < -0.95, 'repeated sleep rewound the roll');
   status();
   check($('state').textContent === '仰向けでお昼寝', 'wrong sleeping label');
   doAction('walk', V(0, 0, 1));
   advance(1);
   check(chest().y < -0.8, 'interrupted pose snapped upright');
   advance(80);
-  check(!c.napPlan && !c.recline && c.p.z > 0.1, 'could not interrupt a nap');
+  check(!c.sleepPlan && !c.recline && c.p.z > 0.1, 'could not interrupt a nap');
 
   // Compress the wait before a rare slip, leaving the roll and flight intact.
   function perch(route) {
@@ -156,7 +156,7 @@ export function checkSleepingPoses() {
     c.dir = c.heading = c.root.rotation.y = napHeading(route);
     c.speed = 0;
     highNap(c);
-    c.napPlan.slipAt = 3;
+    c.sleepPlan.slipAt = 3;
     advance(62);
     check(paw(1).y > 0.031 && paw(-1).y < 0.025 && c.head.y < 0.09, 'missing small sleeping twitch');
     advance(58);
@@ -215,10 +215,10 @@ export function checkSleepingPoses() {
   other.p.copy(lookout.base);
   act(other, 'wait', 60);
   advance(50);
-  check(c.mode === 'highNap' && !c.rim && c.napPlan.slipAt === Infinity, 'fell onto another cat');
+  check(c.mode === 'highNap' && !c.rim && c.sleepPlan.slipAt === Infinity, 'fell onto another cat');
   other.p.set(0, 0, 0);
   other.reserved = platforms[0];
-  c.napPlan.slipAt = t - c.since + 0.3;
+  c.sleepPlan.slipAt = t - c.since + 0.3;
   advance(30);
   check(c.mode === 'highNap' && c.p.equals(lookout.top) && !c.flight, 'fell during a visit');
 }

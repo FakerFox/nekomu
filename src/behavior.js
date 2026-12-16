@@ -252,8 +252,8 @@ function act(c, mode, seconds = 0) {
     c.rollPlan = planRoll(seconds, c.habit.linger);
   }
   if (mode === 'nap') seconds ||= c.habit.linger ? rn(65, 150) : rn(7, 13);
-  c.napPlan = mode === 'nap' || mode === 'highNap' ? planNap(c, seconds, mode === 'highNap') : null;
-  if (c.napPlan?.poses) c.rollPlan = c.napPlan.poses;
+  c.sleepPlan = mode === 'nap' || mode === 'highNap' ? planNap(c, seconds, mode === 'highNap') : null;
+  if (c.sleepPlan?.poses) c.rollPlan = c.sleepPlan.poses;
   if (mode === 'loaf') seconds ||= c.habit.linger ? rn(32, 72) : rn(10, 18);
   if (mode === 'sideSit') seconds ||= c.habit.linger ? rn(24, 52) : rn(8, 15);
   if (mode === 'stretch') {
@@ -389,7 +389,7 @@ function addCat(entering) {
   c.stretchFront = c.stretchArch = c.stretchYawn = c.stretchCurl = 0;
   c.scratch = c.wash = c.careTime = 0;
   c.rolling = c.rollAge = c.recline = c.tailShow = c.loaf = c.sideSit = 0;
-  c.rollPlan = c.napPlan = null;
+  c.rollPlan = c.sleepPlan = null;
   c.rim = null;
   c.quietUntil = 0;
   c.dazzleAt = -Infinity;
@@ -642,7 +642,7 @@ function relax(c) {
 // Approach the exposed paws. Never give the resting cat a new goal, heading
 // or timer, even when the visitor is recalled or removed halfway through.
 function visitRestingCat(c, o) {
-  const curled = o.mode === 'nap' && !o.napPlan.poses;
+  const curled = o.mode === 'nap' && !o.sleepPlan.poses;
   const side = restingPaw(o);
   const paws = ahead(o.p, o.dir, (curled ? 0.065 : 0.12) * o.size);
   const toward = o.dir + side * PI / 2;

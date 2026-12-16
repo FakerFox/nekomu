@@ -179,7 +179,7 @@ function pose(c, dt) {
     return (c[key] = damp(cur, goal, rate, dt));
   }
   let motion = fade('motion', max(moving, 0.59 * cl(abs(c.yawRate) / 3)), 12),
-    curl = fade('curl', +(sleep && !c.napPlan?.poses), j?.napSlip ? 12 : 3.25),
+    curl = fade('curl', +(sleep && !c.sleepPlan?.poses), j?.napSlip ? 12 : 3.25),
     sit = fade(
       'sit',
       +(['sit', 'wash', 'scratch', 'groom', 'groomed'].includes(mode) || (mode === 'interfere' && c.interferePose === 'sit')),

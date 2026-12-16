@@ -31,10 +31,10 @@ function doAction(id, point) {
   function command() {
     if (!cats.includes(c)) return;
     if (id === 'sleep' && (c.plush || c.mode === 'tug')) return napWithPlush(c);
-    if (id === 'sleep' && c.napPlan) {
+    if (id === 'sleep' && c.sleepPlan) {
       // Extend the nap without rewinding a turn or rerolling a fall.
-      const until = t - c.since + c.napPlan.duration;
-      const last = c.napPlan.poses?.at(-1);
+      const until = t - c.since + c.sleepPlan.duration;
+      const last = c.sleepPlan.poses?.at(-1);
       if (last) last.length += until - c.timer;
       c.timer = until;
       return;
@@ -193,8 +193,8 @@ function status() {
   $('prev').disabled = $('next').disabled = residents() < 2;
   let c = selected,
     msg = paused ? '一時停止中' : climateLabel(c) || socialLabel(c) || labels[c.mode];
-  if (c.napPlan?.poses && msg === labels.nap) {
-    const posture = c.napPlan.poses.find((p) => t - c.since < p.start + p.length);
+  if (c.sleepPlan?.poses && msg === labels.nap) {
+    const posture = c.sleepPlan.poses.find((p) => t - c.since < p.start + p.length);
     msg = posture?.kind === 'sleepBack' ? '仰向けでお昼寝' : 'のびのびお昼寝';
   }
   if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';

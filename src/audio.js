@@ -836,7 +836,7 @@ function voiceOnModeChange(c, prev, mode) {
   } else if (mode === 'roll') {
     if (Math.random() < 0.72) speak(c, Math.random() < 0.65 ? 'purr' : 'trill');
     c.voiceNext = t + audioRand(2.0, 4.2);
-  } else if (mode === 'eat' || mode === 'snack') {
+  } else if (mode === 'eat' || mode === 'snack' || mode === 'drink' || mode === 'drinkwalk') {
     if (Math.random() < 0.65) speak(c, Math.random() < 0.55 ? 'meow' : 'mrrp');
     c.voiceNext = t + audioRand(4, 8);
   } else if (mode === 'meet') {

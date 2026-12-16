@@ -466,6 +466,31 @@ for (let i = 0; i < 43; i++) {
 }
 ao(food, 0, 0, 0.243, 0.243, 0.56);
 food.visible = false;
+const milk = group();
+cyl(milk, 0xf2ece1, 0, 0.011, 0, 0.088, 0.072, 0.022);
+cyl(milk, 0x8db4c4, 0, 0.022, 0, 0.09, 0.088, 0.005);
+const milkLiquid = mesh(
+  milk,
+  new T.CircleGeometry(0.074, 32),
+  mat(0xfffdf7, { roughness: 0.18, metalness: 0.02 }),
+  0,
+  0.023,
+  0,
+  false,
+);
+milkLiquid.rotation.x = -PI / 2;
+const milkRipple = mesh(
+  milk,
+  new T.RingGeometry(0.014, 0.02, 24),
+  new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }),
+  0,
+  0.0245,
+  0,
+  false,
+);
+milkRipple.rotation.x = -PI / 2;
+ao(milk, 0, 0, 0.25, 0.25, 0.52);
+milk.visible = false;
 let mark = mesh(
   scene,
   new T.RingGeometry(0.059, 0.065, 48),

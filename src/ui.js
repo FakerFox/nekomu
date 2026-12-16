@@ -104,6 +104,10 @@ function doAction(id, point) {
     if (id === 'bed' && !visitBed(c)) notify('ベッドは使用中です');
     if (id === 'ball' || id === 'mouse') playBall(c, id === 'mouse');
     if (id === 'feed') snack(c);
+    if (id === 'milk') serveMilk(c);
+    if (id === 'drinkPuddle') {
+      if (!drinkPuddle(c)) notify('こぼれた水はもうありません');
+    }
     if (id === 'pet') {
       startHand(c);
       if (t >= (c.voiceUntil || 0)) speak(c, 'trill');
@@ -191,15 +195,22 @@ function status() {
   if (c.mode === 'descendStep' && !c.place.level) msg = '床を見下ろしています';
   if (c.mode === 'knock') {
     const prop = c.knockProp;
+    const bump = c.knockStyle === 'bump';
     msg =
       prop.state === 'ready'
-        ? prop.title + 'をちょいちょい'
+        ? prop.title + (bump ? 'に体をすりすり' : 'をちょいちょい')
         : prop.state === 'falling'
-          ? prop.title + 'が落ちた！'
+          ? prop.title + (bump ? 'に体をぶつけた！' : 'が落ちた！')
           : prop.id === 'toy'
             ? '転がるひよこをじーっ'
-            : prop.title + 'が壊れた！';
+            : prop.id === 'vase'
+              ? '花瓶が割れて水がこぼれた！'
+              : prop.title + 'が壊れた！';
   }
+  if (c.mode === 'drinkwalk')
+    msg = c.drinkTarget === 'puddle' ? 'こぼれた水へ向かっています' : 'ミルクへ向かっています';
+  if (c.mode === 'drink')
+    msg = c.drinkTarget === 'puddle' ? 'こぼれた水をぺろぺろ' : 'ミルクをぺろぺろ';
   if (c.mode === 'air')
     msg =
       c.flight?.style === 'pounce'
@@ -309,6 +320,16 @@ function view(dt) {
       focus.lerp(food.position, 0.21);
       focus.y = 0.155;
       dist = max(dist, 1.38);
+    }
+    if (c === milkOwner || (c.mode === 'drink' && c.drinkTarget === 'milk')) {
+      focus.lerp(milk.position, 0.21);
+      focus.y = 0.145;
+      dist = max(dist, 1.36);
+    }
+    if ((c.mode === 'drink' || c.mode === 'drinkwalk') && c.drinkTarget === 'puddle' && waterPuddle.active) {
+      focus.lerp(waterPuddle.pos, 0.24);
+      focus.y = 0.135;
+      dist = max(dist, 1.42);
     }
     if (c.recline) focus.y -= 0.076 * c.recline;
     if (c.loaf) focus.y -= 0.058 * c.loaf;
@@ -696,6 +717,8 @@ canvas.onpointerup = (e) => {
     return;
   }
   if (visitor.visible && ray.intersectObject(visitor, true).length) return doAction('punch');
+  if (milk.visible && ray.intersectObject(milk, true).length) return doAction('milk');
+  if (waterPuddle.active && ray.intersectObject(waterPuddle.group, true).length) return doAction('drinkPuddle');
   if (tower.visible && ray.intersectObject(tower, true).some((hit) => hit.object.castShadow)) return doAction('tower');
   if (wallShelves.visible && ray.intersectObject(wallShelves, true).length) return doAction('wallSteps');
   for (const prop of shelfProps) {

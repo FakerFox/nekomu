@@ -48,6 +48,8 @@ let t = 0,
   ballOwner = null,
   foodOwner = null,
   foodLeft = 0,
+  milkOwner = null,
+  milkLeft = 0,
   shots = 0,
   latest = 0;
 let overview = true,
@@ -98,6 +100,8 @@ let labels = {
   scratch: '背中をかいています',
   eat: 'もぐもぐ',
   snack: 'おやつの時間',
+  drink: 'ぺろぺろ',
+  drinkwalk: 'ミルクへ向かっています',
   climb: 'ジャンプの準備',
   perch: '高みの見物',
   coil: '踏み切り',
@@ -310,6 +314,7 @@ function free(c) {
     !c.litter &&
     c !== ballOwner &&
     c !== foodOwner &&
+    c !== milkOwner &&
     ['wait', 'sit', 'loaf', 'sideSit', 'sniff', 'walk', 'sprint', 'greet', 'nap', 'stretch', 'wash', 'scratch'].includes(c.mode)
   );
 }
@@ -321,6 +326,8 @@ function disconnect(c) {
   endHand(c);
   c.onPerch = null;
   c.knockProp = null;
+  c.knockStyle = null;
+  c.drinkTarget = null;
   if (c === curious) curious = null;
   if (c.den) unbox(c);
   releaseLitter(c);
@@ -343,6 +350,18 @@ function disconnect(c) {
       food.visible = false;
     }
   }
+  if (c === milkOwner) {
+    const nextDrinker = cats.find(
+      (o) => o !== c && o.drinkTarget === 'milk' && (o.mode === 'drink' || o.mode === 'drinkwalk'),
+    );
+    if (nextDrinker) {
+      milkOwner = nextDrinker;
+    } else {
+      milkOwner = null;
+      milkLeft = 0;
+      milk.visible = false;
+    }
+  }
   c.reserved = null;
   c.queue = null;
   clearFlock(c);
@@ -357,7 +376,7 @@ function addCat(entering) {
   c.backstep = 0;
   c.planted = [];
   c.place = c.flight = c.partner = c.queue = c.reserved = null;
-  c.speed = c.actual = c.curl = c.sit = c.stretch = 0;
+  c.speed = c.actual = c.curl = c.sit = c.stretch = c.drinkPose = 0;
   c.stretchFront = c.stretchArch = c.stretchYawn = c.stretchCurl = 0;
   c.scratch = c.wash = c.careTime = 0;
   c.rolling = c.rollAge = c.recline = c.tailShow = c.loaf = c.sideSit = 0;
@@ -538,6 +557,7 @@ function next(c) {
     return;
   }
   if (climateNext(c)) return;
+  if (waterPuddle.active && waterPuddle.amount > 0.1 && !c.place && rand() < 0.35 && drinkPuddle(c)) return;
   if (chooseNeedAction(c, false)) return;
   if (rand() < (c.habit.linger ? 0.46 : 0.078)) {
     const routes = rand() < 0.5 ? [platforms, wallSteps] : [wallSteps, platforms];
@@ -627,7 +647,7 @@ function pair(c, style, user = false) {
       }
       if (guardsRest(o)) return !o.partner && (user || t >= o.quietUntil) && o.since + o.timer - t > 4;
       if (style === 'tease') return false;
-      return free(o) || (user && !o.flight && !o.place && !o.reserved && o !== foodOwner && o !== ballOwner);
+      return free(o) || (user && !o.flight && !o.place && !o.reserved && o !== foodOwner && o !== milkOwner && o !== ballOwner);
     })
     .sort((a, b) => {
       if (user) return range(a.p, c.p) - range(b.p, c.p);
@@ -753,6 +773,118 @@ function snack(c) {
   food.position.copy(choose(c, 0.781, overview ? c.dir : camAngle + 0.7, 0.47));
   go(c, food.position, 'snack');
 }
+function finishMilk() {
+  const drinkers = cats.filter((k) => k.mode === 'drink' && k.drinkTarget === 'milk');
+  for (let i = 0; i < drinkers.length; i++) {
+    for (let j = i + 1; j < drinkers.length; j++) {
+      nudgeAffinity(drinkers[i], drinkers[j], 0.03);
+    }
+  }
+  milkOwner = null;
+  milkLeft = 0;
+  milk.visible = false;
+  milkRipple.material.opacity = 0;
+  for (const k of cats) {
+    if (k.drinkTarget !== 'milk') continue;
+    k.drinkTarget = null;
+    if (k.mode === 'drink') act(k, 'wash', 3.28);
+    else if (k.mode === 'drinkwalk') act(k, 'wait', 0.8);
+  }
+}
+function serveMilk(c) {
+  for (const o of cats) {
+    if (o !== c && o.drinkTarget === 'milk' && (o.mode === 'drink' || o.mode === 'drinkwalk')) {
+      o.drinkTarget = null;
+      act(o, 'wait', 0.75);
+    }
+  }
+  milkOwner = c;
+  milkLeft = 1;
+  milk.visible = true;
+  milkLiquid.position.y = 0.023;
+  milkLiquid.scale.setScalar(1);
+  milkRipple.material.opacity = 0;
+  milk.position.copy(choose(c, 0.781, overview ? c.dir : camAngle + 0.7, 0.47));
+  c.drinkTarget = 'milk';
+  go(c, milk.position, 'drinkwalk');
+  // Invite one nearby free buddy to share the saucer of milk.
+  const buddy = cats
+    .filter((o) => o !== c && o.id < residents() && free(o) && !isAloof(o) && range(o.p, milk.position) < 2.2)
+    .sort((a, b) => range(a.p, milk.position) - range(b.p, milk.position))[0];
+  if (buddy && rand() < 0.65) {
+    buddy.drinkTarget = 'milk';
+    go(buddy, milk.position, 'drinkwalk');
+  }
+}
+function drinkPuddle(c) {
+  if (!waterPuddle.active || waterPuddle.amount <= 0.02) return false;
+  c.drinkTarget = 'puddle';
+  go(c, waterPuddle.pos, 'drinkwalk');
+  return true;
+}
+function attractWaterDrinker(droppedBy) {
+  if (!waterPuddle.active || waterPuddle.amount <= 0.05) return false;
+  const candidates = cats
+    .filter(
+      (o) =>
+        o !== droppedBy &&
+        o.id < residents() &&
+        !o.place &&
+        !o.reserved &&
+        !o.flight &&
+        !o.den &&
+        !o.partner &&
+        !o.litter &&
+        !o.exit &&
+        o !== curious &&
+        o !== foodOwner &&
+        o !== milkOwner &&
+        o !== ballOwner &&
+        (free(o) || ['listen', 'stare', 'roll'].includes(o.mode)),
+    )
+    .sort((a, b) => range(a.p, waterPuddle.pos) - range(b.p, waterPuddle.pos));
+  if (!candidates.length) return false;
+  drinkPuddle(candidates[0]);
+  return true;
+}
+function stepDrink(dt) {
+  if (milk.visible) {
+    const drinkers = cats.filter((k) => k.mode === 'drink' && k.drinkTarget === 'milk');
+    if (drinkers.length) {
+      const rate = (drinkers.length === 1 ? 1 : 1 + 0.42 * (drinkers.length - 1)) / 5.2;
+      milkLeft = max(0, milkLeft - rate * dt);
+      milkLiquid.position.y = mix(0.012, 0.023, cl(milkLeft));
+      milkLiquid.scale.setScalar(0.35 + 0.65 * sqrt(cl(milkLeft)));
+      const pulse = (t * 2.4) % 1;
+      milkRipple.position.y = milkLiquid.position.y + 0.0015;
+      milkRipple.scale.setScalar((0.7 + 2.6 * pulse) * (0.35 + 0.65 * sqrt(cl(milkLeft))));
+      milkRipple.material.opacity = 0.65 * (1 - pulse);
+      if (milkLeft <= 0) finishMilk();
+    } else {
+      milkRipple.material.opacity = 0;
+      if (
+        (!milkOwner || !['drinkwalk', 'drink'].includes(milkOwner.mode)) &&
+        !cats.some((k) => k.drinkTarget === 'milk' && ['drinkwalk', 'drink'].includes(k.mode))
+      ) {
+        finishMilk();
+      }
+    }
+  }
+  if (waterPuddle.active) {
+    const drinkers = cats.filter((k) => k.mode === 'drink' && k.drinkTarget === 'puddle');
+    if (drinkers.length) {
+      const rate = (drinkers.length === 1 ? 1 : 1 + 0.45 * (drinkers.length - 1)) / 6.8;
+      waterPuddle.amount = max(0, waterPuddle.amount - rate * dt);
+      if (waterPuddle.amount <= 0) {
+        for (const k of drinkers) {
+          k.drinkTarget = null;
+          act(k, 'wash', 3.28);
+        }
+        clearPuddle();
+      }
+    }
+  }
+}
 function bounce() {
   let c = ballOwner;
   if (!c) return;
@@ -866,6 +998,7 @@ function tick(c, dt) {
       'walk',
       'call',
       'snack',
+      'drinkwalk',
       'chase',
       'sprint',
       'climb',
@@ -890,7 +1023,7 @@ function tick(c, dt) {
     let dest = steer(p, c.goal);
     dist = range(p, c.goal);
     stop =
-      m === 'snack'
+      m === 'snack' || m === 'drinkwalk'
         ? 0.297 * c.size
         : m === 'chase'
           ? 0.818 * c.size
@@ -958,6 +1091,17 @@ function tick(c, dt) {
     } else if (almost && m !== 'pursue') {
       if (m === 'snack') {
         if (abs(ang(c.heading - c.dir)) < 0.23) act(c, 'eat', 4.4);
+      } else if (m === 'drinkwalk') {
+        const hasWater =
+          c.drinkTarget === 'puddle'
+            ? waterPuddle.active && waterPuddle.amount > 0.02
+            : milk.visible && milkLeft > 0.02;
+        if (!hasWater) {
+          c.drinkTarget = null;
+          act(c, 'sniff', 1.2);
+        } else if (abs(ang(c.heading - c.dir)) < 0.24) {
+          act(c, 'drink', c.drinkTarget === 'puddle' ? 6.8 : 5.2);
+        }
       } else if (m === 'chase') {
         if (!mouseMode || t >= scamper) act(c, 'stalk', rn(0.86, 1.45));
       } else if (m === 'boxwalk') {
@@ -1053,6 +1197,19 @@ function tick(c, dt) {
     else if (m === 'eat') {
       if (foodLeft <= 0.02 || !cats.some((k) => k !== c && k.mode === 'eat')) finishFood();
       else act(c, 'wash', 3.28);
+    } else if (m === 'drink') {
+      if (c.drinkTarget === 'milk') {
+        if (milkLeft <= 0.02 || !cats.some((k) => k !== c && k.mode === 'drink' && k.drinkTarget === 'milk'))
+          finishMilk();
+        else {
+          c.drinkTarget = null;
+          act(c, 'wash', 3.28);
+        }
+      } else {
+        c.drinkTarget = null;
+        if (waterPuddle.amount <= 0.02) clearPuddle();
+        act(c, 'wash', 3.28);
+      }
     } else if (m === 'nap') act(c, 'stretch', rn(4.6, 5.2));
     else if (m === 'pet') act(c, 'sit', 2.56);
     else if (m === 'sniff') {
@@ -1086,6 +1243,8 @@ function tick(c, dt) {
     }
   }
   if (c.mode === 'eat') c.heading = yaw(p, food.position);
+  if (c.mode === 'drink')
+    c.heading = yaw(p, c.drinkTarget === 'puddle' ? waterPuddle.pos : milk.position);
   if ((c.mode === 'pet' && !overview) || (c.mode === 'greet' && c === selected && !overview && t > 4.8))
     c.heading = camAngle;
   const bodyRest = cl((c.curl || 0) + (c.recline || 0) + (c.sit || 0) + (c.stretch || 0) + (c.bend || 0));
@@ -1148,6 +1307,7 @@ function update(dt) {
   updateDoor(dt);
   stepGroup(dt);
   stepFood(dt);
+  stepDrink(dt);
   windowStep();
   stepSocial(dt);
   stepProps(dt);

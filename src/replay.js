@@ -206,6 +206,8 @@ function beginReview(kind) {
       visitor,
       mark,
       food,
+      milk,
+      waterPuddle.group,
       markers,
       workArea.g,
     ].map((o) => [o, o.visible]);

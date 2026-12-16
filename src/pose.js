@@ -187,7 +187,8 @@ function pose(c, dt) {
     );
   const tailShow = fade('tailShow', +(mode === 'tail'), 5);
   let pet = fade('happy', +(mode === 'groomed'), 6),
-    eat = fade('bend', mode === 'eat' ? 1 : mode === 'sniff' ? 1.15 : 0);
+    drink = fade('drinkPose', +(mode === 'drink'), 7),
+    eat = fade('bend', mode === 'eat' ? 1 : mode === 'drink' ? 1.06 : mode === 'sniff' ? 1.15 : 0);
   const visit = c.partner?.mode === 'tease' ? t - c.partner.since : -1;
   const guard = mode === 'highNap' && c.partner?.mode === 'reachBed' ? defendBed(c) : null;
   const wake = guard ? guard.wake : restPulse(visit, 0.31, 0.61, 0.96, 1.39);
@@ -308,6 +309,11 @@ function pose(c, dt) {
   rear.y += walkLoad * (0.0046 * pelvisBeat - 0.0039 * frontBeat);
   chest.y += 0.004 * walkLoad;
   let tilt = 0;
+  if (action?.bump) {
+    chest.x += action.bumpSide * action.bumpPush * 0.068;
+    rear.x += action.bumpSide * action.bumpPush * 0.036;
+    tilt -= action.bumpSide * action.bumpPush * 0.24;
+  }
   let plump = c.plump;
   if (j?.step && j.ready) {
     chest.y += j.tilt;
@@ -468,11 +474,14 @@ function pose(c, dt) {
     goalYaw * (1 - cl(curl + aim + duel + stretch + wash + scratch + groom + receive + eat * 0.75 + gx.flehmen * 0.85)),
     8 + 10 * lead + gx.yawRate,
   );
+  const lap = drink > 0.02 ? 0.5 + 0.5 * sin(age * 16.5) : 0;
   let goalPitch =
     (action?.pitch ??
       (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2))
         : mode === 'peek' ? -0.16 : watch ? 0.36 : 0.04 + 0.06 * sin(tm * 2.15))) +
-    0.66 * eat -
+    0.66 * eat +
+    0.09 * drink +
+    0.065 * drink * lap -
     0.25 * pet +
     0.1 * stretchFront +
     0.26 * stretchArch -
@@ -676,7 +685,11 @@ function pose(c, dt) {
     if (rest) restEar(i, m[39], earQ);
     pivot(m[40 + i], p, p, earQ).premultiply(m[39]);
   }
-  let lickAmount = cl((wash + groom) * sm(0.09, 0.86, lick) + eat * 0.35);
+  let lickAmount = cl(
+    (wash + groom) * sm(0.09, 0.86, lick) +
+      (1 - drink) * eat * 0.35 +
+      drink * sm(0.18, 0.84, lap) * 0.94,
+  );
   const flehmenMouth = gx.flehmen * 0.42;
   const voiceMouth = vf ? vf.mouth : 0;
   if ((st?.yawn || 0) > 0.001) {

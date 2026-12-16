@@ -1,3 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400..700&display=swap');
+
+:root {
+  --font-sans: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+}
 * {
   box-sizing: border-box;
 }
@@ -5,10 +11,7 @@ body {
   margin: 0;
   background: #d7bd9e;
   color: #493526;
-  font:
-    15px 'Yu Gothic UI',
-    'Hiragino Sans',
-    sans-serif;
+  font: 15px/1.45 var(--font-sans);
   overflow: hidden;
   user-select: none;
 }
@@ -34,12 +37,13 @@ svg {
 }
 button {
   font: inherit;
+  line-height: 1.2;
   border: 0;
   cursor: pointer;
   color: inherit;
   display: grid;
-  align-content: center;
-  justify-items: center;
+  place-content: center;
+  place-items: center;
   transition:
     background 0.18s,
     transform 0.18s,
@@ -290,7 +294,7 @@ nav button.on svg {
   border: 1px solid #d9c9b6;
   border-bottom-width: 2px;
   background: #faf5ed;
-  font: 600 .85em/1.5 system-ui, sans-serif;
+  font: 600 .85em/1.5 var(--font-sans);
 }
 .guideFoot {
   display: grid;
@@ -317,7 +321,7 @@ nav button.on svg {
 #guide a:hover { text-decoration: underline; text-underline-offset: 3px }
 #buildInfo { gap: 1px 6px; font-size: 13px; color: #705a4a }
 #buildInfo svg { width: 17px; height: 17px; margin-left: 4px }
-#buildInfo a { font-family: monospace; color: inherit; text-underline-offset: 3px }
+#buildInfo a { font-family: var(--font-mono); color: inherit; text-underline-offset: 3px }
 #buildInfo span { font-size: 12px }
 #close {
   grid-column: 2;
@@ -462,8 +466,9 @@ input {
 #number {
   font-weight: 700;
   font-size: 14px;
-  min-width: 31px;
+  min-width: 34px;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 #traffic {
   position: absolute;
@@ -507,8 +512,9 @@ nav {
   border-radius: 36px;
 }
 nav button {
-  width: clamp(54px, 5.83vw, 80px);
-  font-size: 12px;
+  width: clamp(58px, 5.83vw, 80px);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   height: 59px;
 }
@@ -681,11 +687,11 @@ aside {
   }
 }
 @media (max-width: 430px) {
-  header section { max-width: max(81px, calc(100vw - 290px)) }
-  #state { line-height: 1.15; letter-spacing: 0 }
+  header section { max-width: max(81px, calc(100vw - 255px)) }
+  #state { line-height: 1.25; letter-spacing: 0 }
 }
 @media (max-width: 380px) {
-  header section { max-width: max(81px, calc(100vw - 254px)) }
+  header section { max-width: max(81px, calc(100vw - 230px)) }
 }
 @media (max-width: 350px) {
   header svg { display: none }
@@ -707,7 +713,7 @@ aside {
 }
 @media (max-width: 445px) {
   nav button {
-    font-size: clamp(8px, 2.27vw, 10px);
+    font-size: clamp(7.5px, 2.15vw, 10px);
   }
   aside {
     gap: 2px;
@@ -841,7 +847,7 @@ aside {
 .options button {
   color: #63351b;
   background: #f5e6d1;
-  flex: 1;
+  flex: 1 0 auto;
   padding: 10px 14px;
   gap: 5px;
   border-radius: 14px;
@@ -851,9 +857,10 @@ aside {
 }
 .options button:hover { background: #ebc199 }
 .options button[aria-pressed='true'] { background: #914623; color: white }
-.sky { width: 330px }
-.sky output { margin-left: 4px; font-weight: 600; color: #8a5a36 }
-.sky button { min-width: 0; padding: 9px 10px }
+.sky { width: min(352px, 95vw) }
+.sky output { margin-left: 4px; font-weight: 600; color: #8a5a36; font-variant-numeric: tabular-nums }
+.sky > div:first-of-type { display: grid; grid-template-columns: 1fr 1fr }
+.sky button { min-width: 0; flex: 1 0 auto; padding: 9px 11px }
 #hour { display: block; width: 100%; margin: 0 0 10px; accent-color: #914623 }
 #tidy { margin-top: 8px; width: 100%; background: transparent; color: #904725 }
 #tidy:hover { background: #fbefdf }
@@ -991,7 +998,9 @@ aside {
   height: 36px;
   border-radius: 23px;
   padding: 0 14px;
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 #reviewTop button[aria-pressed='true'],
 #reviewBar #demoPlay {
@@ -1244,7 +1253,8 @@ aside {
 }
 @media (max-width: 364px) {
   .bar > button {
-    width: 21px;
+    width: 23px;
+    font-size: 16px;
   }
   #reviewTop .modes button {
     font-size: 11px;

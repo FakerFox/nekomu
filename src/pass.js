@@ -27,7 +27,7 @@ const walkingModes = new Set([
 ]);
 function resetSlip(c) {
   c.yawRate = c.pivot = c.bendYaw = c.turnError = c.angular = 0;
-  c.lane = c.slipRate = c.shoulderX = c.hipX = c.faceX = c.side = c.arc = c.give = 0;
+  c.lane = c.slipRate = c.shoulderX = c.hipX = c.faceX = c.side = c.smoothSide = c.arc = c.give = 0;
   c.warnTail = 0;
   c.tailLift = 0;
   c.passKey = -1;
@@ -175,13 +175,14 @@ function passObject(c, b, f, r, dot, cross) {
   let clearance = w + c.girth + 0.009;
   let start = 0.61 + len + clearance * 0.71 + 0.18 * max(0, c.pace - 0.55);
   if (f > start || f < -0.27 - len || abs(lateral) > clearance + 0.026) return;
+  const keepSign = c.passKey === b.id && t - c.lastPass < 0.5 && c.passSign;
   let sign =
-    abs(lateral) > 0.026
-      ? lateral < 0
-        ? 1
-        : -1
-      : c.passKey === b.id && t - c.lastPass < 0.4
-        ? c.passSign
+    keepSign && abs(lateral) < 0.09
+      ? c.passSign
+      : abs(lateral) > 0.026
+        ? lateral < 0
+          ? 1
+          : -1
         : (c.id + b.id) % 2
           ? 1
           : -1;
@@ -194,7 +195,12 @@ function passObject(c, b, f, r, dot, cross) {
   if (!sideClear(target, c, b) && abs(lateral) < 0.16) {
     let opp = -sign * (clearance - sign * lateral) * ahead * past;
     let alternate = V(c.rx + c.si * 0.24 + c.co * opp, 0, c.rz + c.co * 0.24 - c.si * opp);
-    if (sideClear(alternate, c, b) || (!valid(target) && valid(alternate))) x = opp;
+    const altClear = sideClear(alternate, c, b) || (!valid(target) && valid(alternate));
+    if (altClear && (!keepSign || !valid(target))) x = opp;
+    else if (!altClear && !valid(target)) {
+      x *= 0.25;
+      c.give = min(c.give, 0.55);
+    }
   }
   offer(c, b, x, f);
   if (f > 0.02) c.give = min(c.give, 1 - 0.28 * sm(0.086, 0.238, need) * ahead * past);
@@ -205,7 +211,8 @@ function roomStep(c, dt, drive, dist) {
   let active = drive && c.travelling && abs(ang(c.heading - c.dir)) < 0.94;
   let fade = c.mode === 'manual' ? 1 : sm(0.065, 0.415, dist);
   let k = cl(c.speed / (0.46 * S), 0.79, 2.93),
-    target = active ? cl(c.side, -0.315, 0.315) * fade : 0;
+    rawTarget = active ? cl(c.side, -0.315, 0.315) * fade * sm(0.04, 0.16, c.speed) : 0,
+    target = (c.smoothSide = damp(c.smoothSide || 0, rawTarget, 8, dt));
   // Travel of the head, rib cage, waist and pelvis is staggered.
   // Each displacement is lateral in the local frame and measured in metres.
   let front = old + c.shoulderX * S,
@@ -332,6 +339,9 @@ function separate(dt) {
           depth = 0,
           dx = 0,
           dz = 0;
+        let wx = 0,
+          wz = 0,
+          wsum = 0;
         for (let j = 0; j < a.nDiscs; j++)
           for (let l = 0; l < b.nDiscs; l++) {
             let A = a.contacts[j],
@@ -341,13 +351,25 @@ function separate(dt) {
               r = A.r + B.r;
             let q = u * u + v * v;
             if (q >= r * r) continue;
-            let d = max(0.00001, sqrt(q));
-            if (r - d > depth) {
-              depth = r - d;
-              dx = q > 1e-10 ? u / d : 1;
-              dz = v / d;
-            }
+            let d = max(0.00001, sqrt(q)),
+              pen = r - d;
+            if (pen > depth) depth = pen;
+            let nx = q > 1e-10 ? u / d : 1,
+              nz = q > 1e-10 ? v / d : 0;
+            wx += nx * pen;
+            wz += nz * pen;
+            wsum += pen;
           }
+        if (wsum > 0) {
+          let nlen = hypot(wx, wz);
+          if (nlen > 1e-6) {
+            dx = wx / nlen;
+            dz = wz / nlen;
+          } else {
+            dx = 1;
+            dz = 0;
+          }
+        }
         // In a squeeze the deepest contact can be a head against a hip.
         // Its normal may actually pull the two torsos across one another.
         // Once the rib cages meet, separate the centres before sliding past.

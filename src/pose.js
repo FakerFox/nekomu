@@ -1103,6 +1103,17 @@ function pose(c, dt) {
       if (claws && front) clawLeg(c, claws, s, root, mid, ankle, toe, pawQ);
       if (front && mode === 'windowWatch' && c.windowKind === 'rain' && s === c.windowPaw)
         windowPaw(c, root, mid, ankle, toe, pawQ);
+      if (front) {
+        const reach = root.distanceTo(ankle);
+        const maxReach = 0.21;
+        if (reach > maxReach) {
+          const pull = 1 - maxReach / reach;
+          const shift = root.clone().sub(ankle).multiplyScalar(pull);
+          ankle.add(shift);
+          toe.add(shift);
+          mid.copy(joint(root, ankle, 0.097, 0.093, -1, s));
+        }
+      }
       segment(m[b], ref[0], ref[1], root, mid);
       segment(m[b + 1], ref[1], ref[2], mid, ankle, 1 + 0.09 * scratching);
       segment(m[b + 2], ref[2], ref[3], ankle, toe, 1 + 0.08 * scratching);

@@ -15,6 +15,7 @@ const platforms = steps([
   V(2.83, 1.49, -0.31),
 ], (i) => i ? 1.67 : 1.79);
 const lookout = platforms.at(-1);
+let scratchingPost;
 function buildTower() {
   const rope = texture(128, (ctx) => {
     ctx.fillStyle = '#efcd9c';
@@ -35,7 +36,8 @@ function buildTower() {
     const cap = spot === lookout;
     const r = cap ? 0.182 : 0.173;
     const post = x + (cap ? 0.089 : 0.04);
-    cyl(tower, sisal, post, y / 2, z, 0.054, 0.054, y - 0.052);
+    const pole = cyl(tower, sisal, post, y / 2, z, 0.054, 0.054, y - 0.052);
+    if (spot === platforms[2]) scratchingPost = pole;
     cyl(tower, walnut, post, 0.077, z, 0.064, 0.064, 0.048);
     cyl(tower, wood, x, y - 0.039, z, r, r, 0.044, 48);
     cyl(tower, cap ? sand : jade, x, y - 0.009, z, r, r, 0.018, 48);

@@ -384,14 +384,14 @@ let rainVoice = null,
   longNoise = null;
 function noiseLoop(ctx) {
   if (longNoise && longNoise.sampleRate === ctx.sampleRate) return longNoise;
-  const len = ctx.sampleRate * 2,
+  const len = ctx.sampleRate * 4,
     buf = ctx.createBuffer(1, len, ctx.sampleRate),
     data = buf.getChannelData(0);
   let brown = 0;
   for (let i = 0; i < len; i++) {
     const w = Math.random() * 2 - 1;
     brown = (brown + 0.02 * w) / 1.02;
-    data[i] = w * 0.5 + brown * 3;
+    data[i] = w * 0.42 + brown * 3.2;
   }
   return (longNoise = buf);
 }
@@ -406,21 +406,29 @@ function rainSound() {
       src = ctx.createBufferSource(),
       hp = ctx.createBiquadFilter(),
       lp = ctx.createBiquadFilter(),
+      lfo = ctx.createOscillator(),
+      lfoGain = ctx.createGain(),
       gain = ctx.createGain();
     src.buffer = noiseLoop(ctx);
     src.loop = true;
     hp.type = 'highpass';
-    hp.frequency.value = 500;
+    hp.frequency.value = 260;
     lp.type = 'lowpass';
-    lp.frequency.value = 4200;
+    lp.frequency.value = 1550;
+    lp.Q.value = 0.7;
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.16;
+    lfoGain.gain.value = 220;
+    lfo.connect(lfoGain).connect(lp.frequency);
     gain.gain.value = 0;
     src.connect(hp).connect(lp).connect(gain).connect(audioMaster);
     src.start();
+    lfo.start();
     rainVoice = { gain, level: 0 };
   }
   if (abs(level - rainVoice.level) > 0.005) {
     rainVoice.level = level;
-    rainVoice.gain.gain.setTargetAtTime(level * 0.5, audioCtx.currentTime, 0.4);
+    rainVoice.gain.gain.setTargetAtTime(level * 0.085, audioCtx.currentTime, 0.5);
   }
 }
 function thunderSound(loud, near) {

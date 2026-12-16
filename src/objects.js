@@ -228,7 +228,7 @@ function unbox(c) {
 }
 function seekBox(c, specific) {
   let options = dens
-    .filter((d) => !d.owner && (!specific || d === specific))
+    .filter((d) => !d.owner && (!specific || d === specific) && (specific || clear(d.base, 0.38, c)))
     .sort((a, b) => range(c.p, a.base) - range(c.p, b.base));
   if (!options.length) return false;
   let d = (c.den = options[0]);

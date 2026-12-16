@@ -9,6 +9,11 @@ const walkingModes = new Set([
   'bedwalk',
   'windowWalk',
   'boxwalk',
+  'litterwalk',
+  'scentwalk',
+  'rubwalk',
+  'interferewalk',
+  'cutwalk',
   'sprint',
   'chase',
   'snack',
@@ -142,6 +147,14 @@ function yieldBehind(c, b, d, e, cross) {
   offer(c, b, side, d);
   c.give = min(c.give, 1 - brake);
 }
+function sideClear(p, a, b) {
+  if (!valid(p)) return false;
+  for (let o of cats) {
+    if (o === a || o === b || o.place || o.flight || tucked(o)) continue;
+    if (range(o.p, p) < 0.27) return false;
+  }
+  return true;
+}
 function passObject(c, b, f, r, dot, cross) {
   let following = b.pace > 0.075 && dot > 0.8;
   if (following && ((b.pace > c.pace + 0.04 && f < 0.18) || (b.pace >= c.pace - 0.042 && f > 0.45))) return;
@@ -168,10 +181,10 @@ function passObject(c, b, f, r, dot, cross) {
     past = sm(-len - 0.194, -len + 0.12, f);
   let x = sign * need * ahead * past;
   let target = V(c.rx + c.si * 0.24 + c.co * x, 0, c.rz + c.co * 0.24 - c.si * x);
-  if (!valid(target) && abs(lateral) < 0.12) {
+  if (!sideClear(target, c, b) && abs(lateral) < 0.16) {
     let opp = -sign * (clearance - sign * lateral) * ahead * past;
     let alternate = V(c.rx + c.si * 0.24 + c.co * opp, 0, c.rz + c.co * 0.24 - c.si * opp);
-    if (valid(alternate)) x = opp;
+    if (sideClear(alternate, c, b) || (!valid(target) && valid(alternate))) x = opp;
   }
   offer(c, b, x, f);
   if (f > 0.02) c.give = min(c.give, 1 - 0.28 * sm(0.086, 0.238, need) * ahead * past);
@@ -291,7 +304,11 @@ function contactBody(c) {
   disc(6, n + 0.027 * cl(c.look || 0, -1, 1), 0.223 + 0.022 * cl(c.actual / 0.45) - 0.074 * c.sit, 0.057);
 }
 function separate(dt) {
-  for (let a of cats) contactBody(a);
+  for (let a of cats) {
+    contactBody(a);
+    a.overlap = 0;
+    a.pushX = a.pushZ = 0;
+  }
   for (let loop = 0; loop < 2; loop++)
     for (let i = 0; i < cats.length; i++)
       for (let k = 0; k < i; k++) {
@@ -322,16 +339,43 @@ function separate(dt) {
             }
           }
         if (!depth) continue;
+        a.overlap = max(a.overlap, depth);
+        b.overlap = max(b.overlap, depth);
+        a.pushX += dx * depth;
+        a.pushZ += dz * depth;
+        b.pushX -= dx * depth;
+        b.pushZ -= dz * depth;
         let A = mobility(a), B = mobility(b);
-        let delta = min(dt * 0.52, depth) / max(0.01, A + B);
+        // Keep gentle separation for glancing touches, but resolve deep
+        // multi-cat overlaps fast enough to prevent piling up.
+        let rate = min(1.45, 0.52 + 3.2 * max(0, depth - 0.032));
+        let delta = min(dt * rate, depth) / max(0.01, A + B);
         if (A) {
-          a.p.x += dx * delta * A;
-          a.p.z += dz * delta * A;
+          let sx = dx, sz = dz;
+          if (a.travelling && depth > 0.032) {
+            const headOn = -(a.si * dx + a.co * dz);
+            if (headOn > 0.5) {
+              const side = (a.passSign || ((a.id + b.id) & 1 ? 1 : -1)) * 0.22 * headOn;
+              sx += -dz * side;
+              sz += dx * side;
+            }
+          }
+          a.p.x += sx * delta * A;
+          a.p.z += sz * delta * A;
           within(a.p, a);
         }
         if (B) {
-          b.p.x -= dx * delta * B;
-          b.p.z -= dz * delta * B;
+          let sx = -dx, sz = -dz;
+          if (b.travelling && depth > 0.032) {
+            const headOn = -(b.si * sx + b.co * sz);
+            if (headOn > 0.5) {
+              const side = (b.passSign || ((a.id + b.id) & 1 ? 1 : -1)) * 0.22 * headOn;
+              sx += -sz * side;
+              sz += sx * side;
+            }
+          }
+          b.p.x += sx * delta * B;
+          b.p.z += sz * delta * B;
           within(b.p, b);
         }
       }

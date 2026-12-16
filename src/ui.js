@@ -452,7 +452,8 @@ document.addEventListener('pointerdown', (e) => {
 });
 $('extras').addEventListener('click', (e) => {
   const button = e.target.closest('button');
-  if (!button) return;
+  // The window panel stays open while the time and weather are adjusted.
+  if (!button || button.closest('#outside')) return;
   closeExtras();
   if (button.id === 'tidy') {
     resetProps();
@@ -684,11 +685,14 @@ function loop(ms) {
   let dt = min(0.091, max(0.0001, (ms - last) / 1000));
   last = ms;
   if (review) {
+    skyTick(0, true);
     showReview(dt);
     requestAnimationFrame(loop);
     return;
   }
-  if (!paused && !$('guide').open) {
+  const running = !paused && !$('guide').open;
+  skyTick(running ? dt * playback : 0);
+  if (running) {
     still = 0;
     for (let n = max(1, Math.ceil(dt / 0.017)), i = 0; i < n; i++) update((dt * playback) / n);
     for (let c of cats) pose(c, dt * playback);

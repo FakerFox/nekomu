@@ -219,6 +219,18 @@ try {
   await page.click('#next');
   await page.click('#prev');
   await waitForState('きょろきょろ');
+  // The window panel stays open while the time and weather change.
+  await page.click('#outside summary');
+  await page.locator('#hour').fill('18.5');
+  assert.equal(await page.innerText('#clockText'), '18:30');
+  assert.equal(await page.getAttribute('#clockNow', 'aria-pressed'), 'false');
+  await page.click('[data-weather="storm"]');
+  assert.equal(await page.innerText('#weatherText'), '雷雨');
+  assert.equal(await page.getAttribute('[data-weather="storm"]', 'aria-pressed'), 'true');
+  assert.notEqual(await page.getAttribute('#outside', 'open'), null);
+  await page.click('#clockNow');
+  assert.match(await page.innerText('#clockText'), /^\d+:\d\d（いま）$/);
+  await page.click('#outside summary');
   assert.match(await page.getAttribute('.glass.notesLink', 'href'), /github\.io\/nekomu\/notes\/$/);
 
   const notebook = new URL('../dist/site/notes/index.html', import.meta.url);

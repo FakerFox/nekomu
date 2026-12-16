@@ -124,6 +124,18 @@ function colorMat(id, furry) {
    if(catNo==0.)vColor.rgb=color;
   }`,
       );
+    // The fine whiskers on the lower cheek bend along the floor when the
+    // head rolls. The model origin is at paw level, in local metres.
+    if (!furry)
+      s.vertexShader = s.vertexShader.replace(
+        '#include <skinning_vertex>',
+        `#include <skinning_vertex>
+        if (skinIndex.x==39. && color.r<0. && abs(position.x)>.03 && transformed.y<.006) {
+          float bend = .006 - transformed.y;
+          transformed.y = .0006 + .0054 * exp(-bend/.0054);
+          transformed.z -= .54 * (bend + transformed.y - .006);
+        }`,
+      );
     if (furry)
       s.fragmentShader = s.fragmentShader.replace(
         '#include <normal_fragment_begin>',

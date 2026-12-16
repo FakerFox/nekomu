@@ -16,6 +16,8 @@ function facePaint({ x, y, z }, u) {
 fur(
   head,
   [
+    // Close the underside of the jaw. A rolled head exposes this pole.
+    [-0.054, 0, 0, 0.022],
     [-0.053, 0.009, 0.013, 0.022],
     [-0.049, 0.033, 0.036, 0.014],
     [-0.037, 0.05, 0.05, 0.008],

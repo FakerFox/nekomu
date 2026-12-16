@@ -137,7 +137,8 @@ function stretchTail(st, angle, yaw, tm, f) {
 function poseEyes(m, width, closed, yaw, pitch, squint) {
   // As the pupil widens, leave enough iris between it and the corners
   // even at the extremes of a sideways glance.
-  const travel = 1 - 0.69 * sm(0.76, 1.38, width),
+  // At near-maximum dilation the lower inner corner needs a little more clearance.
+  const travel = 1 - 0.69 * sm(0.76, 1.38, width) - 0.06 * sm(1.5, 1.58, width),
     dx = 0.0075 * cl(yaw, -0.24, 0.24),
     dy = -0.0035 * cl(pitch, -0.2, 0.2),
     pupilScale = width > 1 ? mix(1, width, 0.62) : width,

@@ -30,7 +30,7 @@
 | [src/door.js](../src/door.js)、[src/tower.js](../src/tower.js) | 猫用ドアの出入り、本棚・壁の階段・猫タワーの昇降と寝場所の取り合い |
 | [src/pass.js](../src/pass.js)、[src/objects.js](../src/objects.js) | 猫同士のすれ違いと混雑回避、箱・ベッド・ボール・ネズミ・おやつ・ミルク・猫パンチ |
 | [src/litter.js](../src/litter.js)、[src/nuisance.js](../src/nuisance.js) | 匂いスポット探索と猫砂トイレ、8の字すりすりと作業スペース（ノートPC）・視界への割り込み |
-| [src/props.js](../src/props.js)、[src/plush.js](../src/plush.js) | 本棚の小物（鉢植え・花瓶と水こぼれ・ひよこ・写真立て）の落下と復元、ぬいぐるみの運搬・引っぱり合い・破損・お気に入りの抱っこ寝と探索 |
+| [src/props.js](../src/props.js)、[src/claws.js](../src/claws.js)、[src/plush.js](../src/plush.js) | 本棚の小物（鉢植え・花瓶と水こぼれ・ひよこ・写真立て）の落下と復元、爪とぎ（場所選び・交互の前足動作・傷や破れと自動修復）、ぬいぐるみの運搬・引っぱり合い・破損・お気に入りの抱っこ寝と探索 |
 | [src/wand.js](../src/wand.js)、[src/hand.js](../src/hand.js) | 猫じゃらしへの反応、人の手でなでる軌道と胸の前での片前足反応 |
 | [src/audio.js](../src/audio.js) | Web Audio API による鳴き声・ゴロゴロ音・雨音・雷鳴のオフライン合成と口元の連動 |
 | [src/sky.js](../src/sky.js)、[src/climate.js](../src/climate.js)、[src/window.js](../src/window.js) | 時刻・太陽と月相・天気・消灯（まっくら）モード、日だまり判定と寒さ・雷雨への反応、窓辺での小鳥・雨粒・夜空の観察 |
@@ -64,8 +64,8 @@
 | [test/window.mjs](../test/window.mjs)、[test/climate.mjs](../test/climate.mjs) | 2026年12月の月相照合、日なた／日陰判定と日向ぼっこ、寒さによる場所選び、窓辺での小鳥・雨粒追従 |
 | [test/reactions.mjs](../test/reactions.mjs) | なでる手に対するまぶた・顔の傾き・片前足反応、稲光と雷鳴での反応分岐、うずくまり姿勢での肘の床面貫通防止 |
 | [test/social.mjs](../test/social.mjs) | 猫同士の相性（仲良しの寄り添い・相性の悪い相手の牽制・孤高タイプの独立性） |
-| [test/plush.mjs](../test/plush.mjs) | ぬいぐるみの運搬、2匹での引っぱり合いと破損、お気に入りの抱っこ寝と起床後の探索 |
-| [test/sleep.mjs](../test/sleep.mjs)、[test/activity.mjs](../test/activity.mjs) | 床で眠る前の足運び（位置決め）と家具上での即時睡眠、部屋の活動量設定と一時停止状態の維持 |
+| [test/plush.mjs](../test/plush.mjs)、[test/claws.mjs](../test/claws.mjs) | ぬいぐるみの運搬・引っぱり合い・破損・抱っこ寝・探索、おもちゃの落下と器の水平降下（`checkSkyDrops`）、各面での爪とぎ接触・中断・修復（`checkClaws`） |
+| [test/sleep.mjs](../test/sleep.mjs)、[test/activity.mjs](../test/activity.mjs) | 床での睡眠前の位置決めと家具上での即時睡眠、性格別500試行の寝相分布・横向き下側手首の接地・最上段からの寝返り落下と空中姿勢回復・着地後の前足なめ（`checkSleepingPoses`）、部屋の活動量設定 |
 
 ### 主な定量検証の記録
 

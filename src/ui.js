@@ -28,13 +28,43 @@ function doAction(id, point) {
   const route = id === 'tower' ? platforms : id === 'wallSteps' ? wallSteps : null;
   pause(false);
   latest = t;
+  if (id === 'ball' || id === 'mouse') {
+    dropBallFromSky(id === 'mouse');
+    status();
+    return;
+  }
+  if (id === 'punch') {
+    dropVisitorFromSky();
+    status();
+    return;
+  }
+  if (id === 'feed') {
+    placeFoodFromSky();
+    status();
+    return;
+  }
+  if (id === 'milk') {
+    placeMilkFromSky();
+    status();
+    return;
+  }
+  if (id === 'plush' && c.favoritePlush?.kind !== point) {
+    dropPlushFromSky(point);
+    status();
+    return;
+  }
   function command() {
     if (!cats.includes(c)) return;
     if (id === 'sleep' && (c.plush || c.mode === 'tug')) return napWithPlush(c);
-    if (id === 'sleep' && (c.place?.route || c.reserved?.route)) {
-      if (c.mode === 'highNap') highNap(c);
+    if (id === 'sleep' && c.sleepPlan) {
+      // Extend the nap without rewinding a turn or rerolling a fall.
+      const until = t - c.since + c.sleepPlan.duration;
+      const last = c.sleepPlan.poses?.at(-1);
+      if (last) last.length += until - c.timer;
+      c.timer = until;
       return;
     }
+    if (id === 'sleep' && (c.place?.route || c.reserved?.route)) return;
     if (c.flight) {
       c.queue = command;
       return;
@@ -56,7 +86,19 @@ function doAction(id, point) {
         return notify('この本棚は使用中です');
     }
     disconnect(c);
-    if (id === 'sleep') return c.place ? highNap(c) : circleForNap(c);
+    if (id === 'sleep') return c.place ? highNap(c) : startFloorNap(c, { manual: true });
+    if (id === 'claw' && (!c.place || (point === 'cushion' && spots.includes(c.place)))) {
+      if (!seekClaws(c, point)) {
+        act(c, c.place ? 'perch' : 'wait', 1.2);
+        return notify('ここでは今、爪とぎができません');
+      }
+      if (c === selected) {
+        focusMode(true);
+        camAngle = point === 'floor' ? -2.13 : point === 'wall' ? -0.77 : point === 'cushion' ? 0 : -0.46;
+        elev = point === 'floor' ? 0.64 : point === 'cushion' ? 0.39 : 0.24;
+      }
+      return;
+    }
     if (id === 'knock' && (!c.place || c.place === point.spot)) {
       if (point.state === 'spent') resetProps(point);
       if (c.place) startKnock(c, point);
@@ -188,10 +230,19 @@ function status() {
   $('prev').disabled = $('next').disabled = residents() < 2;
   let c = selected,
     msg = paused ? '一時停止中' : climateLabel(c) || socialLabel(c) || labels[c.mode];
+  if (c.sleepPlan?.poses && msg === labels.nap) {
+    const posture = c.sleepPlan.poses.find((p) => t - c.since < p.start + p.length);
+    msg = posture?.kind === 'sleepBack' ? '仰向けでお昼寝' : 'のびのびお昼寝';
+  }
   if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
   if (c.mode === 'wand' && c.nuzzle > 0.7) msg = '頬をすりすり';
   if (c.mode === 'flick' && c.feather?.stroke?.hit) msg = '羽根に猫パンチ！';
   if (c.mode === 'climb' && c.reserved?.shelf) msg = '本棚に向かっています';
+  if (c.mode === 'clawWalk' || c.mode === 'clawTurn') msg = c.clawSite.title + 'で爪とぎの準備';
+  if (c.mode === 'claw') {
+    const site = c.clawSite;
+    msg = c.clawRip && site.torn ? 'あっ、' + site.title + 'が破れた！' : site.title + 'で爪とぎ中';
+  }
   if (c.mode === 'climb' && c.reserved?.route)
     msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
@@ -225,6 +276,7 @@ function status() {
           ? '飛び降り！'
           : 'ジャンプ！';
   if (c.flight?.slip) msg = c.mode === 'air' ? '足を滑らせた！' : 'くるっと着地';
+  if (c.flight?.napSlip && c.mode === 'air') msg = '寝返りで落ちた！';
   if (c.flight?.style === 'stepDown') msg = '一段ずつ降りています';
   else if (c.flight?.bridge) msg = '最後の段によじ登っています';
   if (c.mode === 'highNap' && c.partner) {
@@ -251,7 +303,8 @@ function status() {
       }[c.mode] || '遊んでいます');
   if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
   if (c.foodFight && c.partner) msg = c.partner.name + 'とおやつを取り合い！';
-  if (c.mode === 'plushSearch') msg = 'お気に入りを探し中';
+  if (c.mode === 'plushSearch')
+    msg = c.plush.found ? 'お気に入りを探し中' : plushNames[c.plush.kind] + 'を見つけた！';
   if (c.mode === 'plushPick') msg = c.plush.napRequested ? '一緒に寝ようね' :
     c.plush.found ? 'お気に入りを見つけた！' : plushNames[c.plush.kind] + 'のぬいぐるみだ！';
   if (c.mode === 'plushNap') msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'を抱いてすやすや';
@@ -381,12 +434,19 @@ function view(dt) {
       dist = max(dist, 1.6 * c.size);
     }
     const route = c.place?.route || c.reserved?.route || c.flight?.route;
-    if (route) {
+    if (c.flight?.napSlip) {
+      // Lead the fall slightly to keep the paws in view as the cat
+      // accelerates. A wide view of the whole staircase hides the turn.
+      if (c.mode === 'air') focus.y -= min(p.y, 0.39 * c.flight.progress);
+      dist = max(dist, 2.08 * max(1, 1.08 / aspect));
+    } else if (route) {
       if (c.mode === 'peek') focus.lerp(route.at(-1).top, 0.42);
       const watching = c.mode === 'peek' || c.partner;
       const asleep = c.mode === 'highNap' && !watching;
+      const roll = asleep && c.rim ? c.rim.down * c.rim.weight : 0;
+      if (roll) focus.x -= c.rim.side * napRim * c.rim.shift * c.rim.weight;
       if (!asleep && !watching) focus.lerp(route === wallSteps ? V(-3, 0.96, -0.32) : V(2.82, 0.96, 0.35), 0.28);
-      dist = max(dist, (asleep ? 1.14 : watching ? 1.72 : 2.85) * max(1, 1.08 / aspect));
+      dist = max(dist, (asleep ? 1.14 + 0.64 * roll : watching ? 1.72 : 2.85) * max(1, 1.08 / aspect));
     } else if (c.flight || c.mode === 'climb' || c.mode === 'perch') {
       let spot = c.reserved || c.place;
       if (spot?.shelf && c.mode === 'perch') {
@@ -399,13 +459,17 @@ function view(dt) {
     }
     dist = max(dist, (0.97 + 0.76 * c.actual) * max(1, 0.91 / aspect) * min(zoom / 1.3, 1));
     rise = elev + 0.13 * cl(dist - 1.25);
-    if (c.mode === 'windowWatch') {
+    if (c.mode === 'windowWatch' || c.mode === 'claw' || c.mode === 'clawTurn') {
       // Leave both subjects in the strip between the controls, even on a
       // landscape phone where the bars take up over half the screen.
       const top = document.querySelector('.bar').getBoundingClientRect().bottom;
       const bottom = $('extras').getBoundingClientRect().top;
       const roomHeight = max(0.34, (bottom - top) / innerHeight);
-      if (c.windowKind === 'rain') {
+      if (c.mode !== 'windowWatch') {
+        const high = c.clawSite.center.y - p.y > 0.3;
+        focus.lerp(c.clawSite.center, 0.23);
+        dist = max(dist, (high ? 1.01 : 0.87) * c.size / roomHeight);
+      } else if (c.windowKind === 'rain') {
         focus.lerp(gazeState(c).starePoint, 0.42);
         dist = max(dist, 0.73 / roomHeight);
       } else {
@@ -456,6 +520,9 @@ function view(dt) {
   camera.lookAt(follow);
   camera.updateMatrixWorld();
   resetView = false;
+  // Keep the wall behind the sleeper when a narrow screen requires
+  // a wider shot but the camera is still on the room side of the wall.
+  const bySteps = !overview && (c.place?.route === wallSteps || c.flight?.route === wallSteps);
   for (let o of room.children) {
     if (o.userData.skip) continue;
     let x = o.position.x,
@@ -464,7 +531,7 @@ function view(dt) {
       (z > 2.19 && camera.position.z > 2.16) ||
       (z < -2.47 && camera.position.z < -2.45) ||
       (x > 3.2 && camera.position.x > 3.17) ||
-      (x < -2.72 && camera.position.x < -2.7);
+      (x < -2.72 && camera.position.x < (bySteps ? -3.2 : -2.7));
     o.visible = !(near && camDist > 2.33);
   }
   if (wallSteps.some((step) => !available(step))) wallShelves.visible = true;
@@ -547,10 +614,11 @@ $('extras').addEventListener('click', (e) => {
   closeExtras();
   if (button.id === 'tidy') {
     resetProps();
-    for (const c of cats) c.onPerch = null;
+    for (const c of cats) if (c.reserved?.shelf) c.onPerch = null;
     still = 0;
     notify('棚の小物を元に戻しました');
-  } else if (button.dataset.plush) doAction('plush', button.dataset.plush);
+  } else if (button.dataset.claw) doAction('claw', button.dataset.claw);
+  else if (button.dataset.plush) doAction('plush', button.dataset.plush);
   else if (button.dataset.prop)
     doAction(
       'knock',

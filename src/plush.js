@@ -82,33 +82,81 @@ function plushPiece(kind, model, side = 0) {
   const height = kind === 'fish' ? 0.037 : side === 1 ? 0.032 : 0.04;
   return Object.assign(p, {
     kind, model, side, height,
-    vy: 0, falling: false, vanishAt: Infinity, biteAt: null, napRequested: false,
+    vy: 0, falling: false, skyDrop: false, driftPhase: 0, dropped: false, claimedBy: null,
+    vanishAt: Infinity, biteAt: null, napRequested: false,
     found: false, sleepAfterCarry: true,
   });
 }
 
+function approachPlush(c, p, found = false, sleepAfterCarry = false) {
+  const target = p.root.position;
+  const dir = yaw(c.p, target);
+  for (const offset of [0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.62, -2.62, PI]) {
+    const q = ahead(target, dir + offset, -0.287 * c.size);
+    q.y = 0;
+    if (!valid(q) || !clear(q, 0.31, c)) continue;
+    p.found = found;
+    p.biteAt = null;
+    p.napRequested = false;
+    p.sleepAfterCarry = sleepAfterCarry;
+    p.dropped = false;
+    p.claimedBy = c;
+    p.vanishAt = Infinity;
+    c.plush = p;
+    go(c, q, 'plushSearch');
+    return true;
+  }
+  return false;
+}
+
+function dropPlushFromSky(kind) {
+  const p = plushPiece(kind, plushModel(kind));
+  const spot = pickSkyDropSpot(0.55);
+  const facing = rn(-PI, PI);
+  p.root.position.set(spot.x, rn(2.35, 2.75), spot.z);
+  p.root.quaternion.copy(rot(-PI / 2 + rn(-0.45, 0.45), facing, rn(-0.5, 0.5)));
+  p.floorQ = rot(-PI / 2, facing);
+  p.falling = true;
+  p.skyDrop = true;
+  p.dropped = true;
+  p.claimedBy = null;
+  p.vy = -0.32;
+  p.driftPhase = rn(0, TAU);
+  p.vanishAt = t + rn(28, 42);
+  return p;
+}
+
+function claimDroppedPlush(p) {
+  if (!p.root.visible || p.falling || !p.dropped || p.claimedBy) return false;
+  const seeker = chooseToySeeker(p.root.position);
+  if (!seeker) return false;
+  return approachPlush(seeker, p, false, true);
+}
+
+function claimDroppedPlushFor(c) {
+  if (c.plush || c.flight || c.place || c.partner || c.exit || c.den || c.thunder) return false;
+  let best = null, bestD = Infinity;
+  for (const p of plushPool) {
+    if (!p.root.visible || p.falling || !p.dropped || p.claimedBy || t >= p.vanishAt) continue;
+    const d = range(c.p, p.root.position);
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  if (!best) return false;
+  return approachPlush(c, best, false, true);
+}
+
 function offerPlush(c, kind) {
-  if (c.favoritePlush?.kind === kind) {
+  if (c && c.favoritePlush?.kind === kind) {
     if (!seekFavorite(c, true)) {
       act(c, 'wait', 1.1);
       notify('今はぬいぐるみの周りが混んでいます');
     } else if (c === selected) focusMode(true);
     return;
   }
-  const p = c.plush = plushPiece(kind, plushModel(kind));
-  c.speed = 0;
-  c.heading = yaw(c.p, choose(c, 0.32, c.dir, 0.26));
-  p.root.position.copy(ahead(c.p, c.heading, 0.287 * c.size));
-  p.root.position.y = 0.55;
-  p.root.quaternion.copy(rot(-PI / 2, c.heading, 0.32));
-  p.floorQ = rot(-PI / 2, c.heading);
-  p.falling = true;
-  act(c, 'plushPick');
-  if (c === selected) {
-    focusMode(true);
-    camAngle = c.heading - 0.7;
-    elev = 0.24;
-  }
+  dropPlushFromSky(kind);
 }
 
 // Remember the actual toy, including a torn end. When tastes change only
@@ -122,6 +170,9 @@ function keepPlush(c) {
 function releasePlush(c) {
   const p = c.plush;
   c.plush = null;
+  p.claimedBy = null;
+  p.dropped = false;
+  p.skyDrop = false;
   if (p === c.favoritePlush) p.seekAt = t + rn(18, 36);
   else p.vanishAt = t + rn(16, 26);
   if (c.mode === 'plushSearch') return;
@@ -135,22 +186,8 @@ function seekFavorite(c, requestedByUser = false) {
   const p = c.favoritePlush;
   if (!p || c.plush || c.flight || c.place || c.partner || c.exit || c.den || c.thunder) return false;
   if (!requestedByUser && (p.falling || t < p.seekAt || c.flock || !autonomousAllowed(c))) return false;
-  // Approach from the cat's side when possible. Near furniture, work
-  // around the toy until there is space to stand with the lips over it.
-  const target = p.root.position;
-  const dir = yaw(c.p, target);
-  for (const offset of [0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.62, -2.62, PI]) {
-    const q = ahead(target, dir + offset, -0.287 * c.size);
-    q.y = 0;
-    if (!valid(q) || !clear(q, 0.31, c)) continue;
-    p.found = true;
-    p.biteAt = null;
-    p.napRequested = false;
-    p.sleepAfterCarry = requestedByUser || c.needs.sleep > 0.32 || rand() < 0.32;
-    c.plush = p;
-    go(c, q, 'plushSearch');
-    return true;
-  }
+  const sleepAfterCarry = requestedByUser || c.needs.sleep > 0.32 || rand() < 0.32;
+  if (approachPlush(c, p, true, sleepAfterCarry)) return true;
   p.seekAt = t + 5;
   return false;
 }
@@ -251,7 +288,7 @@ function ripPlush(c) {
     piece.root.position.copy(seam).add(V(-half.position.x, 0, 0).applyQuaternion(piece.root.quaternion));
     piece.root.scale.setScalar(1);
   }
-  puffPlush(seam);
+  puffStuffing(seam);
   cancelPair(c);
   o.plush = q;
   // Sometimes both leave with a souvenir. More often one drops its end.
@@ -328,12 +365,12 @@ function posePlush() {
     p.shadow.position.set(pos.x, 0.002, pos.z);
     const along = V(1, 0, 0).applyQuaternion(p.root.quaternion);
     p.shadow.rotation.z = atan2(-along.z, along.x);
-    p.shadow.material.opacity = p.root.scale.y * (0.53 - 0.39 * sm(0.04, 0.22, pos.y));
+    p.shadow.material.opacity = p.root.scale.y * (0.53 - 0.43 * sm(0.04, 1.8, pos.y));
   }
 }
 
 const cottonPuffs = [];
-function puffPlush(seam) {
+function puffStuffing(seam, floorY = 0) {
   let puff = cottonPuffs.find((g) => !g.visible);
   if (!puff) {
     puff = group(plushRoom);
@@ -349,6 +386,7 @@ function puffPlush(seam) {
   puff.visible = true;
   puff.position.copy(seam);
   puff.userData.start = t;
+  puff.userData.floorY = floorY;
 }
 
 function vanishPlush(p, age) {
@@ -387,16 +425,29 @@ function stepPlush(dt) {
     if (!p.falling) continue;
     const root = p.root;
     root.scale.x = damp(root.scale.x, 1, 12, dt);
-    root.quaternion.slerp(p.floorQ, 1 - Math.exp(-10 * dt));
-    p.vy -= 5.4 * dt;
+    root.quaternion.slerp(p.floorQ, 1 - Math.exp(-(p.skyDrop ? 4.2 : 10) * dt));
+    if (p.skyDrop) {
+      root.position.x += sin(t * 3.1 + p.driftPhase) * 0.11 * dt;
+      root.position.z += cos(t * 2.6 + p.driftPhase) * 0.11 * dt;
+      const clamped = within(V(root.position.x, 0, root.position.z));
+      root.position.x = clamped.x;
+      root.position.z = clamped.z;
+    }
+    p.vy -= (p.skyDrop ? 3.1 : 5.4) * dt;
     root.position.y += p.vy * dt;
     if (root.position.y <= p.height) {
       root.position.y = p.height;
       p.vy *= -0.31;
       if (p.vy < 0.15) {
+        const fromSky = p.skyDrop;
         p.falling = false;
+        p.skyDrop = false;
         root.quaternion.copy(p.floorQ);
         root.scale.setScalar(1);
+        if (fromSky) {
+          alertCatsToDrop(root.position);
+          if (p.dropped && !p.claimedBy) claimDroppedPlush(p);
+        }
       }
     }
   }
@@ -407,7 +458,7 @@ function stepPlush(dt) {
     puff.children.forEach((tuft, i) => {
       const r = (0.12 + 0.12 * sin(i * 4)) * (1 - Math.exp(-age * 4));
       const y = (0.56 + 0.32 * cos(i)) * age - 1.43 * age * age;
-      tuft.position.set(r * sin(i * 2.4), max(0.009 - puff.position.y, y), r * cos(i * 2.4));
+      tuft.position.set(r * sin(i * 2.4), max(puff.userData.floorY + 0.009 - puff.position.y, y), r * cos(i * 2.4));
       tuft.scale.setScalar((0.011 + 0.004 * cos(i)) * sm(1.1, 0.48, age));
     });
   }

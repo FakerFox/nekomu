@@ -6,6 +6,7 @@ const walkingModes = new Set([
   'manual',
   'call',
   'climb',
+  'clawWalk',
   'bedwalk',
   'windowWalk',
   'boxwalk',
@@ -388,6 +389,7 @@ function separate(dt) {
       }
 }
 function mobility(c) {
+  if (c.mode === 'claw') return 0;
   if (c === passenger || c.flight || tucked(c) || c === curious || guardsRest(c) || c.mode === 'plushPick' || c.mode === 'tug') return 0;
   if (c.exit) return 0.02 + 0.03 * max(0, c.exit.position);
   return c.partner ? 0.1 : c.travelling ? 1 : 0.025;

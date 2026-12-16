@@ -869,6 +869,8 @@ aside {
   font-size: 15px;
   color: #c34c52;
 }
+#activity { display: grid; grid-template-columns: repeat(3, 1fr) }
+#activity button { padding-inline: 8px }
 .sky { width: min(352px, 95vw) }
 .sky output { margin-left: 4px; font-weight: 600; color: #8a5a36; font-variant-numeric: tabular-nums }
 .sky > div:first-of-type,
@@ -896,8 +898,8 @@ aside {
   #extras svg { width: 15px; height: 15px }
   #extras summary::after { display: none }
 }
-@media (max-width:380px) {
-  #extras summary { padding: 8px 6px }
+@media (max-width:388px) {
+  #extras summary { padding: 8px 4px }
   .glass.notesLink { font-size: 11px; padding: 7px; gap: 3px; right: 7px }
 }
 @media (max-width:350px) {

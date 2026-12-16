@@ -117,6 +117,7 @@ function strideTick(c, dt, speed) {
       'stretch',
       'eat',
       'drink',
+      'bonk',
       'sit',
       'spar',
       'groom',
@@ -401,7 +402,7 @@ function advanceBedWalk(c) {
   const j = c.flight;
   if (!j.ready) {
     c.since = t;
-    if (abs(ang(c.dir - j.dir)) > 0.04) return;
+    if (c.curl > 0.08 || abs(ang(c.dir - j.dir)) > 0.04) return;
     c.root.rotation.y = c.dir = j.dir;
     j.ready = true;
   }

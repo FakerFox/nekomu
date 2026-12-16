@@ -40,8 +40,10 @@ function doAction(id, point) {
       return;
     }
     if (tucked(c)) {
-      if (id === 'sleep' && c.mode === 'boxsleep') {
-        c.since = t;
+      if (id === 'sleep' && c.mode !== 'boxout') {
+        c.leaveEarly = false;
+        c.afterDen = null;
+        if (c.mode === 'boxsleep') c.since = t;
         return;
       }
       exitDen(c, id === 'box' ? null : command);
@@ -54,6 +56,7 @@ function doAction(id, point) {
         return notify('この本棚は使用中です');
     }
     disconnect(c);
+    if (id === 'sleep') return c.place ? highNap(c) : circleForNap(c);
     if (id === 'knock' && (!c.place || c.place === point.spot)) {
       if (point.state === 'spent') resetProps(point);
       if (c.place) startKnock(c, point);
@@ -137,7 +140,6 @@ function doAction(id, point) {
         c.heading = c.dir;
       } else act(c, id, id === 'listen' ? 7.4 : 0);
     }
-    if (id === 'sleep') act(c, 'nap');
     if (id === 'wash') act(c, 'wash', 4.7);
     if (id === 'scratch') act(c, 'scratch', 3.65);
     if (id === 'stretch') act(c, 'stretch', 4.8);
@@ -193,6 +195,8 @@ function status() {
   if (c.mode === 'climb' && c.reserved?.route)
     msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
+  if (c.mode === 'highNap' && !c.place.route)
+    msg = c.place === bedSpot ? 'ベッドでお昼寝' : c.place.shelf ? '本棚の上でお昼寝' : 'ソファでお昼寝';
   if (c.mode === 'climbStep' && c.place === c.place.route.at(-1)) msg = '寝る向きを決めています';
   if (c.mode === 'descendStep' && !c.place.level) msg = '床を見下ろしています';
   if (c.mode === 'knock') {
@@ -206,7 +210,7 @@ function status() {
           : prop.id === 'toy'
             ? '転がるひよこをじーっ'
             : prop.id === 'vase'
-              ? '花瓶が割れて水がこぼれた！'
+              ? '花瓶が倒れて水がこぼれた！'
               : prop.title + 'が壊れた！';
   }
   if (c.mode === 'drinkwalk')
@@ -532,6 +536,12 @@ $('extras').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   // The window panel stays open while the time and weather are adjusted.
   if (!button || (button.closest('#outside') && button.id !== 'watchWindow')) return;
+  if (button.dataset.activity) {
+    roomActivity = button.dataset.activity;
+    for (const option of $('activity').querySelectorAll('button'))
+      option.setAttribute('aria-pressed', String(option === button));
+    return;
+  }
   closeExtras();
   if (button.id === 'tidy') {
     resetProps();

@@ -234,13 +234,14 @@ function vaseModel(p) {
   cyl(g, glass, 0, 0.06, 0, 0.038, 0.03, 0.036, 18);
   cyl(g, rimGlass, 0, 0.08, 0, 0.041, 0.039, 0.008, 18);
 
-  // Water inside the lower belly of the vase.
-  cyl(g, waterMat, 0, -0.034, 0, 0.046, 0.039, 0.064, 16);
-  const surface = mesh(g, new T.CircleGeometry(0.045, 18), waterMat, 0, -0.001, 0, false);
+  // Water inside the lower belly of the vase (spills out when knocked over).
+  const water = (p.water = group(g, 0, 0, 0));
+  cyl(water, waterMat, 0, -0.034, 0, 0.046, 0.039, 0.064, 16);
+  const surface = mesh(water, new T.CircleGeometry(0.045, 18), waterMat, 0, -0.001, 0, false);
   surface.rotation.x = -PI / 2;
 
   // Flowers and stems emerging from the water.
-  const bouquet = group(g, 0, 0, 0);
+  const bouquet = (p.bouquet = group(g, 0, 0, 0));
   const flowerSpecs = [
     { x: -0.032, y: 0.175, z: 0.018, color: 0xf07a94, center: 0xffe066, tilt: 0.28 },
     { x: 0.036, y: 0.162, z: -0.014, color: 0xfff4dc, center: 0xf4a83b, tilt: -0.32 },
@@ -266,30 +267,15 @@ function vaseModel(p) {
     leaf.rotation.set(0.45, atan2(fl.x, fl.z), 0.2 * (idx % 2 ? 1 : -1), 'YXZ');
   }
 
-  // Debris: fallen bouquet, loose petals, and curved glass shards.
+  // Unbreakable vase: only the flowers and a few loose petals tumble out
+  // alongside the spilled water, with no dangerous shards.
   const fallenBouquet = bouquet.clone();
   fallenBouquet.scale.setScalar(0.94);
-  fragment(p, fallenBouquet, -0.06, 0.042, 0.11, 0.44, 1.38, -0.62);
+  fragment(p, fallenBouquet, -0.06, 0.042, 0.14, 0.44, 1.38, -0.62);
   for (let i = 0; i < 6; i++) {
     const a = i * 2.1 + 0.3;
     const petal = oval(p.debris, flowerSpecs[i % flowerSpecs.length].color, 0, 0, 0, 0.012, 0.003, 0.016);
-    fragment(p, petal, 0.22 * sin(a), 0.005, 0.21 * cos(a) + 0.06, 0.34 + i * 0.03, 0.05, a);
-  }
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.35;
-    const arc = new T.CylinderGeometry(0.05, 0.04, 0.055 + 0.014 * sin(i), 6, 1, true, -0.45, 0.9);
-    arc.translate(0, 0, -0.046);
-    const shard = mesh(p.debris, arc, i % 2 ? glass : rimGlass);
-    fragment(
-      p,
-      shard,
-      0.22 * sin(a),
-      0.012,
-      0.2 * cos(a) + 0.045,
-      0.34 + 0.035 * i,
-      i % 2 ? PI / 2 : -PI / 2,
-      a,
-    );
+    fragment(p, petal, 0.22 * sin(a), 0.005, 0.21 * cos(a) + 0.08, 0.34 + i * 0.03, 0.05, a);
   }
 
   // Splash droplets thrown outward on impact.
@@ -332,6 +318,8 @@ function resetProps(only) {
       }
     }
     if (p.id === 'vase') clearPuddle();
+    if (p.water) p.water.visible = true;
+    if (p.bouquet) p.bouquet.visible = true;
     if (p.splashes) for (const s of p.splashes) s.mesh.visible = false;
     p.spot.shelf.add(p.group, p.shadow);
     p.reviveAt = null;
@@ -390,11 +378,21 @@ function restoreMagic(p, age) {
   pos.y += 0.39 * sin(PI * lift) + 0.085 * sm(0, 0.7, age) * (1 - lift);
   p.debris.rotation.y = TAU * lift;
   p.debris.scale.setScalar(1 - sm(1.28, 2.96, age));
-  p.group.visible = form > 0;
-  p.group.position.copy(p.home);
-  p.group.position.y += 0.1 * (1 - form);
-  p.group.rotation.set(p.id === 'frame' ? -0.17 : 0, (1 - form) * PI, 0);
-  p.group.scale.setScalar(form * (1 + 0.18 * sin(PI * form)));
+  if (p.id === 'vase' && p.fallenPos) {
+    p.group.visible = true;
+    p.group.position.lerpVectors(p.fallenPos, p.home, lift);
+    p.group.position.y += 0.26 * sin(PI * lift);
+    p.group.rotation.set(mix(p.fallenRot.x, 0, lift), mix(p.fallenRot.y, 0, lift) + (1 - form) * PI * 0.5, mix(p.fallenRot.z, 0, lift));
+    p.group.scale.setScalar(1 + 0.12 * sin(PI * form));
+    if (p.water) p.water.visible = form > 0.55;
+    if (p.bouquet) p.bouquet.visible = form > 0.55;
+  } else {
+    p.group.visible = form > 0;
+    p.group.position.copy(p.home);
+    p.group.position.y += 0.1 * (1 - form);
+    p.group.rotation.set(p.id === 'frame' ? -0.17 : 0, (1 - form) * PI, 0);
+    p.group.scale.setScalar(form * (1 + 0.18 * sin(PI * form)));
+  }
   p.shadow.position.lerpVectors(p.brokenAt, p.home, lift);
   p.shadow.position.y = 0.003 + p.spot.top.y * lift;
   p.shadow.material.opacity = 0.36 * (1 - sm(0, 1, age)) + 0.55 * form;
@@ -579,17 +577,31 @@ function stepProps(dt) {
         p.vy = 1.96;
         p.vz = speed * 0.82;
         if (!toy) {
-          g.visible = false;
+          if (p.id === 'vase') {
+            // The vase does not shatter; it tips over, empties its water, and rolls slightly.
+            if (p.water) p.water.visible = false;
+            if (p.bouquet) p.bouquet.visible = false;
+            p.impactPos = g.position.clone();
+            p.impactRotX = g.rotation.x;
+          } else {
+            g.visible = false;
+          }
           p.debris.visible = true;
           p.debris.position.set(g.position.x, 0, g.position.z);
         }
         const hit = p.world.localToWorld(g.position.clone());
+        for (const cat of cats) {
+          if (cat === p.droppedBy || cat.flight || cat.place || cat.den) continue;
+          const d = range(cat.p, hit);
+          if (p.id === 'vase' && d < 0.46 && typeof bonkCat === 'function') {
+            bonkCat(cat, hit);
+          } else if (d < 1.6) {
+            hear(cat, hit, 1.14);
+          }
+        }
         if (p.id === 'vase') {
           if (p.splashes) for (const s of p.splashes) s.mesh.visible = true;
           spawnPuddle(hit, p.droppedBy);
-        }
-        for (const cat of cats) {
-          if (!cat.flight && range(cat.p, hit) < 1.6) hear(cat, hit, 1.14);
         }
       }
     }
@@ -607,6 +619,17 @@ function stepProps(dt) {
         if (p.vz < 0.018 && p.vy === 0) p.state = 'spent';
       } else {
         const age = t - p.impact;
+        if (p.id === 'vase' && p.impactPos) {
+          const u = cl(age / 0.52),
+            slide = u * (2 - u);
+          const hop = 0.085 * hump(cl(age / 0.28));
+          g.position.set(
+            p.impactPos.x + p.side * 0.045 * slide,
+            0.055 + hop,
+            p.impactPos.z + 0.14 * slide,
+          );
+          g.rotation.set(mix(p.impactRotX, PI / 2, sm(0, 0.35, age)), p.side * 0.32 * slide, 0.18 * slide, 'YXZ');
+        }
         for (const part of p.pieces) {
           const { mesh, x, y, z, duration, tilt, angle } = part;
           const u = cl(age / duration),
@@ -632,6 +655,10 @@ function stepProps(dt) {
         if (age >= 0.6) {
           p.state = 'spent';
           p.brokenAt = p.debris.position.clone();
+          if (p.id === 'vase') {
+            p.fallenPos = g.position.clone();
+            p.fallenRot = g.rotation.clone();
+          }
           p.reviveAt = t + rn(120, 210);
           if (p.splashes) for (const s of p.splashes) s.mesh.visible = false;
         }

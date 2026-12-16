@@ -93,6 +93,7 @@ function toyStep(dt) {
 function interaction(c, age) {
   if (c.feather) return featherAction(c, age);
   if (c.mode === 'knock') return knockAction(c);
+  if (c.mode === 'reachBed') return ledgeAction(c);
   if (c.mode === 'tease') {
     const lift = sm(0.09, 0.34, age) * sm(1.01, 0.77, age);
     const reach = sm(0.29, 0.51, age) * sm(0.88, 0.67, age);
@@ -144,6 +145,13 @@ function strikingPaw(c, action, foot) {
   if (action.feather) return featherPaw(c, action, foot);
   if (action.knock) return knockPaw(c, action, foot);
   const { paw: s, kind, toy, lift, reach, follow } = action;
+  if (kind === 'edge') {
+    const height = (c.partner.p.y - c.p.y) / c.size;
+    const edge = (range(c.p, c.partner.p) - 0.18) / c.size;
+    foot.lerp(V(s * 0.059, height + 0.082, 0.167), lift);
+    foot.lerp(V(s * 0.042, height + 0.015, min(0.349, edge + 0.048)), reach);
+    return;
+  }
   if (c.mode === 'tease') {
     foot.lerp(V(0.065, 0.141, 0.187), lift);
     foot.lerp(V(0.012, 0.082, 0.329), reach);

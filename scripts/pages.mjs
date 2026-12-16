@@ -21,6 +21,7 @@ const topics = {
   G01: ['前足をなめる', 'wash'],
   G02: ['背中をかく', 'scratch'],
   R01: ['聞き耳と寝返り'],
+  J02: ['壁の階段と寝場所の取り合い'],
 };
 const toc = [];
 function shortcuts(id) {

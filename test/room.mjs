@@ -17,17 +17,55 @@ export function checkRoom() {
     for (let i = 0; i < seconds * 60 && !predicate(); i++) advance(1);
     check(predicate(), message);
   }
+  function visit(visitor, owner, trial) {
+    const { since, timer, dir } = owner;
+    const staysAsleep = () => {
+      check(owner.mode === 'highNap' && owner.curl > 0.98, 'sleeper stood up');
+      check(owner.since === since && owner.timer === timer, 'nap restarted');
+      check(owner.p.equals(owner.place.top) && owner.dir === dir, 'sleeper turned or moved');
+    };
+    until(() => visitor.mode === 'peek', 25, 'no look from below');
+    check(visitor.place.level === 2 && !visitor.partner && !owner.partner, 'premature challenge');
+    const paws = owner.paws.map((paw) => paw.position.clone());
+    const head = owner.head.y;
+    advance(32);
+    staysAsleep();
+    check(!owner.partner && Math.abs(owner.head.y - head) < 0.01, 'reacted to a look');
+    // Pick a reproducible choice at the end of the look.
+    seed = trial;
+    stepsTick(visitor, visitor.timer);
+    if (visitor.mode !== 'reachBed') {
+      check(visitor.flight?.down && !owner.partner, 'visitor did not leave quietly');
+      return staysAsleep;
+    }
+    check(visitor.partner === owner && owner.partner === visitor, 'wrong challenger');
+    advance(19);
+    staysAsleep();
+    check(Math.abs(owner.head.y - head) < 0.01, 'responded before the paw reached the rim');
+    advance(27);
+    staysAsleep();
+    check(owner.head.y > head + 0.045, 'no head response');
+    for (const [i, paw] of owner.paws.entries()) {
+      const moved = paw.position.distanceTo(paws[i]);
+      check(i === 1 ? moved > 0.08 : moved < 0.01, 'wrong defending paw ' + i);
+    }
+    return staysAsleep;
+  }
   const [cat, second] = cats;
   check(requested === 5 && residents() === 5, 'initial count');
   check(cats[4].place === lookout && cats[4].mode === 'highNap', 'empty lookout');
   check(new Set(shelfSpots.map((spot) => spot.shelf)).size === 1, 'extra bookcase');
   doAction('tower');
-  until(() => cat.mode === 'spar', 25, 'no contest on tower');
-  const owner = cat.partner;
-  check(owner === cats[4] && cat.place.level === 2, 'wrong challenger');
+  const owner = cats[4];
+  const nap = visit(cat, owner, 1350);
+  check(cat.persistent, 'no second push');
+  advance(65);
+  nap();
   // Resolve this exchange with the double slip outcome.
   seed = 8;
   stepsTick(cat, cat.timer);
+  check([cat, owner].every((c) => c.mode === 'offBalance'), 'skipped loss of balance');
+  advance(33);
   check(cat.flight?.slip && owner.flight?.slip && !cat.partner && !owner.partner, 'double slip');
   check(range(cat.flight.to, owner.flight.to) > 0.65, 'overlapping landing sites');
   advance(16);
@@ -55,12 +93,25 @@ export function checkRoom() {
   check(cats[1] === second && !second.model.material.clippingPlanes, 'bad re-entry');
   select(second);
   doAction('wallSteps');
-  until(() => second.mode === 'spar', 24, 'no shelf contest');
-  seed = 1;
+  visit(second, cat, 1350);
+  advance(65);
+  seed = 109;
   stepsTick(second, second.timer);
+  advance(33);
   check(cat.flight?.slip && !second.flight, 'single slip');
   until(() => second.mode === 'highNap', 8, 'challenger did not settle');
   check(!cat.place && !cat.partner && second.place === wallSteps.at(-1), 'shelf still shared');
+  select(cat);
+  doAction('wallSteps');
+  const keptBed = visit(cat, second, 2150);
+  until(() => !cat.flight, 5, 'visitor still descending');
+  keptBed();
+  doAction('wallSteps');
+  visit(cat, second, 1100);
+  check(!cat.persistent && cat.mode === 'reachBed', 'expected a single reach');
+  advance(60);
+  keptBed();
+  check(!second.partner && second.head.y < 0.1, 'sleeper did not settle back');
 
   for (const p of shelfProps) {
     p.state = 'falling';

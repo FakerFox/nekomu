@@ -111,6 +111,82 @@ export function checkCrowdFlow() {
   check(cats[0].den !== dens[0], 'picked a carton with a blocked entrance');
 }
 
+export function checkNeckStability() {
+  seed = 42;
+  latest = -1e9;
+  const dt = 1 / 60;
+  const [c, left, right] = cats;
+  const yawOf = (bone) => {
+    const v = V(0, 0, 1).transformDirection(c.m[bone]);
+    return atan2(v.x, v.z);
+  };
+
+  // The tower briefly hides the destination at the mouth of the passage.
+  // At the sofa another cat blocks the first choice of passing side.
+  for (const blocked of [false, true]) {
+    cats = blocked ? [c, left] : [c];
+    for (const a of cats) {
+      disconnect(a);
+      a.place = a.ground = a.flight = null;
+      a.speed = a.actual = a.curl = a.recline = 0;
+      resetSlip(a);
+      resetGaze(a);
+      act(a, 'wait', 60);
+    }
+    const target = blocked ? V(2.89, 0, -1.3) : V(2.38, 0, 2.4);
+    c.p.set(0, 0, 0);
+    c.dir = c.heading = c.root.rotation.y = yaw(c.p, target);
+    if (blocked) {
+      left.p.set(2.1, 0, -1.3);
+      left.dir = left.heading = left.root.rotation.y = 0;
+    }
+    go(c, target);
+    c.guided = true;
+    let previous, velocity, x, contact = 0, turn = 0;
+    for (let f = 0; f < 14 * 60 && c.mode === 'walk'; f++) {
+      t += dt;
+      stepGroup(dt);
+      for (const a of cats) pose(a, dt);
+      if (c.mode !== 'walk') break;
+      contact = max(contact, c.overlap);
+      turn = max(turn, abs(c.look));
+      const angles = [yawOf(3), yawOf(39)];
+      if (previous) {
+        if (abs(c.head.x - x) > 0.016) throw Error('head jumped sideways at frame ' + f);
+        const delta = angles.map((a, i) => ang(a - previous[i]));
+        // Measure both sides of a one-frame reversal, allowing a full, smooth turn.
+        if (velocity && delta.some((d, i) => d * velocity[i] < 0 && min(abs(d), abs(velocity[i])) > PI / 90))
+          throw Error('neck or head snapped back at frame ' + f);
+        velocity = delta;
+      }
+      previous = angles;
+      x = c.head.x;
+    }
+    if (range(c.p, target) > 0.06 || turn < 0.6) throw Error('missed the passage or stopped looking into turns');
+    if (blocked && contact < 0.01) throw Error('did not exercise cat contact');
+  }
+
+  // Small, alternating speed changes on either side should not steal
+  // attention. Once the first cat stops the other should get a real look.
+  cats = [c, left, right];
+  act(c, 'wait', 20);
+  c.p.set(0, 0, 0);
+  c.dir = c.heading = 0;
+  resetGaze(c);
+  resetSlip(c);
+  left.p.set(-0.48, 0, 0.26);
+  right.p.set(0.48, 0, 0.26);
+  left.dir = right.dir = 0;
+  for (let f = 0; f < 90; f++) {
+    t += dt;
+    left.actual = f >= 60 ? 0 : f % 2 ? 0.42 : 0.46;
+    right.actual = f % 2 ? 0.46 : 0.42;
+    pose(c, dt);
+    if (f >= 30 && f < 60 && c.look > -0.6) throw Error('unstable focus between two cats');
+  }
+  if (c.look < 0.6) throw Error('did not follow the second cat');
+}
+
 // Use the actual flap and the live room, including the cats that have
 // already settled down by the time the last one comes in.
 export function checkFullRoom() {

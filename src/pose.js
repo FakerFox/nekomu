@@ -341,7 +341,7 @@ function pose(c, dt) {
   const foreReach = cos(cyc - 2.21) * runWeight;
   let breath = sin(tm * (sleep || rest || lounge ? 2.14 : 3.68)) * 0.0021 * (1 - 0.91 * rigid),
     spineRun = (hindDrive + foreReach) * 0.5;
-  let passing = cl(max(abs(c.side), abs(c.lane)) / 0.045);
+  let passing = cl(max(abs(c.smoothSide), abs(c.lane)) / 0.045);
   let drive = 0.011 * (1 - 0.59 * passing) * stride * sin(cyc + 1.26);
   let rear = V(
     -drive * 0.66 + 0.014 * wiggle,
@@ -582,6 +582,12 @@ function pose(c, dt) {
       goalYaw = mix(c.thunder.look * 0.3, toWindow, sm(0.48, 1.18, age)) + 0.13 * restPulse(age, 1.8, 2, 2.4, 2.9);
     else if (mode === 'hesitate') goalYaw = 0.72 * c.thunder.side;
   }
+  // A corner can briefly hide the goal, or a passing cat can cross the
+  // sight line. Let the eyes react first, then follow a sustained turn.
+  if ((walkingModes.has(mode) || gx.lock > 0) && !J && !action) {
+    const previous = c.lookTarget ?? (c.look || 0);
+    goalYaw = c.lookTarget = previous + cl(goalYaw - previous, -8 * dt, 8 * dt);
+  } else c.lookTarget = null;
   let look = fade(
     'look',
     goalYaw * (1 - cl(curl + aim + duel + stretch + wash + scratch + groom + receive + eat * 0.75 + gx.flehmen * 0.85)),
@@ -673,7 +679,7 @@ function pose(c, dt) {
       walkLoad * (0.0032 * cos(2 * cyc - 1.7) + 0.001),
   );
   hp.z += (mode === 'reachBed' ? -0.031 : 0.008) * slap;
-  const neckTurn = 0.34 * bend + 0.33 * look * lead;
+  const neckTurn = 0.34 * bend + 0.33 * look * fade('neckLead', lead, 14);
   hp.x += 0.096 * sin(neckTurn);
   hp.z -= 0.115 * (1 - cos(neckTurn));
   hp.x += hand * (0.012 - 0.006 * tap) * scratch;
@@ -732,7 +738,10 @@ function pose(c, dt) {
   hp.add(gx.headOffset);
   hp.z -= 0.008 * pull + 0.016 * recoilPlush;
   hp.y += 0.009 * pull + 0.012 * recoilPlush + 0.09 * (1 - c.size) * tug;
-  look = look * (1 - 0.67 * cl(abs(turnArc) * 6)) + 0.43 * turnArc;
+  // Keep watching through a change of passing side. The spine crosses
+  // zero on its way back, which needn't release and reapply the full gaze.
+  const passFocus = fade('passFocus', cl(abs(turnArc) * 6), 12);
+  look = look * (1 - 0.67 * passFocus) + 0.43 * turnArc;
   const bonkShake = bonk > 0.01 ? bonk * sm(0.22, 0.38, age) * sm(1.42, 1.02, age) * sin(age * 34) : 0;
   let headQ = rot(
     mix(

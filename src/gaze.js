@@ -56,7 +56,7 @@ function startFlehmen(c) {
   act(c, 'flehmen', rn(2.5, 3.5));
 }
 
-function findCrossingTarget(c) {
+function findCrossingTarget(c, g) {
   let best = null;
   const consider = (key, point, vx, vz, speed, boost = 0) => {
     const dx = point.x - c.p.x;
@@ -69,7 +69,10 @@ function findCrossingTarget(c) {
     // Lateral (tangential) speed across the cat's line of sight.
     const cross = abs(vx * (-dz * inv) + vz * (dx * inv));
     if (cross < 0.22 && !(speed > 0.55 && d < 2.2) && !boost) return;
-    const score = (cross * 1.35 + speed * 0.35 + boost) / (0.65 + d);
+    // Two passing cats can trade a small speed advantage on every step.
+    // Prefer the one already in view while both scores are close.
+    const focus = key === g.targetKey && t < g.lockUntil ? 1.25 : 1;
+    const score = (cross * 1.35 + speed * 0.35 + boost) * focus / (0.65 + d);
     if (!best || score > best.score) best = { key, point, score };
   };
 
@@ -341,7 +344,7 @@ function gazeFrame(c, age, dt, ctx) {
   }
 
   // 4. Crossing-target lock-on + boredom squint.
-  const hit = findCrossingTarget(c);
+  const hit = findCrossingTarget(c, g);
   if (hit) {
     if (hit.key !== g.targetKey) {
       g.targetKey = hit.key;

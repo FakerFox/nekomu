@@ -27,6 +27,8 @@ const walkingModes = new Set([
 ]);
 function resetSlip(c) {
   c.yawRate = c.pivot = c.bendYaw = c.turnError = c.angular = 0;
+  c.passFocus = c.neckLead = 0;
+  c.lookTarget = null;
   c.lane = c.slipRate = c.shoulderX = c.hipX = c.faceX = c.side = c.smoothSide = c.arc = c.give = 0;
   c.warnTail = 0;
   c.tailLift = 0;
@@ -210,9 +212,13 @@ function roomStep(c, dt, drive, dist) {
     S = c.size;
   let active = drive && c.travelling && abs(ang(c.heading - c.dir)) < 0.94;
   let fade = c.mode === 'manual' ? 1 : sm(0.065, 0.415, dist);
-  let k = cl(c.speed / (0.46 * S), 0.79, 2.93),
-    rawTarget = active ? cl(c.side, -0.315, 0.315) * fade * sm(0.04, 0.16, c.speed) : 0,
-    target = (c.smoothSide = damp(c.smoothSide || 0, rawTarget, 8, dt));
+  const k = cl(c.speed / (0.46 * S), 0.79, 2.93);
+  const rawTarget = active ? cl(c.side, -0.315, 0.315) * fade * sm(0.04, 0.16, c.speed) : 0;
+  // If the open side changes, ease the target across the body. Damping
+  // the whole gap at once can pull the nose past both shoulders in one step.
+  const reach = 0.07 * S * min(k, 1.55);
+  const next = cl(rawTarget, c.smoothSide - reach, c.smoothSide + reach);
+  const target = (c.smoothSide = damp(c.smoothSide, next, 8, dt));
   // Travel of the head, rib cage, waist and pelvis is staggered.
   // Each displacement is lateral in the local frame and measured in metres.
   let front = old + c.shoulderX * S,

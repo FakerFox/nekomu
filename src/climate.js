@@ -104,7 +104,7 @@ function bask(c) {
   c.shade = 0;
   if (rand() < 0.5 && clear(c.p, 0.52, c)) act(c, 'roll');
   else if (rand() < 0.3) act(c, 'loaf', rn(20, 40));
-  else act(c, 'nap', rn(30, 70));
+  else startFloorNap(c, { seconds: rn(30, 70) });
 }
 // Before lying down by the cold glass, move somewhere snugger.
 function avoidChill(c) {
@@ -228,6 +228,7 @@ function climateTick(c, dt) {
   const resting = c.mode === 'nap' || c.mode === 'roll' || c.mode === 'loaf';
   if (c.toSun && c.mode !== 'walk') c.toSun = false;
   if (c.warmSeek && c.mode !== 'walk') c.warmSeek = false;
+  if (c.mode === 'napCircle') return;
   if (c.basking && !resting) c.basking = false;
   if (!c.basking) return;
   // The patch has crept away: get up, stretch and follow it.
@@ -259,7 +260,7 @@ function climateLabel(c) {
   }
   if (m === 'walk' && c.toSun) return '日なたへ向かっています';
   if (m === 'walk' && c.warmSeek) return '窓際は寒いみたい';
-  if (c.basking) return m === 'roll' ? '日なたでごろごろ' : m === 'loaf' ? '日なたで香箱座り' : '日なたでお昼寝';
+  if (c.basking && m !== 'napCircle') return m === 'roll' ? '日なたでごろごろ' : m === 'loaf' ? '日なたで香箱座り' : '日なたでお昼寝';
   if (m === 'nap' && !c.sleepPlan.poses && coldNow() > 0.7 && !c.place && autonomousAllowed(c)) return '寒くて丸まっています';
   return null;
 }

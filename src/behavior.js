@@ -585,8 +585,7 @@ function tryQuietNap(c) {
   const chance = (quiet ? 0.55 : 0.22) + 0.2 * c.habit.rest;
   if (rand() >= chance || !clear(c.p, 0.34, c)) return false;
   if (avoidChill(c)) return true;
-  act(c, 'nap', c.habit.linger ? 0 : quiet ? rn(60, 105) : rn(24, 45));
-  c.quietNap = true;
+  startFloorNap(c, { quiet: true, seconds: c.habit.linger ? 0 : quiet ? rn(60, 105) : rn(24, 45) });
   return true;
 }
 function next(c) {
@@ -630,7 +629,7 @@ function settleDown(c, settled = false) {
   }
   if (rand() < rollOdds(c) && clear(c.p, 0.52, c)) act(c, 'roll');
   else if (rand() < 0.24) act(c, 'loaf');
-  else act(c, 'nap');
+  else startFloorNap(c);
 }
 function relax(c) {
   if (climateRelax(c) || seekFavorite(c) || tryQuietNap(c)) return;
@@ -1024,7 +1023,7 @@ function tick(c, dt) {
     const left = c.napTurnEnd - c.dir;
     const lead = 0.24 + 0.18 * sm(0.2, 1.6, abs(left));
     c.heading = c.dir + cl(left, -lead, lead);
-    if ((abs(left) < 0.02 && !c.ground?.some((g) => g.air)) || age > c.timer) act(c, 'nap');
+    if ((abs(left) < 0.02 && !c.ground?.some((g) => g.air)) || age > c.timer) curlUpForNap(c, c.napPlan);
   } else if (m === 'inspect') {
     c.heading = yaw(c.p, visitor.position);
     if (abs(ang(c.heading - c.dir)) < 0.044 && c.curl < 0.08 && c.sit < 0.08 && c.stretch < 0.08)

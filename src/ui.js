@@ -61,7 +61,7 @@ function doAction(id, point) {
         return notify('この本棚は使用中です');
     }
     disconnect(c);
-    if (id === 'sleep') return c.place ? highNap(c) : circleForNap(c);
+    if (id === 'sleep') return c.place ? highNap(c) : startFloorNap(c, { manual: true });
     if (id === 'claw' && (!c.place || (point === 'cushion' && spots.includes(c.place)))) {
       if (!seekClaws(c, point)) {
         act(c, c.place ? 'perch' : 'wait', 1.2);

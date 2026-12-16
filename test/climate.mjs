@@ -57,5 +57,5 @@ export function checkClimate() {
   act(chilly, 'wait', 0.1);
   check(windowChill(chilly.p) > 0.3, 'the glass is not cold');
   settleDown(chilly);
-  check(!['nap', 'roll', 'loaf'].includes(chilly.mode), 'lay down by the cold glass');
+  check(!['napCircle', 'nap', 'roll', 'loaf'].includes(chilly.mode), 'lay down by the cold glass');
 }

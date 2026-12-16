@@ -79,6 +79,42 @@ export function checkSleep() {
     check(available(spot) && c.p.y === 0 && !c.queue, 'failed to return to the floor');
     if (spot !== spots[0]) check(c.mode === 'walk', 'lost command during descent');
   }
+
+  // A cat choosing a nap on its own sometimes circles, sometimes lies
+  // straight down. Use the same open spot for both choices.
+  latest = -10;
+  c.p.set(0, 0, 0);
+  c.ground = null;
+  act(c, 'wait', 3);
+  seed = 1450;
+  settleDown(c, true);
+  check(c.mode === 'nap', 'missing direct nap');
+  act(c, 'wait', 3);
+  const heading = c.dir;
+  seed = 640;
+  settleDown(c, true);
+  check(c.mode === 'napCircle' && c.napRadius > 0, 'missing spontaneous turn');
+  until(() => c.mode === 'nap');
+  check(abs(c.dir - heading) >= TAU && c.timer >= 7 && c.timer <= 13, 'incomplete turn or shortened nap');
+
+  // A wall can leave enough room to lie down but not to walk a circle.
+  c.p.set(-2.357, 0, 0);
+  c.dir = c.heading = PI / 2;
+  act(c, 'wait', 3);
+  seed = 640;
+  settleDown(c, true);
+  check(c.mode === 'nap', 'spun in place next to a wall');
+
+  // Keep the sun-seeking behavior through the turn without reporting sleep early.
+  climate.off = false;
+  c.p.set(0, 0, 0);
+  c.ground = null;
+  act(c, 'walk');
+  seed = 712;
+  bask(c);
+  check(c.mode === 'napCircle' && !climateLabel(c), 'reported sleep before settling in the sun');
+  until(() => c.mode === 'nap');
+  check(c.basking && c.timer >= 30 && c.timer <= 70, 'lost the sunny nap during the turn');
 }
 
 export function checkSleepingPoses() {

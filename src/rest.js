@@ -1,9 +1,24 @@
 // Rest is a sequence of supported poses in the cat's local coordinates.
 // The timings are animation choices. See the observations in motion-notes.md.
-function circleForNap(c) {
+
+// Start the sleep clock only after the last step, keeping the duration
+// chosen for a sunny spot or a quieter room.
+function curlUpForNap(c, { seconds, quiet = false }) {
+  act(c, 'nap', seconds);
+  c.quietNap = quiet;
+}
+
+function startFloorNap(c, plan = {}) {
   if (c.mode === 'napCircle') return;
+  if (!plan.manual) {
+    // Decide once, while still on our feet. Don't get up just to circle.
+    const standing = ['walk', 'sprint', 'wait', 'greet', 'sniff', 'stare', 'flehmen'].includes(c.mode);
+    const chance = roomActivity === 'quiet' ? 0.2 : roomActivity === 'low' ? 0.35 : 0.6;
+    if (!standing || !autonomousAllowed(c) || c.snuggleWith || c.flock || c.partner || c.exit || rand() >= chance)
+      return curlUpForNap(c, plan);
+  }
   // Try both sides before shortening the steps. In a tight spot the
-  // existing turn gait still lets the cat change feet in place.
+  // manual command can still use the turn gait to change feet in place.
   let side = choosePaw(c, 0);
   c.napRadius = 0;
   for (const offset of [0.135, -0.135, 0.07, -0.07]) {
@@ -15,6 +30,8 @@ function circleForNap(c) {
     c.napRadius = radius;
     break;
   }
+  if (!plan.manual && !c.napRadius) return curlUpForNap(c, plan);
+  c.napPlan = plan;
   c.napTurnEnd = c.dir + side * TAU * rn(1.02, 1.17);
   c.heading = c.dir;
   c.speed = 0;

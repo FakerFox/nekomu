@@ -150,7 +150,7 @@ function socialCanAct(c) {
   if (c.flight || c.place || c.reserved || c.den || c.partner || c.feather) return false;
   if (c === curious || c === ballOwner || c === foodOwner) return false;
   if (c.mode === 'wait' && c.timer > 10) return false;
-  if (guardsRest(c)) return false;
+  if (c.mode === 'napCircle' || guardsRest(c)) return false;
   return true;
 }
 

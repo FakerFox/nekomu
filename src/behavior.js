@@ -560,10 +560,7 @@ function pair(c, style, user = false) {
     let waiting = cats.find(
       (o) => o !== c && o.id < residents() && o !== curious && !o.den && !o.litter && !o.partner && !o.flight && !o.place && !guardsRest(o),
     );
-    if (waiting) {
-      disconnect(waiting);
-      near = [waiting];
-    }
+    if (waiting) near = [waiting];
   }
   while (near.length && guardsRest(near[0])) {
     const resting = near.shift();
@@ -571,9 +568,12 @@ function pair(c, style, user = false) {
     if (visitRestingCat(c, resting)) return true;
   }
   if (!near.length) return false;
-  let o = near[0];
+  const o = near[0];
   if (!user && range(o.p, c.p) > 2) return false;
-  cancelPair(o);
+  // Keep the other cat's partner or landing reservation if there's no room to meet.
+  const goals = style === 'pursue' ? null : meetingSpots(c, o, style);
+  if (style !== 'pursue' && !goals) return false;
+  disconnect(o);
   c.partner = o;
   o.partner = c;
   c.social = o.social = style;
@@ -583,11 +583,16 @@ function pair(c, style, user = false) {
   }
   c.lead = true;
   o.lead = false;
-  if (style === 'pursue') {
+  if (goals) {
+    go(c, goals[0], 'meet');
+    go(o, goals[1], 'meet');
+  } else {
     go(o, choose(o, 3.6, yaw(c.p, o.p)), 'flee');
     go(c, o.p, 'pursue');
-    return true;
   }
+  return true;
+}
+function meetingSpots(c, o, style) {
   let center = c.p.clone().lerp(o.p, 0.41),
     a = yaw(c.p, o.p),
     gap = (style === 'spar' ? 0.516 : 0.377) * (c.size + o.size) * 0.25;
@@ -595,14 +600,9 @@ function pair(c, style, user = false) {
     let p = within(ahead(center, i * 2.38, i * 0.022)),
       q = ahead(p, a, -gap),
       r = ahead(p, a, gap);
-    if (valid(q) && valid(r) && clear(q, 0.369, c, o) && clear(r, 0.369, c, o)) {
-      go(c, q, 'meet');
-      go(o, r, 'meet');
-      return true;
-    }
+    if (valid(q) && valid(r) && clear(q, 0.369, c, o) && clear(r, 0.369, c, o)) return [q, r];
   }
-  c.partner = o.partner = null;
-  return false;
+  return null;
 }
 function playBall(c, prey = false) {
   mouseMode = prey;

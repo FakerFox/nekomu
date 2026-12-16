@@ -464,7 +464,7 @@ for (let i = 0; i < 43; i++) {
     0.008,
   );
 }
-ao(food, 0, 0, 0.243, 0.243, 0.56);
+const foodAO = ao(food, 0, 0, 0.243, 0.243, 0.56);
 food.visible = false;
 const milk = group();
 cyl(milk, 0xf2ece1, 0, 0.011, 0, 0.088, 0.072, 0.022);
@@ -489,7 +489,7 @@ const milkRipple = mesh(
   false,
 );
 milkRipple.rotation.x = -PI / 2;
-ao(milk, 0, 0, 0.25, 0.25, 0.52);
+const milkAO = ao(milk, 0, 0, 0.25, 0.25, 0.52);
 milk.visible = false;
 let mark = mesh(
   scene,

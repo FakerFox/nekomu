@@ -5,7 +5,7 @@ const visitor = group(),
   teal = mat(0x267877),
   mustard = mat(0xfab038),
   pearl = mat(0xfff3ce);
-ao(visitor, 0, 0, 0.21, 0.21, 0.73);
+const visitorAO = ao(visitor, 0, 0, 0.21, 0.21, 0.73);
 oval(visitor, teal, 0, 0.014, 0, 0.061, 0.016, 0.061);
 cyl(visitor, mustard, 0, 0.023, 0, 0.041, 0.046, 0.009);
 let wire = [];
@@ -26,7 +26,8 @@ let curious = null,
   tipX = 0,
   tipZ = 0,
   spinX = 0,
-  spinZ = 0;
+  spinZ = 0,
+  visitorDrop = { falling: false, vy: 0, driftPhase: 0 };
 const taps = [1.12, 2.39, 2.68, 2.99, 3.38, 4.41, 4.68, 4.94, 5.21, 5.57];
 // Pick once per stroke or burst. The rig's +X is the cat's left,
 // while a positive profile bias means right-pawed. As the target
@@ -61,11 +62,92 @@ function investigate(c) {
   visitor.scale.setScalar(c.size);
   visitor.rotation.y = c.heading;
   visitor.visible = true;
+  visitorDrop.falling = false;
+  visitorAO.position.y = 0.002;
+  visitorAO.material.opacity = 0.73;
   tipX = tipZ = spinX = spinZ = 0;
   act(c, 'inspect');
 }
+function approachVisitor(c) {
+  if (!visitor.visible || visitorDrop.falling || curious) return false;
+  const target = visitor.position;
+  const dir = yaw(c.p, target);
+  for (const offset of [0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.62, -2.62, PI]) {
+    const q = ahead(target, dir + offset, -0.344 * c.size);
+    q.y = 0;
+    if (!valid(q) || !clear(q, 0.31, c)) continue;
+    curious = c;
+    go(c, q, 'visitorWalk');
+    return true;
+  }
+  return false;
+}
+function arriveVisitor(c) {
+  if (!visitor.visible || curious !== c) {
+    act(c, 'wait', 0.6);
+    return;
+  }
+  c.heading = yaw(c.p, visitor.position);
+  c.speed = 0;
+  c.hitIndex = 0;
+  c.probePaw = c.sweepPaw = choosePaw(c, 0);
+  c.reassessed = false;
+  c.backstep = 0;
+  c.backoff = valid(ahead(c.p, c.heading, -0.032 * c.size)) ? 0.028 : 0;
+  c.punchFrom = c.p.clone();
+  visitor.rotation.y = c.heading;
+  act(c, 'inspect');
+}
+function dropVisitorFromSky() {
+  if (curious) {
+    const prev = curious;
+    curious = null;
+    if (['visitorWalk', 'inspect', 'punch'].includes(prev.mode)) act(prev, 'wait', 0.6);
+  }
+  const spot = pickSkyDropSpot(0.55);
+  visitor.position.set(spot.x, rn(2.35, 2.75), spot.z);
+  visitor.scale.setScalar(1);
+  visitor.rotation.y = rn(-PI, PI);
+  visitor.visible = true;
+  tipX = rn(-0.32, 0.32);
+  tipZ = rn(-0.32, 0.32);
+  spinX = rn(-2.2, 2.2);
+  spinZ = rn(-2.2, 2.2);
+  visitorDrop = { falling: true, vy: -0.35, driftPhase: rn(0, TAU) };
+  visitorAO.position.y = 0.002 - visitor.position.y;
+  visitorAO.material.opacity = 0.14;
+}
 function toyStep(dt) {
   if (!visitor.visible) return;
+  if (visitorDrop.falling) {
+    visitor.position.x += sin(t * 3.0 + visitorDrop.driftPhase) * 0.09 * dt;
+    visitor.position.z += cos(t * 2.5 + visitorDrop.driftPhase) * 0.09 * dt;
+    const clamped = within(V(visitor.position.x, 0, visitor.position.z));
+    visitor.position.x = clamped.x;
+    visitor.position.z = clamped.z;
+    visitorDrop.vy -= 3.6 * dt;
+    visitor.position.y += visitorDrop.vy * dt;
+    if (visitor.position.y <= 0) {
+      visitor.position.y = 0;
+      if (abs(visitorDrop.vy) > 0.45) {
+        visitorDrop.vy *= -0.28;
+        spinX += rn(-6.5, 6.5);
+        spinZ += rn(-6.5, 6.5);
+      } else {
+        visitorDrop.falling = false;
+        visitorDrop.vy = 0;
+        visitorAO.position.y = 0.002;
+        visitorAO.material.opacity = 0.73;
+        alertCatsToDrop(visitor.position);
+        const seeker = chooseToySeeker(visitor.position);
+        if (seeker) approachVisitor(seeker);
+      }
+    }
+    if (visitorDrop.falling) {
+      visitorAO.position.y = 0.002 - visitor.position.y;
+      visitorAO.material.opacity = 0.73 - sm(0.05, 1.8, visitor.position.y) * 0.58;
+    }
+  }
   let c = curious;
   if (c?.mode === 'punch' && !c.reassessed && t - c.since >= 3.73) {
     c.sweepPaw = choosePaw(c, -0.126 * sin(tipZ));
@@ -160,12 +242,13 @@ function strikingPaw(c, action, foot) {
     foot.lerp(V(s * 0.012, 0.082, 0.329), reach);
     return;
   }
-  const y = toy ? 0.126 * cos(tipX) * cos(tipZ)
+  const vs = toy ? visitor.scale.y / c.size : 1;
+  const y = toy ? 0.126 * vs * cos(tipX) * cos(tipZ)
     : cl((0.269 * c.partner.size + c.partner.p.y - c.p.y) / c.size, 0.13, 0.37);
   const z = toy
-    ? 0.344 + 0.126 * sin(tipX)
+    ? 0.344 + 0.126 * vs * sin(tipX)
     : cl(range(c.p, c.partner.p) / c.size - (0.211 * c.partner.size) / c.size, 0.278, 0.33);
-  const x = toy ? -0.126 * sin(tipZ) * cos(tipX) : 0;
+  const x = toy ? -0.126 * vs * sin(tipZ) * cos(tipX) : 0;
   if (kind === 'probe') {
     // Slow approach to the near surface, without a follow-through.
     foot.lerp(V(s * 0.058, 0.127, 0.18), lift);

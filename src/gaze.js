@@ -158,6 +158,7 @@ const GAZE_EXCLUSIVE_MODES = new Set([
   'groomed',
   'eat',
   'drink',
+  'bonk',
   'stretch',
   'tail',
   'litter',

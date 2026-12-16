@@ -204,7 +204,7 @@ function status() {
           : prop.id === 'toy'
             ? '転がるひよこをじーっ'
             : prop.id === 'vase'
-              ? '花瓶が割れて水がこぼれた！'
+              ? '花瓶が倒れて水がこぼれた！'
               : prop.title + 'が壊れた！';
   }
   if (c.mode === 'drinkwalk')

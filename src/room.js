@@ -125,12 +125,15 @@ wall(-1, 2.73, -2.84, 3.16, 0.54, 0.08);
 wall(-1, 0.067, -2.84, 3.16, 0.134, 0.08);
 box(room, trim, 0, 0.063, -2.78, 6.6, 0.126, 0.04, 0.003);
 const doorZ = -1.94;
+// Half width and height of the pet flap opening cut into the hall wall.
+const flapW = 0.21, flapH = 0.48;
 wall(3.34, 1.5, 0, 0.08, 3, 5.6);
 box(room, trim, 3.282, 0.063, 0, 0.038, 0.126, 5.6, 0.003);
 // The room door opens out to the hall, clear of the cushion and bookcase.
 function hallDoor() {
   const z = 1.28, half = 0.438, height = 2.06;
-  wall(-3.34, 1.8, doorZ, 0.08, 2.4, 0.5);
+  wall(-3.34, (flapH + 3) / 2, doorZ, 0.08, 3 - flapH, 0.5);
+  for (const s of [-1, 1]) wall(-3.34, flapH / 2, doorZ + s * (flapW + 0.25) / 2, 0.08, flapH, 0.25 - flapW);
   for (const [a, b] of [[-2.8, doorZ - 0.25], [doorZ + 0.25, z - half], [z + half, 2.8]]) {
     wall(-3.34, 1.5, (a + b) / 2, 0.08, 3, b - a);
     box(room, trim, -3.282, 0.063, (a + b) / 2, 0.038, 0.126, b - a, 0.003);
@@ -161,41 +164,42 @@ wall(0, 1.5, 2.84, 6.6, 3, 0.08);
 for (let x of [-2.58, -1.53, -0.47, 0.58]) box(room, trim, x, 1.28, -2.8, 0.055, 2.36, 0.135, 0.007);
 for (let y of [0.14, 1.16, 2.46]) box(room, trim, -1, y, -2.796, 3.24, 0.06, 0.15, 0.007);
 box(room, wood, -1, 0.132, -2.73, 3.37, 0.038, 0.28, 0.007);
+// A pet flap set straight into the hall wall, hinged along its top edge.
 function catDoor() {
-  const frame = group(room, -3.32, 0, doorZ);
+  const frame = group(room, -3.34, 0, doorZ);
   frame.rotation.y = PI / 2;
-  const paint = mat(0x56877e);
-  const arch = (r, w, h, depth, z, material) => {
-    const shape = new T.Shape();
-    shape.moveTo(-w, 0);
-    shape.lineTo(-r, 0);
-    shape.absarc(0, 0.27, r, PI, 0, true);
-    shape.lineTo(r, 0);
-    shape.lineTo(w, 0);
-    shape.lineTo(w, h);
-    shape.lineTo(-w, h);
-    shape.closePath();
-    const panel = new T.ExtrudeGeometry(shape, { depth, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1 });
-    mesh(frame, panel, material, 0, 0, z);
-  };
-  arch(0.232, 0.49, 0.655, 0.41, -0.08, walnut);
-  arch(0.247, 0.485, 0.65, 0.023, 0.33, paint);
-  const lip = [V(-0.255, 0, 0.36)];
-  for (let i = 0; i <= 24; i++) {
-    const a = PI * i / 24;
-    lip.push(V(-0.255 * cos(a), 0.27 + 0.255 * sin(a), 0.36));
+  const w = flapW, h = flapH, dark = mat(0x1d1715);
+  // Line the cut through the wall and finish the room side with a casing
+  // that stands proud of the baseboard and runs into the floor.
+  for (const s of [-1, 1]) {
+    box(frame, trim, s * (w + 0.006), h / 2, 0, 0.012, h, 0.08);
+    box(frame, trim, s * (w + 0.034), (h + 0.056) / 2, 0.062, 0.044, h + 0.056, 0.044, 0.006);
   }
-  lip.push(V(0.255, 0, 0.36));
-  line(frame, trim, lip, 0.017, 72);
-  box(frame, wood, 0, 0.66, 0.182, 1.036, 0.044, 0.44, 0.009);
-  for (const s of [-1, 1]) box(frame, wood, s * 0.466, 0.32, 0.36, 0.058, 0.64, 0.046, 0.006);
-  box(frame, mat(0x271e1c), 0, 0.27, -0.11, 0.55, 0.55, 0.04);
-  box(frame, walnut, 0, -0.012, 0, 0.52, 0.022, 0.28);
-  oval(frame, trim, 0, 0.566, 0.357, 0.036, 0.022, 0.008);
-  for (let i = -1; i <= 1; i++) oval(frame, trim, i * 0.034, 0.612 - 0.011 * abs(i), 0.357, 0.012, 0.015, 0.007);
-  ao(frame, 0, 0.33, 0.94, 0.61, 0.85);
+  box(frame, trim, 0, h + 0.006, 0, w * 2 + 0.024, 0.012, 0.08);
+  box(frame, trim, 0, h + 0.034, 0.062, w * 2 + 0.112, 0.044, 0.044, 0.006);
+  box(frame, trim, 0, 0.003, 0.004, w * 2, 0.006, 0.088, 0.002, false);
+  // A dim passage on the hall side, deep enough for the flap to swing into.
+  for (const s of [-1, 1]) box(frame, dark, s * (w + 0.03), h / 2 + 0.03, -0.29, 0.02, h + 0.06, 0.5);
+  box(frame, dark, 0, h + 0.05, -0.29, w * 2 + 0.08, 0.02, 0.5);
+  box(frame, dark, 0, -0.005, -0.29, w * 2 + 0.08, 0.01, 0.5, 0, false);
+  box(frame, dark, 0, h / 2, -0.55, w * 2 + 0.08, h + 0.1, 0.02);
+  // Smoked flap with a grey rim, a hinge rod and a magnetic strip below.
+  const hinge = group(frame, 0, h - 0.012, 0);
+  const rim = mat(0x8c8a84, { roughness: 0.5 });
+  const smoke = mat(0x2f3b3a, { transparent: true, opacity: 0.62, roughness: 0.14, depthWrite: false });
+  box(hinge, smoke, 0, -(h - 0.03) / 2, 0, w * 2 - 0.03, h - 0.05, 0.006, 0, false);
+  for (const s of [-1, 1]) box(hinge, rim, s * (w - 0.019), -(h - 0.02) / 2, 0, 0.012, h - 0.03, 0.01, 0.003);
+  box(hinge, rim, 0, -0.008, 0, w * 2 - 0.026, 0.014, 0.012, 0.004);
+  box(hinge, rim, 0, -(h - 0.018), 0, w * 2 - 0.026, 0.016, 0.012, 0.004);
+  const rod = cyl(hinge, rim, 0, 0, 0, 0.007, 0.007, w * 2 + 0.01, 12);
+  rod.rotation.z = PI / 2;
+  // The paw print above the casing.
+  oval(frame, trim, 0, h + 0.1, 0.044, 0.036, 0.022, 0.008);
+  for (let i = -1; i <= 1; i++) oval(frame, trim, i * 0.034, h + 0.146 - 0.011 * abs(i), 0.044, 0.012, 0.015, 0.007);
+  ao(frame, 0, 0.1, w * 2 + 0.16, 0.14, 0.45);
+  return hinge;
 }
-catDoor();
+const catFlap = catDoor();
 const outdoor = texture(1024, (g, n) => {
   let grad = g.createLinearGradient(0, 0, 0, n);
   grad.addColorStop(0, '#cfecf8');

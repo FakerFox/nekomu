@@ -305,7 +305,7 @@ function addCat(entering) {
   c.exit = null;
   c.root.visible = true;
   if (entering) {
-    c.p.set(-3.69, 0, doorZ);
+    c.p.set(-4, 0, doorZ);
     c.dir = c.heading = PI / 2;
     startPassage(c, true);
   } else {
@@ -867,7 +867,7 @@ function update(dt) {
     manual = false;
     if (c.mode === 'manual') act(c, 'wait', 2.5);
   }
-  updateDoor();
+  updateDoor(dt);
   stepGroup(dt);
   stepProps(dt);
   if (wandCat) updateWand(wandCat, dt);

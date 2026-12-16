@@ -374,8 +374,9 @@ function addCat(entering) {
   c.handWeight = c.handPress = c.handGrab = 0;
   c.thunder = null;
   c.creep = false;
+  c.prowl = false;
   c.flinchAt = c.startledAt = -Infinity;
-  c.fear = c.fright = c.cower = c.rigid = 0;
+  c.fear = c.fright = c.cower = c.rigid = c.prowlPose = 0;
   resetGaze(c);
   resetVoice(c);
   resetNeeds(c);

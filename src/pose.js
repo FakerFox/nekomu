@@ -174,7 +174,9 @@ function pose(c, dt) {
     moving = cl(c.actual / 0.34),
     sleep = mode === 'nap' || mode === 'highNap' || mode === 'boxsleep' || (mode === 'boxout' && age < 0.28);
   function fade(key, v, rate = 7) {
-    return (c[key] = damp(c[key] || 0, v, rate, dt));
+    const cur = Number.isFinite(c[key]) ? c[key] : 0;
+    const goal = Number.isFinite(v) ? v : 0;
+    return (c[key] = damp(cur, goal, rate, dt));
   }
   let motion = fade('motion', max(moving, 0.59 * cl(abs(c.yawRate) / 3)), 12),
     curl = fade('curl', +sleep, 3.25),
@@ -244,7 +246,7 @@ function pose(c, dt) {
   let raise = action?.lift || 0;
   let stalking = mode === 'stalk',
     aim = fade('aim', +stalking, 9),
-    prowl = fade('prowlPose', +(mode === 'walk' && c.prowl), 6),
+    prowl = fade('prowlPose', +(mode === 'walk' && !!c.prowl), 6),
     wiggle = aim * sin(age * 21);
   const duck = fear * (1 - 0.7 * rigid) * (1 - 0.48 * sprint) * (1 - cl(curl + sit + stretch + aim + eat));
   let J = leapFrame(c),

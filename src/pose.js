@@ -199,8 +199,11 @@ function pose(c, dt) {
     duel = fade('duel', action?.warn || 0, 14);
   let curiousPose = fade('interested', +(mode === 'punch'), 9),
     D = c.insideStep;
+  // Thunder: a sudden flinch, then a low crouch with the ears pressed flat.
+  const fear = fade('fear', c.fear || 0, 10),
+    flinch = c.flinchAt ? hump((t - c.flinchAt) / 0.45) : 0;
   let slap = action?.reach || 0,
-    recoil = action?.flinch || 0,
+    recoil = max(action?.flinch || 0, flinch * 0.9),
     boxTilt = D ? hump((D.v - 0.19) / 0.53) : 0;
   let raise = action?.lift || 0;
   let stalking = mode === 'stalk',
@@ -281,7 +284,8 @@ function pose(c, dt) {
     chest.y += lt.chestY;
     chest.z += lt.chestZ;
   }
-  rear.y += 0.014 * duel - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise;
+  rear.y += 0.014 * duel - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise - 0.05 * fear * (1 - curl);
+  chest.y -= 0.065 * fear * (1 - curl);
   chest.y += 0.013 * duel - 0.034 * curiousPose + 0.012 * raise;
   chest.z += -0.026 * duel - 0.03 * recoil + 0.043 * slap - 0.013 * raise;
   chest.x -= 0.024 * raise * (action?.paw || 0);
@@ -585,15 +589,16 @@ function pose(c, dt) {
       p = ears[i].position;
     const quiet = 1 - max(rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
     const focus = guard ? -0.31 * wake : rest?.focus[i] || 0;
+    const flat = max(duel, 0.95 * fear * (1 - (rest?.body || 0)), flinch);
     const earQ = rot(
-      -duel * 0.77 - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
-      -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * duel) + focus + gx.earY[i],
+      -flat * 0.77 - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
+      -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * flat) + focus + gx.earY[i],
       -s *
         (0.085 +
           0.21 * curl +
           0.19 * pet +
           0.12 * (hd?.press || 0) +
-          0.94 * duel +
+          0.94 * flat +
           (st?.earOut || 0) +
           quiet * 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
         0.14 * focus +
@@ -875,6 +880,8 @@ function pose(c, dt) {
         J.bend ? sm(0, J.j.crouch * 0.92, J.age) : jump,
       );
     angle -= 0.76 * duel + 0.69 * curiousPose + 0.13 * leap + 0.13 * charge;
+    // A frightened cat carries its tail low behind it.
+    angle = mix(angle, -0.5 + 0.3 * f, 0.85 * fear * (1 - curl) * (1 - jump));
     angle = mix(angle, -1.11 * sm(0.39, 0.09, f) + 0.08 * sin(f * 7 + tm), low);
     yaw = mix(yaw, -3.86 * sm(0.01, 0.87, f) + 0.18 * sin(tm * 2.2) * f, low);
     angle = mix(angle, 1.12 + 0.49 * sin(f * PI), tailLift * 0.78);

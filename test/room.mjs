@@ -1,4 +1,21 @@
 // Runs inside the simulator bundle. Advance simulated time, not wall time.
+export function checkCrowdedPair() {
+  // No room to spar beside the wall. All four potential playmates are about to climb.
+  const positions = [[2.28, -0.113], [2.068, -0.94], [1.383, -1.241], [1.763, -0.161], [2.28, -0.527]];
+  for (const c of cats) {
+    const [x, z] = positions[c.id];
+    c.p.set(x, 0, z);
+    c.place = null;
+    act(c, 'wait', 1);
+  }
+  const targets = [spots[1], spots[0], platforms[0], wallSteps[0]];
+  targets.forEach((spot, i) => jumpUp(cats[i + 1], spot));
+  doAction('spar');
+  if (cats[0].partner || cats[1].reserved !== targets[0]) throw Error('failed invitation cancelled a climb');
+  update(1 / 60);
+  if (!cats[1].flight) throw Error('climber did not take off');
+}
+
 export function checkRoom() {
   seed = 7;
   const check = (value, message) => {

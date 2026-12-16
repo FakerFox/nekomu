@@ -1,17 +1,31 @@
 import { readFile } from 'node:fs/promises';
 import { bundle } from '../scripts/bundle.mjs';
-import { checkRoom } from './room.mjs';
+import { checkRoom, checkCrowdedPair } from './room.mjs';
 import { checkStepJumps } from './jump-steps.mjs';
 import { checkDescent, checkProfiles } from './cats.mjs';
 
 // Exercise the real geometry in a separate browser page without exposing the
 // private rig, clock or these test functions in the downloadable simulator.
 export async function checkRestRig(browser) {
+  await runScenario(browser, checkStartup);
+  await runScenario(browser, checkCrowdedPair);
   await runScenario(browser, checkRest);
   await runScenario(browser, checkRoom);
   await runScenario(browser, checkStepJumps);
   await runScenario(browser, checkDescent);
   await runScenario(browser, checkProfiles);
+}
+
+function checkStartup() {
+  // The first roll sheds fur only during normal, unpaused playback.
+  seed = 7;
+  paused = false;
+  for (let i = 0; i < 60; i++) {
+    update(1 / 60);
+    for (const c of cats) pose(c, 1 / 60);
+  }
+  if (!furMesh.visible || !furActive || !furMesh.instanceColor.array.every(Number.isFinite))
+    throw Error('missing or invalid shed fur during startup');
 }
 
 async function runScenario(browser, scenario) {

@@ -1,0 +1,95 @@
+// These scenarios run inside the offline simulator, on its own clock.
+export function checkDescent() {
+  const check = (ok, message) => {
+    if (!ok) throw Error(message + ' at ' + t.toFixed(2));
+  };
+  seed = 7;
+  const owner = cats[4];
+  // Only the blocked-route case should have another cat using the stairs.
+  // Otherwise an autonomous climb can change the choice while this test runs.
+  for (const c of cats) if (c !== owner) act(c, 'wait', 90);
+  select(owner);
+  function tickOnce() {
+    update(1 / 60);
+    for (const c of cats) pose(c, 1 / 60);
+    check(owner.m.every((m) => m.elements.every(Number.isFinite)), 'invalid descending pose');
+  }
+  function start(route) {
+    owner.place = route.at(-1);
+    owner.p.copy(owner.place.top);
+    owner.dir = owner.heading = owner.root.rotation.y = napHeading(route);
+    highNap(owner);
+    pose(owner, 2);
+  }
+  function finishDescent() {
+    const { route } = owner.place;
+    const levels = [];
+    for (let i = 0; i < 600 && (owner.flight || owner.place); i++) {
+      const previous = owner.place;
+      tickOnce();
+      if (owner.place && owner.place !== previous) levels.push(owner.place.level);
+      if (owner.flight?.stepDown) check(owner.reserved?.route === route, 'unreserved descent');
+    }
+    check(!owner.p.y && !owner.place && !owner.flight && !owner.reserved, 'did not reach floor');
+    return levels.join();
+  }
+  for (const route of [platforms, wallSteps]) {
+    start(route);
+    doAction(route === wallSteps ? 'wallSteps' : 'tower');
+    check(!visitSteps(cats[0], route, true), 'allowed uphill traffic');
+    check(finishDescent() === '2,1,0', 'wrong descent order');
+  }
+  start(wallSteps);
+  doAction('jump');
+  check(owner.flight?.style === 'down' && !owner.reserved, 'lost direct jump');
+  check(finishDescent() === '', 'direct jump landed on a shelf');
+  start(wallSteps);
+  doAction('wallSteps');
+  for (let i = 0; i < 120 && !owner.flight; i++) tickOnce();
+  check(owner.flight?.bridge, 'did not start stepping off the bed');
+  doAction('jump');
+  check(finishDescent() === '2', 'could not change course after the first step');
+  // At the same draw the sleepier cat takes the stairs. A cat coming up
+  // from below always takes precedence over a voluntary descent.
+  for (const [habit, blocked, expected] of [[sleepy, false, true], [lively, false, false], [sleepy, true, false]]) {
+    owner.habit = habit;
+    start(platforms);
+    if (blocked) cats[0].reserved = platforms[1];
+    seed = 7;
+    stepsTick(owner, owner.timer);
+    check((owner.mode === 'descendStep') === expected, 'wrong choice of route');
+    if (!expected) check(owner.flight?.style === 'down', 'expected clear jump to floor');
+    check(finishDescent() === (expected ? '2,1,0' : ''), 'changed automatic route');
+  }
+}
+
+export function checkProfiles() {
+  const check = (ok, message) => {
+    if (!ok) throw Error(message);
+  };
+  check(profiles.length === 20 && new Set(profiles.map((p) => p.name)).size === 20, 'missing cat');
+  for (const c of profiles) {
+    check(['オス', 'メス'].includes(c.sex) && c.habit.steps > 0 && c.habit.steps < 1, 'missing profile for ' + c.name);
+    check([-1, 0, 1].includes(c.pawBias), 'invalid paw preference');
+    seed = 12;
+    let right = 0;
+    for (let i = 0; i < 1000; i++) if (choosePaw(c, 0) === -1) right++;
+    check(Math.abs(right / 1000 - (0.5 + 0.29 * c.pawBias)) < 0.06, 'wrong side for ' + c.name);
+    for (const s of [-1, 1]) check(choosePaw(c, 0.12 * s) === s, 'reached across body');
+  }
+  for (const c of cats.slice(0, 2)) {
+    // The same central target elicits opposite paws with the same draw.
+    const expected = -c.pawBias;
+    seed = 500;
+    act(c, 'wash', 4.7);
+    check(c.careSide === expected, 'wrong grooming paw');
+    act(c, 'wash', 4.7);
+    check(c.careSide === expected, 'changed paw mid-wash');
+    seed = 500;
+    act(c, 'tease', 1.4);
+    check(interaction(c, 0.55).paw === expected, 'wrong teasing paw');
+    ball.position.copy(worldFoot(c, -expected * 0.12, 0.22));
+    act(c, 'bat', 0.33);
+    check(c.batPaw === -expected, 'ignored ball position');
+  }
+}

@@ -6,18 +6,19 @@ function prepareJump(c, q, style) {
     h = q.y - from.y,
     S = c.size;
   let slip = style === 'slip',
-    down = slip || style === 'down',
+    stepDown = style === 'stepDown',
+    down = slip || stepDown || style === 'down',
     up = style === 'up',
     pounce = style === 'pounce';
   const shelf = up ? c.reserved?.shelf : c.place?.shelf;
   const high = up && !!shelf;
   const between = up && !!c.place?.route;
   const dir = yaw(from, q);
-  // The top pad is within reach of the forepaws. Step onto it while
-  // keeping support on the previous board instead of launching again.
-  if (between && h <= 0.18 && D <= 0.5) {
+  // The two upper pads are within reach of the forepaws in either
+  // direction. Keep support on one board while stepping to the other.
+  if ((between || stepDown) && abs(h) <= 0.18 && D <= 0.5) {
     c.flight = {
-      from, to: q.clone(), dir, style, route: c.place.route, bridge: true,
+      from, to: q.clone(), dir, style, route: c.place.route, bridge: true, down, stepDown,
       distance: D / S, height: h / S, ready: false, progress: 0,
     };
     c.heading = dir;
@@ -32,14 +33,17 @@ function prepareJump(c, q, style) {
   let strength = up ? cl(h / 0.49, 0.33, 1) : 0;
   let launchY = down ? -0.043 : pounce ? -0.012 : high ? 0.13 : up ? 0.054 + 0.061 * strength : 0.039;
   if (between) launchY = 0.123;
+  if (stepDown) launchY = -0.073;
   if (slip) launchY = 0;
   let touchY = down ? (shelf ? 0.092 : 0.077) : pounce ? 0.022 : up ? 0.043 : 0.046;
   if (between) touchY = 0.033;
   let top = max(S * launchY, h + S * touchY) + (down ? 0.005 : pounce ? 0.055 : up ? 0.064 : 0.164);
   if (style === 'bound') top += 0.16;
   if (between) top = h + S * touchY + 0.044;
-  let vy = sqrt(19.62 * (top - S * launchY)),
-    impact = sqrt(19.62 * (top - h - S * touchY)),
+  // On a narrow descent the shoulders go over the lip first. The
+  // centre is already falling when the last hind paw lets go.
+  let vy = stepDown ? -0.73 : sqrt(19.62 * (top - S * launchY)),
+    impact = stepDown ? sqrt(vy * vy + 19.62 * (S * (launchY - touchY) - h)) : sqrt(19.62 * (top - h - S * touchY)),
     time = (vy + impact) / 9.81;
   let drive = pounce ? 0.116 : down ? 0.174 : high ? 0.139 : 0.153,
     crouch = pounce ? 0.066 : down ? (shelf ? 0.343 : 0.225) : high ? 0.384 : 0.304;
@@ -48,9 +52,17 @@ function prepareJump(c, q, style) {
     drive = 0.136;
     crouch = 0.185;
   }
+  if (stepDown) {
+    drive = 0.237;
+    crouch = 0.175;
+  }
   let vx = D / (time + drive * 0.5 + 0.052);
   let push = min(down ? 0.163 : 0.137, (vx * drive * 0.5) / S, (D * 0.31) / S),
     brake = min(0.108, (vx * 0.052) / S, (D * 0.24) / S);
+  if (stepDown) {
+    push = 0.207 / S;
+    brake = 0.044 / S;
+  }
   let lead = down ? 0 : pounce ? 0.036 : high ? 0.124 : up ? 0.057 + 0.043 * strength : 0.071;
   if (between) lead = 0.094;
   let j = (c.flight = {
@@ -59,6 +71,7 @@ function prepareJump(c, q, style) {
     style,
     route: c.place?.route,
     between,
+    stepDown,
     slip,
     dir,
     time,
@@ -95,6 +108,12 @@ function prepareJump(c, q, style) {
     j.into = 0.31;
     j.plant = -0.101;
   }
+  if (stepDown) {
+    j.out = 0.74;
+    j.into = 0.82;
+    j.plant = 0.072 / S;
+    j.foreOff = -0.173;
+  }
   if (slip) {
     // No crouch or deliberate takeoff. The body topples sideways, then
     // turns to face the landing while gravity controls the descent.
@@ -128,9 +147,12 @@ function jumpTick(c, dt) {
     j.progress = cl(a / c.timer);
     if (j.bridge) {
       const u = j.progress;
-      j.off = j.distance * sm(0, 1, u) - 0.033 * hump((u - 0.46) / 0.42);
-      j.chestY = j.height * sm(0.16, 0.43, u);
-      j.hipY = j.height * sm(0.55, 0.82, u);
+      const lean = j.down
+        ? 0.036 * hump((u - 0.01) / 0.52) - 0.024 * hump((u - 0.52) / 0.34)
+        : -0.033 * hump((u - 0.46) / 0.42);
+      j.off = j.distance * sm(0, 1, u) + lean;
+      j.chestY = j.height * sm(0.16, j.down ? 0.39 : 0.43, u);
+      j.hipY = j.height * (j.down ? sm(0.62, 0.88, u) : sm(0.55, 0.82, u));
       p.copy(ahead(j.from, j.dir, S * j.off));
       p.y += S * (j.chestY + j.hipY) * 0.5;
       if (u === 1) {
@@ -142,10 +164,11 @@ function jumpTick(c, dt) {
       return;
     }
     let f = cl((a - j.crouch) / j.drive);
-    j.off = j.push * f * f;
+    // Walk the hind paws up to the edge before letting the hips follow.
+    j.off = j.push * (j.stepDown ? 0.41 * sm(0, j.crouch, a) + 0.59 * f * f : f * f);
     p.copy(ahead(j.from, j.dir, S * j.off));
     // During the push the centre accelerates toward its release velocity.
-    let load = j.down ? 0.05 : j.pounce ? 0.077 : 0.092;
+    let load = j.stepDown ? 0.019 : j.down ? 0.05 : j.pounce ? 0.077 : 0.092;
     if (j.between) load = 0.069;
     // Rock back onto the hind feet. The shoulder girdle rises first.
     let lift = j.down ? 0 : j.pounce ? 0.008 : j.up ? 0.021 + 0.018 * j.strength : 0.022;
@@ -156,7 +179,7 @@ function jumpTick(c, dt) {
       S *
         (-load * sm(0, low, a) +
           (j.down ? 0 : lift * sm(low, j.crouch, a)) +
-          rise * pow(f, cl((j.vy * j.drive) / max(0.0001, S * rise), 1.35, 3.5)));
+          rise * pow(f, cl(abs(j.vy) * j.drive / max(0.0001, S * abs(rise)), 1.35, 3.5)));
     if (a >= c.timer) {
       // act changes the timer. Carry only the unused part of this step.
       let extra = a - c.timer;
@@ -176,7 +199,7 @@ function jumpTick(c, dt) {
     j.progress = u;
     if (u >= 1) {
       let extra = t - c.since - j.time;
-      c.place = j.up ? c.reserved : null;
+      c.place = j.up || j.stepDown ? c.reserved : null;
       act(c, 'land', 0.336);
       c.since = t - extra;
       j.runout = j.brake;
@@ -199,20 +222,43 @@ function jumpTick(c, dt) {
     }
   }
 }
+// Curve the tail up above the hips as the front end drops, so the tip
+// passes over the lip instead of being dragged down through the board.
+function descendingTail(c, j) {
+  const higher = c.place?.route[c.place.level + 1];
+  let weight = higher ? sm(1.4, 0.35, abs(ang(yaw(higher.top, c.p) - c.dir))) : 0;
+  let air = 0;
+  if (j?.ready) {
+    if (j.bridge) weight = sm(0.51, 0.94, j.progress);
+    else if (c.mode === 'air') {
+      // On a direct jump to the floor, blend back into the usual tail
+      // arc once the hips are far enough from the furniture.
+      weight = j.stepDown ? 1 : sm(0.96, 0.35, j.progress);
+      air = j.progress;
+    } else if (c.mode === 'land') air = sm(0.32, 0.09, t - c.since);
+    else weight = max(weight, sm(0, 0.16, j.progress));
+  }
+  return weight ? { lift: 1.05 + 0.52 * sm(0.12, 0.89, air), weight } : null;
+}
 // Each limb first steps to the leading edge of its board. The two forepaws
-// support the chest before either hind foot crosses to the higher board.
+// support the chest before either hind foot crosses to the next board.
 function bridgePaw(j, l) {
   const u = j.progress, front = l < 2, right = l % 2;
   const toe = j.stance[l].clone(), end = neutral(l);
-  const across = front ? 0.03 + right * 0.21 : 0.467 + right * 0.133;
-  const forward = front ? 0.49 + right * 0.22 : 0.02 + right * 0.21;
-  const a = cl((u - across) / (front ? 0.205 : 0.275));
+  const across = j.down
+    ? (front ? 0.106 + right * 0.139 : 0.548 + right * 0.104)
+    : (front ? 0.03 + right * 0.21 : 0.467 + right * 0.133);
+  const forward = front ? (j.down ? 0.56 + right * 0.19 : 0.49 + right * 0.22) : 0.02 + right * 0.21;
+  const a = cl((u - across) / (front && !j.down ? 0.205 : 0.275));
   const b = cl((u - forward) / 0.205);
-  const edge = front ? j.distance - (right ? 0.061 : 0.116) : right ? 0.112 : 0.046;
+  const edge = front ? j.distance - (right ? 0.061 : 0.116)
+    : j.down ? 0.094 + right * 0.043 : right ? 0.112 : 0.046;
   const first = front ? a : b, second = front ? b : a;
   toe.z = mix(mix(toe.z, edge, sm(0, 1, first)), j.distance + end.z, sm(front ? 0 : 0.15, 1, second)) - j.off;
   toe.x = mix(toe.x, end.x, sm(0, 1, first));
-  toe.y = j.height * sm(0, 0.54, a) + 0.042 * hump(a) + 0.029 * hump(b) - (j.chestY + j.hipY) / 2;
+  // Raise early on ascent, lower late on descent to clear the near edge.
+  const step = j.down ? sm(0.48, 1, a) : sm(0, 0.54, a);
+  toe.y = j.height * step + 0.042 * hump(a) + 0.029 * hump(b) - (j.chestY + j.hipY) / 2;
   return { toe, roll: 0.54 * hump(a) + 0.31 * hump(b) };
 }
 function leapFrame(c) {
@@ -273,7 +319,8 @@ function leapFrame(c) {
   }
   let headSlope = j.between ? angle * 0.81 : cl(angle * 0.56, -0.32, 0.43);
   let hp = front.clone().add(V(0, 0.045 - 0.107 * sin(headSlope), 0.113 * cos(headSlope)));
-  hp.y = max(hp.y, (land ? 0.115 : 0.086) - (c.p.y - (land || (air && j.down) ? j.to.y : j.from.y)) / c.size);
+  const floor = land || (air && j.down) || j.stepDown ? j.to.y : j.from.y;
+  hp.y = max(hp.y, (land ? 0.115 : 0.086) - (c.p.y - floor) / c.size);
   let pitch = j.down ? 0.41 : mix(j.up ? -0.16 - 0.2 * j.strength : 0.03, 0.22, sm(0, 0.72, fly));
   if (j.high) pitch -= 0.22 * (1 - sm(0.05, 0.53, fly));
   if (j.highDrop && bend) pitch += 0.24 * load * (1 - drive);
@@ -323,7 +370,8 @@ function leapLeg(c, l, J) {
   // Air time zero is the instant the hind toes let go. The forepaws
   // unweight before the drive, flex under the chin, then unfold in flight.
   let lag = s > 0 ? 0.014 : 0;
-  let landZ = front ? (pounce ? 0.169 : down ? 0.148 : j.between ? 0.106 : 0.128) - s * 0.009 : -0.105 + s * 0.008;
+  const foreZ = pounce ? 0.169 : j.stepDown ? 0.11 : down ? 0.148 : j.between ? 0.106 : 0.128;
+  const landZ = front ? foreZ - s * 0.009 : -0.105 + s * 0.008;
   let late = front ? lag : (down ? 0.119 : pounce ? 0.072 : 0.103) + lag;
   if (j.bridge) {
     ({ toe, roll } = bridgePaw(j, l));
@@ -371,7 +419,8 @@ function leapLeg(c, l, J) {
     // Place the hind feet one after the other, then hold world-space
     // contact through hip extension and the final ankle push.
     let f = cl((age - lag * (pounce ? 0.85 : 4)) / max(0.027, liftAt * 0.57));
-    let set = V(s * (front ? 0.038 : 0.046), 0, front ? 0.212 : j.plant + s * 0.005);
+    if (j.stepDown && !front) f = cl((age - 0.017 - lag * 6) / 0.135);
+    let set = V(s * (front ? 0.038 : 0.046), 0, front ? (j.stepDown ? 0.132 : 0.212) : j.plant + s * 0.005);
     toe.copy(start).lerp(set, sm(0, 1, f));
     toe.y += 0.014 * hump(f) * cl(start.distanceTo(set) / 0.051);
     toe.z -= j.off;
@@ -379,8 +428,8 @@ function leapLeg(c, l, J) {
     if (front) {
       let wait = lag / j.drive,
         reach = cl((drive - wait) / (1 - wait));
-      let a = sm(0.295, 1, load * 0.51 + 0.49 * reach);
-      toe.z = mix(toe.z, 0.261, a);
+      let a = j.stepDown ? sm(0.07, 0.7, reach) : sm(0.295, 1, load * 0.51 + 0.49 * reach);
+      toe.z = mix(toe.z, j.stepDown ? 0.209 : 0.261, a);
       toe.y += sm(0.54, 1, reach) * (j.foreOff + lag * 1.48) + 0.02 * hump(a);
     } else {
       hock = sm(0.62, 1, drive);
@@ -390,7 +439,7 @@ function leapLeg(c, l, J) {
   } else if (air) {
     let u = fly;
     if (front) {
-      toe.z = mix(0.261, 0.243, sm(0.06, 0.62, u)) + (landZ + j.brake - 0.243) * sm(0.57, 1, u);
+      toe.z = mix(j.stepDown ? 0.209 : 0.261, 0.243, sm(0.06, 0.62, u)) + (landZ + j.brake - 0.243) * sm(0.57, 1, u);
       toe.y =
         mix(j.foreOff - j.launchY, -0.081, sm(0, 0.48, u)) +
         (-j.touchY + 0.081) * sm(0.54, 1, u) +
@@ -415,7 +464,13 @@ function leapLeg(c, l, J) {
         toe.y -= 0.058 * sm(0, 0.24, u) * (1 - sm(0.32, 0.72, u));
       }
       roll = r;
-      if (down) {
+      if (j.stepDown) {
+        // Keep the hocks up and bring the hind feet under the body
+        // until both heels are clear of the board behind the cat.
+        const release = sm(0.59, 1, u);
+        toe.z = mix(mix(launchZ, -0.029, sm(0, 0.62, u)), -0.123, release);
+        toe.y = mix(floorY + 0.004 + 0.05 * sm(0, 0.31, u), 0.061, release);
+      } else if (down) {
         // Keep the folded hind paws clear of the edge until they pass it.
         let above = 0.004 + 0.024 * sm(0, 0.25, u);
         let clear = sm(j.rim - 0.021, j.rim + 0.197, j.push + j.airRun * u + z);
@@ -438,7 +493,7 @@ function leapLeg(c, l, J) {
     toe.x += s * (front ? 0.084 : 0.047) * hump(fly / 0.79);
     toe.z = mix(neutral(l).z, toe.z, sm(0, 0.24, fly));
   }
-  if (front && down && !land) {
+  if (front && down && !land && !j.bridge) {
     let reach = (bend ? j.off : j.push + j.airRun * fly) + toe.z;
     let beyond = max(sm(j.rim + 0.01, j.rim + 0.14, reach), sm(0.39, 0.75, fly));
     toe.y += max(0, floorY - toe.y) * (1 - beyond);

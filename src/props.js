@@ -256,6 +256,8 @@ function knockTick(c, age = t - c.since) {
   }
   if (c.knockAt === null) {
     if (abs(ang(c.heading - c.dir)) > 0.036 && age < 3) return;
+    // Once facing the prop, keep the same paw for the tap and push.
+    c.knockPaw = choosePaw(c, localFoot(c, p.touch).x);
     c.knockAt = t;
   }
   const a = t - c.knockAt;
@@ -282,7 +284,7 @@ function knockAction(c) {
   const reach = sm(probe ? -0.32 : -0.14, 0, a) * sm(0.28, probe ? 0.07 : 0.12, a);
   const follow = probe ? 0 : sm(0, 0.124, a) * sm(0.29, 0.16, a);
   const watch = sm(swatTime + 0.08, swatTime + 0.54, age);
-  const paw = p.side;
+  const paw = c.knockPaw;
   return {
     knock: true,
     paw,

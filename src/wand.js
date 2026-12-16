@@ -146,7 +146,7 @@ function updateWand(c, dt) {
 function attemptTap(c, w, age) {
   const pos = w.position;
   if (!w.stroke && age > 0.43 && age > w.next && pos.y < 0.275 && Math.abs(pos.x) < 0.184 && pos.z < 0.36) {
-    w.paw = pos.x > 0 ? 1 : -1;
+    w.paw = choosePaw(c, pos.x);
     w.stroke = { start: age, hit: false, goal: pos.clone() };
   }
   const stroke = w.stroke;

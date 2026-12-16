@@ -133,6 +133,7 @@ const GAZE_EXCLUSIVE_MODES = new Set([
   'snack',
   'peek',
   'climbStep',
+  'descendStep',
   'sniff',
   'inspect',
   'punch',

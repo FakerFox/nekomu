@@ -113,6 +113,7 @@ let labels = {
   meet: 'お友達のところへ',
   tease: 'ちょっかいを出しています',
   climbStep: '次の段を見上げています',
+  descendStep: '下の段をのぞいています',
   highNap: '最上段でお昼寝',
   peek: '一段下から様子見',
   reachBed: '寝場所に前足を伸ばしています',
@@ -174,25 +175,15 @@ function choose(c, d, a = c.dir, r = 0.35) {
     }
   return best || V();
 }
-// Stable preferences of the named cats, independent of their size and gait.
-// The first probability applies on arrival, the second when settling down.
-const ordinary = { rest: 0.18, roll: 0.38 };
-const lively = { rest: 0.07, roll: 0.55 };
-const sleepy = { rest: 0.85, roll: 0.16, linger: true };
-const laidBack = { rest: 0.76, roll: 0.81, linger: true };
-const habits = [
-  ordinary, laidBack, lively, sleepy, ordinary, ordinary, lively, lively, ordinary, ordinary,
-  ordinary, lively, laidBack, ordinary, lively, ordinary, sleepy, ordinary, ordinary, lively,
-];
 function newCat(id) {
   let c = makeRig(id);
+  const { name, sex, pawBias, habit } = profiles[id];
   Object.assign(c, {
-    id,
+    id, name, sex, pawBias, habit,
     plump: [3, 9, 16].includes(id) ? 1 : 0,
     planted: [],
     size: id === 0 ? 1 : rn(0.84, 1.075),
     nature: rn(0.8, 1.22),
-    habit: habits[id] ?? ordinary,
     speed: 0,
     actual: 0,
     turn: 0,
@@ -233,6 +224,8 @@ function act(c, mode, seconds = 0) {
     c.heading = c.dir;
     c.speed = 0;
   }
+  if (mode === 'tease') c.sparPaw = choosePaw(c, 0);
+  if (mode === 'bat') c.batPaw = choosePaw(c, localFoot(c, ball.position).x);
   if (c.feather && mode !== 'wand' && mode !== 'flick') endWand(c);
   if (
     mode === 'listen' ||
@@ -249,7 +242,8 @@ function act(c, mode, seconds = 0) {
   if (mode === 'wash' || mode === 'scratch') {
     // Keep one side throughout a bout, including when a command is repeated.
     if (c.mode !== mode && !(c.wash > 0.02 || c.scratch > 0.02)) {
-      c.careSide = c.careSide ? -c.careSide : c.id % 2 ? -1 : 1;
+      if (mode === 'wash') c.careSide = choosePaw(c, 0);
+      else c.careSide = c.careSide ? -c.careSide : c.id % 2 ? -1 : 1;
     }
     c.heading = c.dir;
     c.speed = 0;
@@ -372,8 +366,10 @@ function select(c) {
   if (wandCat && c !== wandCat) act(wandCat, 'wait', 1.2);
   if (selected?.mode === 'manual') act(selected, 'wait', 1.2);
   selected = c;
-  $('name').textContent = coats[c.id][0];
-  $('fur').setAttribute('fill', '#' + coats[c.id][1].toString(16).padStart(6, '0'));
+  $('name').textContent = c.name;
+  $('sexMark').textContent = c.sex === 'オス' ? '♂' : '♀';
+  $('sexMark').setAttribute('aria-label', c.sex);
+  $('fur').setAttribute('fill', '#' + profiles[c.id].base.toString(16).padStart(6, '0'));
   still = 0;
   manual = false;
   keys.clear();
@@ -447,6 +443,7 @@ function finishJump(c) {
     return;
   }
   if (c.place) {
+    if (style === 'stepDown') return act(c, 'descendStep', c.habit.linger ? rn(0.3, 0.68) : rn(0.08, 0.21));
     if (c.place.route) return act(c, 'climbStep', rn(0.16, 0.37));
     act(c, c.place === bedSpot ? 'bedrest' : 'perch', c.place.shelf ? rn(3.6, 7) : rn(1.5, 4.5));
     if (c.place.shelf) {

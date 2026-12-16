@@ -167,7 +167,7 @@ const rubAnchors = [
 let nextNuisanceScan = 0;
 
 function canNuisance(c, allowSelected = false) {
-  if (!c || inReplay(c)) return false;
+  if (!c || c.plush || inReplay(c)) return false;
   if (manual && c === selected) return false;
   if (c.exit || c === passenger || c.id >= residents()) return false;
   if (c.flight || c.place || c.reserved || c.den || c.litter || c.partner || c.feather) return false;

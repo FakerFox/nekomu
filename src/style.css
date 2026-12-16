@@ -727,7 +727,7 @@ aside {
     flex-wrap: wrap;
   }
   nav button {
-    width: 12.5%;
+    width: 11.11%;
     height: 36px;
     font-size: 9px;
   }
@@ -770,7 +770,7 @@ aside {
 @media (max-width: 1120px) {
   .glass.notesLink { top: 73px; right: 12px; }
 }
-@media (max-width: 949px), (max-height: 530px) {
+@media (max-width: 1000px), (max-height: 530px) {
   .glass.notesLink {
     top: auto;
     bottom: 137px;
@@ -857,6 +857,18 @@ aside {
 }
 .options button:hover { background: #ebc199 }
 .options button[aria-pressed='true'] { background: #914623; color: white }
+.toys { width: min(314px, 95vw) }
+.toys small + strong { margin-top: 16px }
+#extras .toys [data-plush] svg { width: 31px; height: 31px; stroke: #653d2a }
+.toys .favorite { position: relative }
+.toys .favorite::after {
+  content: '♥';
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  font-size: 15px;
+  color: #c34c52;
+}
 .sky { width: min(352px, 95vw) }
 .sky output { margin-left: 4px; font-weight: 600; color: #8a5a36; font-variant-numeric: tabular-nums }
 .sky > div:first-of-type,
@@ -867,7 +879,7 @@ aside {
 #tidy { margin-top: 8px; width: 100%; background: transparent; color: #904725 }
 #tidy:hover { background: #fbefdf }
 .options button:focus-visible { outline: 2px solid #ad5123 }
-@media (max-width:949px), (max-height:530px) {
+@media (max-width:1000px), (max-height:530px) {
   #extras {
     left: max(7px, calc(50% - 275px));
     transform: none;
@@ -895,6 +907,10 @@ aside {
   #extras, .glass.notesLink { bottom: 65px }
   #extras summary { padding-block: 4px }
   #extras .options { max-height: calc(100dvh - 108px) }
+  .toys { padding-block: 10px }
+  .toys button { padding-block: 6px }
+  .toys small { margin-top: 5px }
+  .toys small + strong { margin-top: 8px }
   #toast { bottom: 122px }
 }
 @media (max-height:500px) and (max-width:670px) {

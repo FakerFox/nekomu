@@ -197,6 +197,7 @@ function beginReview(kind) {
     let saved = [
       ...cats.map((c) => c.root),
       ...shelfProps.map((p) => p.world),
+      plushRoom,
       wandRig,
       handRig,
       furMesh,

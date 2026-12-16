@@ -30,6 +30,7 @@ function doAction(id, point) {
   latest = t;
   function command() {
     if (!cats.includes(c)) return;
+    if (id === 'sleep' && (c.plush || c.mode === 'tug')) return napWithPlush(c);
     if (id === 'sleep' && (c.place?.route || c.reserved?.route)) {
       if (c.mode === 'highNap') highNap(c);
       return;
@@ -90,6 +91,7 @@ function doAction(id, point) {
       elev = windowSubject() === 'rain' ? 0.25 : 0.05;
     }
     if (id === 'punch') investigate(c);
+    if (id === 'plush') offerPlush(c, point);
     if (id === 'wand' || id === 'flick') {
       focusMode(true);
       camAngle = c.dir - (id === 'wand' ? 0.64 : 0.86);
@@ -245,6 +247,12 @@ function status() {
       }[c.mode] || '遊んでいます');
   if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
   if (c.foodFight && c.partner) msg = c.partner.name + 'とおやつを取り合い！';
+  if (c.mode === 'plushPick') msg = c.plush.napRequested ? '一緒に寝ようね' : plushNames[c.plush.kind] + 'のぬいぐるみだ！';
+  if (c.mode === 'plushNap') msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'を抱いてすやすや';
+  if (c.mode === 'carry' || (c.mode === 'meet' && c.plush))
+    msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'をくわえてお散歩';
+  if (c.mode === 'tug') msg = c.partner.name + 'と引っぱりっこ！';
+  if (c.mode === 'plushRecoil') msg = 'あっ、破れた！';
   if (c.mode === 'punch')
     msg =
       t - c.since < 0.88
@@ -262,6 +270,13 @@ function status() {
   if ($('boxText').textContent !== boxLabel) $('boxText').textContent = boxLabel;
   if (paused) msg = '一時停止中';
   if ($('state').textContent !== msg) $('state').textContent = msg;
+  for (const b of plushButtons) {
+    const favorite = b.dataset.plush === c.favoritePlush;
+    if (b.classList.contains('favorite') === favorite) continue;
+    b.classList.toggle('favorite', favorite);
+    if (favorite) b.setAttribute('aria-label', plushNames[b.dataset.plush] + '（お気に入り）');
+    else b.removeAttribute('aria-label');
+  }
   for (let b of document.querySelectorAll('nav button')) {
     b.classList.toggle(
       'on',
@@ -300,11 +315,19 @@ function view(dt) {
       .multiplyScalar(c.size)
       .add(p);
     dist = zoom * max(1, 0.94 / aspect);
+    if (c.plush || c.mode === 'tug') {
+      focus.lerp(ahead(p, c.dir, 0.28 * c.size), 0.46);
+      focus.y = 0.17;
+    }
+    if (c.mode === 'plushNap') {
+      focus.lerp(ahead(p, c.dir, 0.08), 0.65 * c.recline);
+    }
     if (c.partner) {
-      let d = range(p, c.partner.p);
-      focus.lerp(c.partner.p, 0.5 * min(1, 1.69 / max(0.001, d)));
-      focus.y = 0.163 + (p.y + c.partner.p.y) / 2;
-      dist = max(dist, (1 + min(1.8, d) * 1.24) * max(1, 1.2 / aspect));
+      const d = range(p, c.partner.p);
+      const both = c.plush && c.mode === 'meet' ? sm(1.65, 0.9, d) : 1;
+      focus.lerp(c.partner.p, both * 0.5 * min(1, 1.69 / max(0.001, d)));
+      focus.y = mix(focus.y, 0.163 + (p.y + c.partner.p.y) / 2, both);
+      dist = mix(dist, max(dist, (1 + min(1.8, d) * 1.24) * max(1, 1.2 / aspect)), both);
     }
     if (c === ballOwner) {
       let d = range(p, ball.position);
@@ -501,6 +524,7 @@ function watchShelf(c, spot) {
 function closeExtras() {
   for (const menu of document.querySelectorAll('#extras details[open]')) menu.open = false;
 }
+const plushButtons = document.querySelectorAll('[data-plush]');
 document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('#extras')) closeExtras();
 });
@@ -514,7 +538,8 @@ $('extras').addEventListener('click', (e) => {
     for (const c of cats) c.onPerch = null;
     still = 0;
     notify('棚の小物を元に戻しました');
-  } else if (button.dataset.prop)
+  } else if (button.dataset.plush) doAction('plush', button.dataset.plush);
+  else if (button.dataset.prop)
     doAction(
       'knock',
       shelfProps.find((p) => p.id === button.dataset.prop),
@@ -788,6 +813,7 @@ function loop(ms) {
     still = 0;
     for (let n = max(1, Math.ceil(dt / 0.017)), i = 0; i < n; i++) update((dt * playback) / n);
     for (let c of cats) pose(c, dt * playback);
+    posePlush();
   }
   if (still < 1.62) {
     view(dt);

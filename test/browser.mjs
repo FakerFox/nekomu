@@ -214,6 +214,11 @@ try {
   assert.equal(await page.innerText('#toast'), '棚の小物を元に戻しました');
   await page.click('#milk');
   await waitForState('ミルクをぺろぺろ');
+  await extra('bear');
+  await waitForState('くまをくわえてお散歩');
+  await page.click('#sleep');
+  await waitForState('くまを抱いてすやすや');
+  assert.match(await page.getAttribute('#bear', 'aria-label'), /お気に入り/);
   await extra('wand');
   await waitForState('頬をすりすり');
   await extra('flick');

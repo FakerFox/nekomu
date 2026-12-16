@@ -276,7 +276,7 @@ function boldness(c) {
   }
   return c.boldness;
 }
-const restingModes = ['nap', 'roll', 'loaf', 'listen', 'sideSit', 'highNap', 'bedrest', 'boxsleep'];
+const restingModes = ['nap', 'plushNap', 'roll', 'loaf', 'listen', 'sideSit', 'highNap', 'bedrest', 'boxsleep'];
 function canBolt(c) {
   return autonomousAllowed(c) && !c.place && !c.flight && !c.den && c !== passenger && !tucked(c);
 }

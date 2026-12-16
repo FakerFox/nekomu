@@ -186,9 +186,18 @@ function pose(c, dt) {
       5.3,
     );
   const tailShow = fade('tailShow', +(mode === 'tail'), 5);
+  const bite = mode === 'plushPick' && c.plush.biteAt !== null ? t - c.plush.biteAt : -1;
+  const pickup = restPulse(bite, 0, 0.45, 0.79, 1.28);
+  const tug = fade('tug', +(mode === 'tug'), 11);
+  const strain = mode === 'tug' ? sm(2.8, 3.4, age) : 0;
+  const pull = mode === 'tug'
+    ? tug * ((c.lead ? 1 : -1) * sin(age * 7 + sin(age * 4)) * (1 - strain) + strain)
+    : 0;
+  const recoilPlush = mode === 'plushRecoil' ? restPulse(age, 0, 0.1, 0.16, 0.51) : 0;
+  const plushBend = mode === 'plushDrop' ? 0.49 * restPulse(age, 0.11, 0.5, 0.92, 1.37) : pickup * 0.9;
   let pet = fade('happy', +(mode === 'groomed'), 6),
     drink = fade('drinkPose', +(mode === 'drink'), 7),
-    eat = fade('bend', mode === 'eat' ? 1 : mode === 'drink' ? 1.06 : mode === 'sniff' ? 1.15 : 0);
+    eat = fade('bend', mode === 'eat' ? 1 : mode === 'drink' ? 1.06 : mode === 'sniff' ? 1.15 : plushBend);
   const visit = c.partner?.mode === 'tease' ? t - c.partner.since : -1;
   const guard = mode === 'highNap' && c.partner?.mode === 'reachBed' ? defendBed(c) : null;
   const wake = guard ? guard.wake : restPulse(visit, 0.31, 0.61, 0.96, 1.39);
@@ -338,6 +347,11 @@ function pose(c, dt) {
   chest.z += -0.026 * duel - 0.03 * recoil + 0.043 * slap - 0.013 * raise;
   chest.x -= 0.024 * raise * (action?.paw || 0);
   rear.z -= 0.018 * duel + 0.024 * recoil;
+  // Brace on the forepaws. Each cat yields as the other pulls, then both
+  // lean back on the last pull and spring away when the stitching gives.
+  chest.y -= 0.03 * tug - 0.015 * recoilPlush;
+  chest.z -= 0.016 * pull + 0.023 * recoilPlush;
+  rear.z -= 0.009 * pull + 0.014 * recoilPlush;
   if (J) {
     rear.lerp(J.rear, jump);
     chest.lerp(J.front, jump);
@@ -462,6 +476,7 @@ function pose(c, dt) {
   if (gx.yawWeight > 0.001) goalYaw = mix(goalYaw, gx.yaw, gx.yawWeight);
   if (lt) goalYaw *= 1 - lt.headWeight;
   goalYaw += gx.yawOffset;
+  if (c.plush || mode === 'tug' || mode === 'plushDrop') goalYaw = cl(ang(c.heading - c.dir), -0.48, 0.48);
   if (c.thunder) {
     const toWindow = cl(ang(yaw(c.p, windowPoint) - c.dir), -0.82, 0.82);
     if (mode === 'startle' || mode === 'freeze') goalYaw = c.thunder.look;
@@ -495,6 +510,9 @@ function pose(c, dt) {
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
   if (lt) goalPitch = mix(goalPitch, lt.headPitch, lt.headWeight);
   goalPitch += gx.pitchOffset;
+  if (mode === 'plushPick') goalPitch = mix(-0.22, 0.39, sm(0.26, 0.65, age)) * sm(1.2, 0.75, bite) + 0.34 * pickup;
+  else if (mode === 'plushDrop') goalPitch = 0.08 + 0.66 * restPulse(age, 0, 0.36, 0.88, 1.39);
+  else if (c.plush || mode === 'tug') goalPitch = 0.08 + 0.14 * tug - 0.12 * pull - 0.29 * recoilPlush;
   const vf =
     !sleep && wash < 0.02 && groom < 0.02 && eat < 0.05 && (st?.yawn || 0) < 0.001 && gx.flehmen < 0.02
       ? voiceFrame(c)
@@ -596,6 +614,8 @@ function pose(c, dt) {
   hp.x -= 0.022 * nuzzle;
   hp.y += 0.009 * nuzzle;
   hp.add(gx.headOffset);
+  hp.z -= 0.008 * pull + 0.016 * recoilPlush;
+  hp.y += 0.009 * pull + 0.012 * recoilPlush + 0.09 * (1 - c.size) * tug;
   look = look * (1 - 0.67 * cl(abs(turnArc) * 6)) + 0.43 * turnArc;
   let headQ = rot(
     mix(
@@ -666,7 +686,7 @@ function pose(c, dt) {
       p = ears[i].position;
     const quiet = 1 - max(rigid, fear, rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
     const focus = guard ? -0.31 * wake : rest?.focus[i] || 0;
-    const flat = max(duel, 0.95 * fear * (1 - (rest?.body || 0)), flinch);
+    const flat = max(duel, 0.44 * tug, 0.95 * fear * (1 - (rest?.body || 0)), flinch);
     const earQ = rot(
       -flat * 0.77 - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
       -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * flat) + focus + gx.earY[i],
@@ -687,7 +707,7 @@ function pose(c, dt) {
   }
   let lickAmount = cl(
     (wash + groom) * sm(0.09, 0.86, lick) +
-      (1 - drink) * eat * 0.35 +
+      (1 - drink) * eat * 0.35 * (mode === 'plushPick' || mode === 'plushDrop' ? 0 : 1) +
       drink * sm(0.18, 0.84, lap) * 0.94,
   );
   const flehmenMouth = gx.flehmen * 0.42;

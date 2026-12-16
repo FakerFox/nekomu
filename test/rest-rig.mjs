@@ -7,6 +7,7 @@ import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
 import { checkSocialAffinity } from './social.mjs';
+import { checkPlush, checkPlushNap } from './plush.mjs';
 
 // Exercise the real geometry in a separate browser page without exposing the
 // private rig, clock or these test functions in the downloadable simulator.
@@ -16,6 +17,8 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkCrowdFlow);
   await runScenario(browser, checkRest);
   await runScenario(browser, checkRoom);
+  await runScenario(browser, checkPlush);
+  await runScenario(browser, checkPlushNap);
   await runScenario(browser, checkStepJumps);
   await runScenario(browser, checkDescent);
   await runScenario(browser, checkProfiles);

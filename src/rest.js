@@ -54,10 +54,11 @@ function rollPose(c, time, weight) {
 }
 function restFrame(c, age, dt, wake) {
   const rolling = c.mode === 'roll';
-  const active = rolling || c.mode === 'listen';
+  const hugging = c.mode === 'plushNap';
+  const active = rolling || hugging || c.mode === 'listen';
   if (!active && !c.recline) return null;
   const side = c.id % 2 ? -1 : 1;
-  const target = active ? min(max(c.recline || 0, age / 1.14), cl((c.timer - age) / 1.04)) : 0;
+  const target = active ? min(max(c.recline || 0, age / 1.14), hugging ? 1 : cl((c.timer - age) / 1.04)) : 0;
   // Unwind to the flank on interruptions. A repeated command can start from there.
   const weight = (c.rolling = damp(c.rolling || 0, +(rolling && c.partner?.mode !== 'tease'), 10, dt));
   if (rolling) c.rollAge = age;
@@ -109,6 +110,8 @@ function restFrame(c, age, dt, wake) {
   const closed = sm(0.38, 0.9, down) * (1 - 0.89 * max(lift, glance * 0.76));
   return {
     angle,
+    hugging,
+    squeeze: hugging ? plushSqueeze(age) : 0,
     side,
     down,
     body,
@@ -165,6 +168,11 @@ function restHead(r, chest, hp, q) {
   const yaw = side * (0.3 + 0.21 * neck - 0.24 * reach + 0.66 * r.wake) + 0.54 * look;
   const roll = side * (1.06 - 0.66 * lift + 1.02 * neck + 0.39 * reach);
   q.slerp(rot(-0.12 - 0.58 * neck - 0.21 * reach - 0.03 * lift - 0.24 * r.wake, yaw, roll), settle);
+  if (r.hugging) {
+    hp.x += side * (0.014 + 0.004 * r.squeeze) * settle;
+    hp.y += (0.012 - 0.004 * r.squeeze) * settle;
+    q.slerp(rot(0.16, 0.56 * side, 1.12 * side), settle);
+  }
 }
 function restNeck(r, dir, q) {
   const a = r.angle[2];
@@ -246,6 +254,7 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat) {
       0.019 + 0.004 * across,
     );
     pawQ.slerp(rot(0.08 + 2.83 * wrist, -s * (0.15 + 0.19 * wrist)), crouch);
+    if (r.hugging) hugPlush(r, upper, mid, ankle, toe, pawQ, inverse);
     if (upper && swat) {
       mid.lerp(V(s * 0.046, 0.144, 0.065).applyMatrix4(inverse), swat);
       ankle.lerp(V(s * 0.139, 0.152, 0.113).applyMatrix4(inverse), swat);

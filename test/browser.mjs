@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { checkRestRig } from './rest-rig.mjs';
 
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'chrome',
@@ -8,6 +9,7 @@ const browser = await chromium.launch({
 });
 
 try {
+  await checkRestRig(browser);
   const page = await browser.newPage({ offline: true, viewport: { width: 1280, height: 800 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -222,6 +224,13 @@ try {
   });
   await page.click('.choice[href="#film-turn"]');
   assert.ok(await page.locator('#film-hind video').evaluate(video => video.paused));
+  await page.click('.choice[href="#film-rest"]');
+  await page.click('#film-rest [data-start="5.5"]');
+  await page.waitForFunction(() => {
+    const video = document.querySelector('#film-rest video');
+    return video.videoWidth > 0 && video.currentTime >= 5.5 && !video.paused;
+  });
+  await page.click('.choice[href="#film-turn"]');
   await page.click('#film-turn .details a[href="#T01"]');
   assert.ok(await page.locator('#T01').evaluate(el => el.getBoundingClientRect().top < 140));
   await page.goto(new URL('../dist/nekomu.html?replay=turn', import.meta.url).href);

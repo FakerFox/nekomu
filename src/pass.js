@@ -7,6 +7,7 @@ const walkingModes = new Set([
   'call',
   'climb',
   'bedwalk',
+  'windowWalk',
   'boxwalk',
   'sprint',
   'chase',
@@ -247,7 +248,7 @@ function steerBody(c, dt, want, drive, dist) {
     const r = c.pivot * c.size;
     c.p.x += r * (sin(c.dir) - sin(old));
     c.p.z += r * (cos(c.dir) - cos(old));
-    within(c.p);
+    within(c.p, c);
   }
   // Shorten the stride before a reversal. Keep walking through an open bend.
   const pace = min(want, mix(want, 0.34, sm(0.32, 1.52, abs(error))));
@@ -326,12 +327,12 @@ function separate(dt) {
         if (A) {
           a.p.x += dx * delta * A;
           a.p.z += dz * delta * A;
-          within(a.p);
+          within(a.p, a);
         }
         if (B) {
           b.p.x -= dx * delta * B;
           b.p.z -= dz * delta * B;
-          within(b.p);
+          within(b.p, b);
         }
       }
 }

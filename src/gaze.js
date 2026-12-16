@@ -214,7 +214,8 @@ function gazeFrame(c, age, dt, ctx) {
     earQuiet: 0,
   };
 
-  const isStare = mode === 'stare';
+  const atWindow = mode === 'windowWatch';
+  const isStare = mode === 'stare' || atWindow;
   const isFlehmen = mode === 'flehmen';
   g.stare = damp(g.stare, +isStare, isStare ? 14 : 9, dt);
   g.flehmen = damp(g.flehmen, +isFlehmen, isFlehmen ? 7.5 : 9, dt);
@@ -247,20 +248,20 @@ function gazeFrame(c, age, dt, ctx) {
     return out;
   }
 
-  // 2. Void stare: suddenly fixate on an empty spot high up, ears perked upright, body frozen.
+  // 2. Fixate on a point, tracking it across the window when it moves.
   if (isStare || g.stare > 0.005) {
     const st = g.stare;
     if (!g.starePoint) {
       g.starePoint = V(c.p.x + sin(c.dir) * 2.2, 1.9, c.p.z + cos(c.dir) * 2.2);
     }
     const headY = c.p.y + 0.29 * c.size;
-    const horiz = max(0.35, range(c.p, g.starePoint));
+    const horiz = atWindow ? max(0.1, range(c.p, g.starePoint) - 0.2 * c.size) : max(0.35, range(c.p, g.starePoint));
     const targetYaw = cl(ang(yaw(c.p, g.starePoint) - c.dir), -1.05, 1.05);
-    const targetPitch = cl(-atan2(g.starePoint.y - headY, horiz), -0.66, -0.22);
+    const targetPitch = cl(-atan2(g.starePoint.y - headY, horiz), -0.66, atWindow ? 0.58 : -0.22);
     g.lockStrength = damp(g.lockStrength, 0, 12, dt);
     g.squint = damp(g.squint, 0, 14, dt);
     g.eyeYaw = damp(g.eyeYaw, cl((targetYaw - (c.look || 0)) * 0.55 + targetYaw * 0.14, -0.22, 0.22), 24, dt);
-    g.eyePitch = damp(g.eyePitch, cl((targetPitch - (c.pitch || 0)) * 0.5 - 0.1, -0.2, 0.12), 24, dt);
+    g.eyePitch = damp(g.eyePitch, cl((targetPitch - (c.pitch || 0)) * 0.5 + (atWindow ? targetPitch * 0.22 : -0.1), -0.2, 0.12), 24, dt);
     g.earYaw0 = damp(g.earYaw0, cl(targetYaw * (targetYaw < 0 ? 0.52 : 0.24), -0.45, 0.45), 22, dt);
     g.earYaw1 = damp(g.earYaw1, cl(targetYaw * (targetYaw > 0 ? 0.52 : 0.24), -0.45, 0.45), 22, dt);
     out.stare = st;

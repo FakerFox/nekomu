@@ -80,6 +80,15 @@ function doAction(id, point) {
       focusMode(true);
       elev = 0.3;
     }
+    if (id === 'watchWindow') {
+      if (!visitWindow(c)) {
+        act(c, 'wait', 1.2);
+        return notify('窓辺はほかの猫が使っています');
+      }
+      focusMode(true);
+      camAngle = windowSubject() === 'rain' ? 0.78 : 0.32;
+      elev = windowSubject() === 'rain' ? 0.25 : 0.05;
+    }
     if (id === 'punch') investigate(c);
     if (id === 'wand' || id === 'flick') {
       focusMode(true);
@@ -339,6 +348,24 @@ function view(dt) {
     }
     dist = max(dist, (0.97 + 0.76 * c.actual) * max(1, 0.91 / aspect) * min(zoom / 1.3, 1));
     rise = elev + 0.13 * cl(dist - 1.25);
+    if (c.mode === 'windowWatch') {
+      // Leave both subjects in the strip between the controls, even on a
+      // landscape phone where the bars take up over half the screen.
+      const top = document.querySelector('.bar').getBoundingClientRect().bottom;
+      const bottom = $('extras').getBoundingClientRect().top;
+      const roomHeight = max(0.34, (bottom - top) / innerHeight);
+      if (c.windowKind === 'rain') {
+        focus.lerp(gazeState(c).starePoint, 0.42);
+        dist = max(dist, 0.73 / roomHeight);
+      } else {
+        const night = c.windowKind === 'sky';
+        focus.lerp(windowPoint, 0.37);
+        focus.y = night ? 1.04 : 0.66;
+        dist = max(dist, (night ? 3.9 : 2.46) / roomHeight);
+        rise = elev;
+      }
+      focus.y += (top + bottom - innerHeight) / innerHeight * dist * 0.33;
+    }
     if (tucked(c)) {
       rise = max(rise, 0.6 + 0.47 * c.curl);
       dist = max(dist, 1.07);
@@ -354,6 +381,9 @@ function view(dt) {
     for (let d = 0.16; d < dist + 0.04; d += 0.06) {
       let X = focus.x + d * sin(a),
         Z = focus.z + d * cos(a);
+      // For a distant view through the rear wall the cutaway below
+      // already removes that wall. Tilting up would hide the window.
+      if (c.mode === 'windowWatch' && Z > 2.7 && dist > 2.33) break;
       if (abs(X) > 3.19 || abs(Z) > 2.7) {
         rise = max(rise, Math.acos(cl((d - 0.09) / dist)));
         break;
@@ -455,7 +485,7 @@ document.addEventListener('pointerdown', (e) => {
 $('extras').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   // The window panel stays open while the time and weather are adjusted.
-  if (!button || button.closest('#outside')) return;
+  if (!button || (button.closest('#outside') && button.id !== 'watchWindow')) return;
   closeExtras();
   if (button.id === 'tidy') {
     resetProps();

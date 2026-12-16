@@ -221,7 +221,7 @@ const landTex = texture(1024, (g, n) => {
       top = 470 + ((y - 200) / (n - 200)) * (n - 470);
     // A few taller trees break the line of the hedge.
     const tall = (Math.sin(i * 91.7) * 43758.5453) % 1;
-    if (y < 420) top -= 190 * abs(tall) ** 3;
+    if (y < 420) top -= 145 * abs(tall) ** 3;
     for (let j = 0; j < 96; j++) {
       g.beginPath();
       g.fillStyle = 'hsla(' + h + ',' + rn(25, 88) + '%,' + (l - 6 + rn(-9, 22)) + '%,.77)';

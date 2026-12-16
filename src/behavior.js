@@ -126,14 +126,18 @@ const ahead = (p, a, d) => p.clone().add(V(sin(a) * d, 0, cos(a) * d)),
   yaw = (p, q) => atan2(q.x - p.x, q.z - p.z),
   range = (p, q) => hypot(p.x - q.x, p.z - q.z);
 const corners = [
+  // The narrow lane between the plant and the box leads to the glass.
+  [-1.09, -2.075, -1, -1],
+  [-0.81, -2.075, 1, -1],
   [0.407, -1.241, 1, -1],
   [-1.24, -1.56, -1, -1],
   [-1.63, 1, -1, 1],
   [2.13, 1.21, 1, 1],
 ];
-function within(p) {
+function within(p, c) {
   p.x = cl(p.x, -2.357, 2.28);
-  p.z = cl(p.z, -2.075, 1.895);
+  const atWindow = c && (c.mode === 'windowWalk' || c.p.z < -2.075);
+  p.z = cl(p.z, atWindow ? -2.55 : -2.075, 1.895);
   for (let [x, z, a, b] of corners) {
     let u = (p.x - x) * a,
       v = (p.z - z) * b;
@@ -259,7 +263,7 @@ function act(c, mode, seconds = 0) {
   c.stuck = 0;
 }
 function go(c, p, m = 'walk') {
-  c.goal.copy(within(p.clone()));
+  c.goal.copy(m === 'windowWalk' ? p : within(p.clone()));
   c.goal.y = 0;
   act(c, m);
 }
@@ -329,6 +333,9 @@ function addCat(entering) {
   c.rolling = c.rollAge = c.recline = c.tailShow = c.loaf = c.sideSit = 0;
   c.rollPlan = null;
   c.quietUntil = 0;
+  c.dazzleAt = -Infinity;
+  c.tailPuff = 0;
+  c.pupilWidth = undefined;
   c.alertUntil = 0;
   c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
   c.perchWatch = c.perchYaw = c.perchPitch = 0;
@@ -770,6 +777,7 @@ function tick(c, dt) {
       'sprint',
       'climb',
       'bedwalk',
+      'windowWalk',
       'boxwalk',
       'litterwalk',
       'scentwalk',
@@ -795,10 +803,10 @@ function tick(c, dt) {
           ? 0.818 * c.size
           : m === 'pursue'
             ? 0.54
-            : m === 'meet' || m === 'boxwalk' || m === 'litterwalk'
+            : m === 'meet' || m === 'boxwalk' || m === 'litterwalk' || m === 'windowWalk'
               ? 0
               : 0.025;
-    let almost = dist <= stop + (m === 'meet' || m === 'boxwalk' || m === 'litterwalk' ? 0.014 : 0.023);
+    let almost = dist <= stop + (stop === 0 ? 0.014 : 0.023);
     c.heading = courseYaw(c, dest);
     if (age > 14 || c.stuck > 1.6) {
       disconnect(c);
@@ -844,6 +852,9 @@ function tick(c, dt) {
           c.denStart = range(c.p, d.center);
           act(c, 'boxin', 2.13);
         }
+      } else if (m === 'windowWalk') {
+        c.heading = PI;
+        if (abs(ang(c.dir - PI)) < 0.055 && c.speed < 0.05) arriveWindow(c);
       } else if (m === 'litterwalk') arriveLitter(c);
       else if (m === 'scentwalk') arriveScent(c);
       else if (m === 'rubwalk') arriveRub(c);
@@ -906,7 +917,8 @@ function tick(c, dt) {
       curious = null;
       c.backstep = 0;
       act(c, 'wait', 1.46);
-    } else if (m === 'bat') bounce();
+    } else if (m === 'windowWatch' && c.windowKind === 'rain') go(c, V(-0.95, 0, -1.48));
+    else if (m === 'bat') bounce();
     else if (m === 'eat') {
       foodOwner = null;
       food.visible = false;
@@ -934,7 +946,7 @@ function tick(c, dt) {
     let q = ahead(p, c.dir, c.speed * dt);
     q.x += cos(c.dir) * lateral;
     q.z -= sin(c.dir) * lateral;
-    within(q);
+    within(q, c);
     if (range(p, q) < (c.speed * dt + abs(lateral)) * 1.25) p.copy(q);
   }
   voiceTick(c, dt);
@@ -972,6 +984,7 @@ function update(dt) {
   }
   updateDoor(dt);
   stepGroup(dt);
+  windowStep();
   stepSocial(dt);
   stepProps(dt);
   litterStep(dt);

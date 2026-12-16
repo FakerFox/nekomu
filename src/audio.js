@@ -773,9 +773,9 @@ function resetVoice(c) {
   c.voiceDefendedAt = -10;
 }
 
-function speak(c, kind = 'chirp', force = false) {
+function speak(c, kind = 'chirp', force = false, burst = 0) {
   if (!c) return;
-  const pulses = kind === 'chirp' && Math.random() < 0.45 ? (Math.random() < 0.5 ? 2 : 3) : 1;
+  const pulses = burst || (kind === 'chirp' && Math.random() < 0.45 ? (Math.random() < 0.5 ? 2 : 3) : 1);
   const dur =
     kind === 'trill'
       ? audioRand(0.24, 0.34)
@@ -988,7 +988,7 @@ function voiceFrame(c) {
   } else if (c.voiceKind === 'mrrp') {
     mouth = env * 0.36;
   } else if (c.voiceKind === 'chirp' && (c.voicePulses || 1) > 1) {
-    mouth = max(0, sin(u * PI * c.voicePulses)) * 0.46 * sm(0, 0.08, u) * sm(1, 0.9, u);
+    mouth = abs(sin(u * PI * c.voicePulses)) * 0.46 * sm(0, 0.08, u) * sm(1, 0.9, u);
   } else if (c.voiceKind === 'meow') {
     mouth = env * (0.4 + 0.18 * sin(u * PI));
   } else {

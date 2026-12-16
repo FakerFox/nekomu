@@ -207,6 +207,7 @@ function pose(c, dt) {
   const holding = (c.thunder?.reaction === 'freeze' && sinceClap >= 0) || mode === 'hesitate';
   const rigid = fade('rigid', +holding, holding ? 18 : 5);
   const cower = fade('cower', +(mode === 'cower' || mode === 'hide'), 6);
+  const puff = fade('tailPuff', sm(0.55, 1, fear) * sm(5, 1, sinceClap), sinceClap < 1 ? 6 : 1.3);
   let slap = action?.reach || 0,
     recoil = action?.flinch || 0,
     boxTilt = D ? hump((D.v - 0.19) / 0.53) : 0;
@@ -588,7 +589,15 @@ function pose(c, dt) {
   if (rest) restNeck(rest, dir, nq);
   pivot(m[3], V(0, 0.257, 0.159), neckMid, nq, V(0.92, 0.947, cl(chest.distanceTo(hp) / 0.112, 0.81, 1.42)));
   if (t > c.blink) c.blink = t + rn(2.3, 6.9);
+  // A flash closes the lids briefly. The narrower pupil lasts beyond
+  // that blink, then returns to the width set by light and arousal.
+  const neutralEyes = climate.off || review || actors?.includes(c),
+    sinceFlash = t - (c.dazzleAt ?? -1e9),
+    dazzle = neutralEyes ? 0 : sm(0.06, 0.22, sinceFlash) * sm(0.94, 0.28, sinceFlash),
+    width = neutralEyes ? 1 : mix(mix(1.28 - 0.5 * outside.daylight, 1.58, fear), 0.32, dazzle);
+  c.pupilWidth = damp(c.pupilWidth ?? width, width, dazzle > 0 || fear > 0.5 ? 13 : 3, dt);
   let closed = max(
+    neutralEyes ? 0 : sm(0.025, 0.095, sinceFlash) * sm(0.245, 0.13, sinceFlash),
     tailShow * 0.87 * sm(1, 1.46, age) * sm(2.19, 1.72, age),
     nuzzle * 0.96,
     sm(0.158, 0.024, abs(c.blink - t - 0.19)) * gx.blinkScale * (lt ? lt.blinkScale : 1) * (1 - rigid),
@@ -636,6 +645,8 @@ function pose(c, dt) {
       rot(gx.eyePitch + (pw ? pw.eyePitch : 0), gx.eyeYaw + (pw ? pw.eyeYaw : 0), 0),
       V(1, max(0.002, 1 - closed * 1.12), 1),
     ).premultiply(m[39]);
+    // Scale only the black pupil in the eye's tilted local coordinates.
+    m[48 + i].copy(m[42 + i]).multiply(eyes[i].matrix).scale(V(c.pupilWidth, 1, 1)).multiply(eyeInverse[i]);
     const lidScale = max(cl((closed - 0.71) * 5, 0.00001, 1), gx.lidSquint * 0.85);
     const lidLift = 0.0032 * gx.lidSquint * (1 - sm(0.68, 0.85, closed));
     pivot(m[44 + i], p, p.clone().add(V(0, lidLift, 0)), rot(), V(1, 1, 1).multiplyScalar(lidScale)).premultiply(
@@ -871,6 +882,8 @@ function pose(c, dt) {
     else {
       if (lounge) loungeLeg(lounge, m, front, s, root, mid, ankle, toe, pawQ);
       if (hd && front) handLeg(hd, s, root, mid, ankle, toe, pawQ);
+      if (front && mode === 'windowWatch' && c.windowKind === 'rain' && s === c.windowPaw)
+        windowPaw(c, root, mid, ankle, toe, pawQ);
       segment(m[b], ref[0], ref[1], root, mid);
       segment(m[b + 1], ref[1], ref[2], mid, ankle, 1 + 0.09 * scratching);
       segment(m[b + 2], ref[2], ref[3], ankle, toe, 1 + 0.08 * scratching);
@@ -939,8 +952,9 @@ function pose(c, dt) {
     if (k) base.add(V(0, 0, -0.35 / 16).applyQuaternion(q));
     let ground = J && !J.air ? ((J.bend ? j.from.y : j.to.y) - c.p.y) / c.size : 0;
     const floorY = pw && !J ? mix(0.021, max(0.021 - c.p.y / c.size, -0.22), pw.weight * sm(0.28, 0.55, f)) : 0.021;
-    base.y = max(floorY + ground, base.y);
-    pivot(m[22 + k], V(0, 0, -0.35 * f), base, q);
+    const thickness = 1 + puff * sm(0, 0.23, f) * (0.76 + 0.24 * f);
+    base.y = max(floorY + ground + (0.022 - 0.006 * f) * (thickness - 1), base.y);
+    pivot(m[22 + k], V(0, 0, -0.35 * f), base, q, V(thickness, thickness, 1));
   }
   if (j?.slip && J?.air) {
     const tip = Math.sign(j.turn) * hump(J.fly / 0.87);

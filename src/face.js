@@ -71,6 +71,7 @@ const irisMap = texture(512, (g, n) => {
   g.fillRect(-256, -256, n, n);
 });
 const eyes = [],
+  pupils = [],
   lids = [],
   ears = [],
   ink = mat(0x301c17),
@@ -129,7 +130,7 @@ for (let s of [-1, 1]) {
   }
   let iris = mesh(eye, lens, new T.MeshBasicMaterial({ map: irisMap }), 0, -0.00035, 0.0034, false);
   iris.scale.set(0.0139, 0.01015, 1);
-  oval(eye, mat(0x0a0c0c, { roughness: 0.18 }), 0, 0.00035, 0.00488, 0.00725, 0.01065, 0.00266, false);
+  pupils.push(oval(eye, mat(0x0a0c0c, { roughness: 0.18 }), 0, 0.00035, 0.00488, 0.00725, 0.01065, 0.00266, false));
   oval(eye, shine, -0.0044, 0.0049, 0.00742, 0.0023, 0.0018, 0.0005, false);
   oval(eye, shine, -0.0011, 0.0048, 0.00743, 0.00065, 0.00093, 0.0003, false);
   oval(

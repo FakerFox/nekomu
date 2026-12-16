@@ -5,6 +5,10 @@ const outside = {
   hour: 12,
   sunEl: 0.5,
   sunAz: 0,
+  moonEl: 0,
+  moonLit: 0,
+  daysAhead: 0,
+  clockDate: null,
   daylight: 1,
   cloud: 0.2,
   rain: 0,
@@ -70,12 +74,29 @@ function setWeather(name, instant = false) {
 // Solar position for a mid-latitude town; the window faces south (-z) so
 // morning sun comes from the left (-x) and evening sun from the right.
 function solar(hour, day) {
-  const lat = 0.62,
-    dec = -0.4091 * cos((TAU * (day + 10)) / 365),
-    h = ((hour - 12) * PI) / 12;
+  return horizontal(((hour - 12) * PI) / 12, -0.4091 * cos((TAU * (day + 10)) / 365));
+}
+function horizontal(h, dec) {
+  const lat = 0.62;
   const el = Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(h));
   const az = atan2(sin(h), cos(h) * sin(lat) - Math.tan(dec) * cos(lat));
   return [el, az];
+}
+// Low-order ecliptic coordinates (Astronomy Answers, USNO). Use the room's
+// solar noon and latitude, not the observer's real longitude or location.
+function lunar(hour, utc) {
+  const d = (utc - Date.UTC(2000, 0, 1, 12)) / 864e5,
+    rad = PI / 180,
+    tilt = 23.44 * rad,
+    anomaly = (134.963 + 13.064993 * d) * rad,
+    lon = (218.316 + 13.176396 * d + 6.289 * sin(anomaly)) * rad,
+    lat = 5.128 * rad * sin((93.272 + 13.22935 * d) * rad),
+    g = (357.529 + 0.98560028 * d) * rad,
+    sunLon = (280.459 + 0.98564736 * d + 1.915 * sin(g) + 0.02 * sin(2 * g)) * rad;
+  const sunRA = atan2(sin(sunLon) * cos(tilt), cos(sunLon)),
+    ra = atan2(sin(lon) * cos(tilt) - Math.tan(lat) * sin(tilt), cos(lon)),
+    dec = Math.asin(sin(lat) * cos(tilt) + cos(lat) * sin(tilt) * sin(lon));
+  return horizontal(((hour - 12) * PI) / 12 + sunRA - ra, dec);
 }
 function dayOfYear(d) {
   return (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5;
@@ -145,6 +166,7 @@ const skyUniforms = {
   streak: { value: C(0) },
   sunUv: { value: new T.Vector2() },
   moonUv: { value: new T.Vector2() },
+  moonLightDir: { value: V() },
   sunGlow: { value: 0 },
   moonVis: { value: 0 },
   stars: { value: 0 },
@@ -161,6 +183,7 @@ const skyMat = new T.ShaderMaterial({
     uniform vec4 boltRect;
     uniform vec3 zenith, horizon, sunCol, moonCol, cloudLit, cloudDark, landLight, streak;
     uniform vec2 sunUv, moonUv;
+    uniform vec3 moonLightDir;
     uniform float sunGlow, moonVis, stars, cloud, rain, flash, time;
     varying vec2 vUv;
     ${skyGLSL}
@@ -173,8 +196,14 @@ const skyMat = new T.ShaderMaterial({
       float sh = hash(si);
       float star = step(.982, sh) * smoothstep(.3, 0., length(fract(sp) - .5 - (hash(si + 3.1) - .5) * .5));
       col += star * stars * h * (.6 + .4 * sin(time * 2. + sh * 60.));
-      float md = length((uv - moonUv) * asp);
-      col += moonCol * moonVis * (smoothstep(.028, .025, md) + .3 * exp(-md * 14.));
+      vec2 mp = (uv - moonUv) * asp / .027;
+      float md = length(mp);
+      float lit = .5 + .5 * moonLightDir.z;
+      float disc = (1. - smoothstep(.94, 1.04, md)) * moonVis;
+      vec3 normal = vec3(mp, sqrt(max(0., 1. - dot(mp, mp))));
+      float face = smoothstep(-.045, .045, dot(normal, moonLightDir));
+      col = mix(col, moonCol * (.035 + .965 * face), disc);
+      col += moonCol * moonVis * lit * .24 * exp(-md * .38);
       float sd = length((uv - sunUv) * asp);
       col += sunCol * sunGlow * (.6 * exp(-sd * 7.) + .25 * exp(-sd * 1.5) + 3. * smoothstep(.018, .015, sd));
       vec2 cp = uv * asp * vec2(2.2, 4.) + vec2(time * .006, 0.);
@@ -219,6 +248,7 @@ const glassUniforms = {
   groundC: { value: C(0) },
   glint: { value: C(0) },
   size: { value: new T.Vector2(paneW, paneH) },
+  watchedDrop: { value: new T.Vector2(-1, -1) },
   dropTime: { value: 0 },
   dripTime: { value: 0 },
   density: { value: 0 },
@@ -232,7 +262,7 @@ const glassMat = new T.ShaderMaterial({
   depthWrite: false,
   fragmentShader: /* glsl */ `
     uniform vec3 skyC, groundC, glint;
-    uniform vec2 size;
+    uniform vec2 size, watchedDrop;
     uniform float dropTime, dripTime, density, wet, rain;
     varying vec2 vUv;
     ${skyGLSL}
@@ -291,6 +321,12 @@ const glassMat = new T.ShaderMaterial({
       beads(p, .034, 0.);
       beads(p + .4, .021, 31.);
       float streak = drips(p, .055, 7.) + drips(p + vec2(.027, 0.), .055, 19.);
+      vec2 delta = p - watchedDrop;
+      if (abs(delta.x) < .014 && delta.y > -.014) {
+        vec2 lens = delta / vec2(.011, .014);
+        keep(lens, disc(lens, .011));
+        streak += (1. - smoothstep(.001, .003, abs(delta.x))) * (1. - smoothstep(.01, .19, delta.y));
+      }
       vec3 film = mix(skyC, vec3(.75), .4);
       vec3 col = film;
       float a = wet * .06 + streak * .22 * wet;
@@ -497,11 +533,13 @@ function skyLights(neutral) {
   }
   const o = outside,
     [el, az] = solar(o.hour, o.day),
-    [mel, maz] = solar((o.hour + 12) % 24, o.day + 182);
+    [mel, maz] = lunar(o.hour, o.utc);
   o.sunEl = el;
   o.sunAz = az;
   skyDir(el, az, sunDir);
   skyDir(mel, maz, moonDir);
+  o.moonEl = mel;
+  o.moonLit = cl((1 - sunDir.dot(moonDir)) / 2);
   const dl = sm(-0.1, 0.12, sin(el)),
     clear = 1 - 0.92 * sm(0.2, 0.95, o.cloud),
     sunUp = sm(-0.02, 0.12, sin(el)),
@@ -511,7 +549,7 @@ function skyLights(neutral) {
   o.daylight = dl;
   // Sunlight by day; the moon takes over once the sun is well down.
   const sunI = 2.11 * sunUp * clear * (1 - 0.3 * o.rain),
-    moonI = 0.32 * moonUp * clear;
+    moonI = 0.32 * moonUp * clear * o.moonLit;
   if (sunI >= moonI) {
     sun.position.copy(sunDir).setY(max(sunDir.y, 0.05)).normalize().multiplyScalar(7.6);
     sun.color.copy(lightBase.sun[0]).lerp(lowSun, low * 0.85);
@@ -555,11 +593,18 @@ function skyLights(neutral) {
   u.cloudDark.value.copy(u.cloudLit.value).multiplyScalar(0.55);
   u.sunCol.value.copy(sun.color).multiplyScalar(sunUp);
   u.sunGlow.value = clear * (0.4 + 0.6 * low);
-  u.moonVis.value = sm(-0.05, 0.1, sin(mel)) * (1 - dl) * clear;
+  // Project the sun into the moon's local right/up/toward-viewer axes.
+  u.moonLightDir.value.set(
+    cos(el) * sin(az - maz),
+    sin(el) * cos(mel) - cos(el) * sin(mel) * cos(az - maz),
+    -sunDir.dot(moonDir),
+  );
+  u.moonVis.value = sm(-0.05, 0.1, sin(mel)) * (1 - dl) * clear * sm(0.001, 0.02, o.moonLit);
   u.stars.value = (1 - sm(-0.2, -0.04, sin(el))) * (1 - o.cloud * 0.95);
   const toUv = (e, a, v) => v.set(0.5 + (cl(a, -2, 2) / (PI / 2)) * 0.2, 0.47 + (e / (PI / 2)) * 0.9);
   toUv(el, az, u.sunUv.value);
-  toUv(mel, maz, u.moonUv.value);
+  // Compress the moon's arc into the upper panes, including high winter moons.
+  u.moonUv.value.set(0.5 + maz * 0.106, 0.47 + 0.266 * (1 - Math.exp(-4.5 * max(0, mel))));
   u.landLight.value
     .setRGB(0.05, 0.06, 0.1)
     .lerp(tint.setRGB(1, 1, 1).lerp(sun.color, low * 0.5 * sunUp), pow(dl, 1.6))
@@ -588,7 +633,8 @@ function clockText(hour) {
 function skyPanel() {
   const o = outside;
   $('hour').value = o.hour.toFixed(2);
-  $('clockText').textContent = clockText(o.hour) + (o.clockMode === 'live' ? '（いま）' : o.clockMode === 'fast' ? '（早回し）' : '');
+  const date = o.daysAhead ? (o.date.getMonth() + 1) + '月' + o.date.getDate() + '日 ' : '';
+  $('clockText').textContent = date + clockText(o.hour) + (o.clockMode === 'live' ? '（いま）' : o.clockMode === 'fast' ? '（早回し）' : '');
   $('weatherText').textContent = weathers[o.weather].label;
   $('clockNow').setAttribute('aria-pressed', o.clockMode === 'live');
   $('clockFast').setAttribute('aria-pressed', o.clockMode === 'fast');
@@ -599,13 +645,25 @@ let panelAt = -1;
 function skyTick(dt, neutral = false) {
   const o = outside,
     now = new Date();
-  o.day = o.fixedDay ?? dayOfYear(now);
-  if (o.clockMode === 'live') o.hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
-  else {
+  if (o.clockMode === 'live') {
+    o.clockDate = null;
+    o.daysAhead = 0;
+    o.hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+  } else {
+    // Keep a real midnight from advancing a simulated day a second time.
+    o.clockDate ??= now;
     // A whole day passes in four minutes when fast-forwarding.
-    if (o.clockMode === 'fast') o.fixedHour = (o.fixedHour + dt * 0.1) % 24;
+    if (o.clockMode === 'fast') {
+      const hour = o.fixedHour + dt * 0.1;
+      o.daysAhead += Math.floor(hour / 24);
+      o.fixedHour = hour % 24;
+    }
     o.hour = o.fixedHour;
   }
+  const base = o.clockDate ?? now;
+  o.date = new Date(base.getFullYear(), 0, (o.fixedDay ?? dayOfYear(base)) + o.daysAhead);
+  o.day = dayOfYear(o.date);
+  o.utc = o.clockMode === 'live' && o.fixedDay == null ? now.getTime() : o.date.getTime() + o.hour * 36e5;
   if (dt > 0) {
     o.time += dt;
     if (o.weatherMode === 'auto' && (o.weatherTimer -= dt) <= 0) setWeather(pickWeather(o.weather));

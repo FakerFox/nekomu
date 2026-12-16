@@ -36,6 +36,7 @@ const parts = [
   'audio',
   'sky',
   'climate',
+  'window',
   'replay',
   'ui',
 ];

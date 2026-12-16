@@ -6,6 +6,12 @@ const climate = { off: false };
 const pane = { left: -2.58, right: 0.58, bottom: 0.134, top: 2.46, z: -2.84 };
 const sunRay = V();
 
+// A soft bias at both crossings of the horizon. Keep the existing need
+// levels: a hungry or sleepy cat can still choose food or rest.
+function twilightActivity() {
+  return climate.off ? 0 : 1 - sm(0, 0.29, abs(outside.sunEl));
+}
+
 // How cold the room feels, from 0 (a warm summer day) to 1 (a winter night
 // in the rain). Sunlight through the window is handled separately.
 function coldNow() {
@@ -13,8 +19,24 @@ function coldNow() {
     winter = 0.5 + 0.5 * cos((TAU * ((o.day ?? 0) - 20)) / 365);
   return cl(0.12 + 0.36 * winter + 0.25 * (1 - o.daylight) + 0.2 * o.rain + 0.08 * o.cloud);
 }
-// Does sunlight through the window reach this floor point? Furniture is
-// ignored; the floor bounds already keep cats off the sofa.
+// Test only fixed shadow casters between the walkable floor and the pane.
+// A wall or shelf hidden for the camera should still block the sun.
+const shadeRay = new T.Raycaster(), shadeHits = [], shadeMeshes = [];
+room.updateMatrixWorld(true);
+room.traverse((obj) => {
+  if (!obj.isMesh || !obj.castShadow) return;
+  const bounds = new T.Box3().setFromObject(obj);
+  if (bounds.max.y > 0.05 && bounds.min.z < 1.9 && bounds.min.x < 2.3 && bounds.max.x > -2.6)
+    shadeMeshes.push(obj);
+});
+function inShadow(p, height, d, distance) {
+  shadeRay.ray.origin.set(p.x, height, p.z);
+  shadeRay.ray.direction.copy(d);
+  shadeRay.far = distance;
+  shadeHits.length = 0;
+  return shadeRay.intersectObjects(shadeMeshes, false, shadeHits).length > 0;
+}
+// Does sunlight through the window reach this floor point?
 function sunny(p, height = 0.05) {
   if (outside.patchLight < 0.25) return false;
   const d = skyDir(outside.sunEl, outside.sunAz, sunRay);
@@ -22,7 +44,8 @@ function sunny(p, height = 0.05) {
   const k = (pane.z - p.z) / d.z,
     x = p.x + d.x * k,
     y = height + d.y * k;
-  return x > pane.left + 0.06 && x < pane.right - 0.06 && y > pane.bottom + 0.05 && y < pane.top - 0.05;
+  return x > pane.left + 0.06 && x < pane.right - 0.06 && y > pane.bottom + 0.05 && y < pane.top - 0.05 &&
+    !inShadow(p, height, d, k);
 }
 // The chill a cat feels close to the glass, softened by direct sun.
 function windowChill(p) {
@@ -135,7 +158,7 @@ function climateNext(c) {
     c.followSun = false;
     if (seekSun(c, 4)) return true;
   }
-  return seekSun(c, 0.15);
+  return seekSun(c, 0.15) || considerWindow(c);
 }
 function climateTick(c, dt) {
   if (climate.off) return;
@@ -160,6 +183,8 @@ function climateLabel(c) {
   const m = c.mode;
   if (m === 'flee' && c.thunder) return c.thunder.darts ? '慌てて逃げています' : '物陰に逃げ込みます';
   if (m === 'boxwalk' && c.thunder) return '箱に逃げ込みます';
+  if (m === 'windowWalk') return '窓辺へ向かっています';
+  if (m === 'windowWatch') return windowLabel(c);
   if (m === 'walk' && c.creep) return 'そろりそろり';
   if (m === 'walk' && c.toSun) return '日なたへ向かっています';
   if (m === 'walk' && c.warmSeek) return '窓際は寒いみたい';
@@ -168,7 +193,7 @@ function climateLabel(c) {
   return null;
 }
 
-// Thunder (R22). A flash only draws a glance. Sound can make a cat
+// Thunder (R22). A flash draws a glance or a blink. Sound can make a cat
 // freeze, flatten itself on the spot or run for cover.
 const windowPoint = V(-1, 0.6, -2.7);
 function boldness(c) {
@@ -270,10 +295,13 @@ function hearThunder(loud) {
     c.thunderSense = cl(c.thunderSense + (r > 0.6 ? 0.06 : -0.02), 0.6, 1.4);
   }
 }
-function seeLightning() {
+function seeLightning(near) {
   if (climate.off) return;
-  for (const c of cats)
-    if (c.id < residents() && !restingModes.includes(c.mode) && rand() < 0.5) hear(c, windowPoint, 0.9);
+  for (const c of cats) {
+    if (c.id >= residents() || restingModes.includes(c.mode)) continue;
+    if (near) c.dazzleAt = t;
+    if (rand() < 0.5) hear(c, windowPoint, 0.9);
+  }
 }
 thunderHooks.push(hearThunder);
 lightningHooks.push(seeLightning);

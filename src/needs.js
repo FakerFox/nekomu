@@ -71,6 +71,7 @@ const NEED_RELIEF = {
   inspect: { curiosity: -0.08 },
   punch: { curiosity: -0.095, play: -0.045 },
   stare: { curiosity: -0.075 },
+  windowWatch: { curiosity: -0.075 },
   flehmen: { curiosity: -0.09 },
   knock: { curiosity: -0.10, play: -0.05 },
   peek: { curiosity: -0.07, perch: -0.025 },
@@ -200,9 +201,11 @@ function chooseNeedAction(c, fromRelax = false) {
 
   let topKey = null;
   let topScore = -1;
+  const activity = twilightActivity();
   for (let i = 0; i < NEED_KEYS.length; i++) {
     const k = NEED_KEYS[i];
-    const score = c.needs[k] + rn(0, 0.12);
+    const bonus = k === 'play' || k === 'curiosity' ? activity * 0.17 * (1 - c.needs.sleep) : 0;
+    const score = c.needs[k] + bonus + rn(0, 0.12);
     if (score > topScore) {
       topScore = score;
       topKey = k;

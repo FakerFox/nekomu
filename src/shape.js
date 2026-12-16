@@ -215,7 +215,7 @@ function bodyMesh(step) {
   attr(g, 'color', colors);
   return attrs(g, indices, weights);
 }
-function hairMesh(g, n) {
+function hairMesh(g, n, tail = false) {
   let pos = new Float32Array(9 * n),
     color = new Float32Array(9 * n),
     norm = new Float32Array(9 * n),
@@ -256,6 +256,10 @@ function hairMesh(g, n) {
     d.set(rn(-0.22, 0.22), rn(-0.23, 0.22) - 0.28 - down, rn(-0.19, 0.19) - 1 + down);
     d.addScaledVector(v, -d.dot(v)).normalize().addScaledVector(v, rn(0.26, 0.72)).normalize();
     let len = rn(0.0035, 0.009) * (0.38 + 0.62 * sm(0.02, 0.154, q.y));
+    if (tail) {
+      d.copy(v).add(V(rn(-0.25, 0.25), rn(-0.25, 0.25), rn(-1.1, -0.45))).normalize();
+      len = rn(0.003, 0.007);
+    }
     s.set(rand() - 0.5, rand() - 0.5, rand() - 0.5)
       .cross(d)
       .normalize()

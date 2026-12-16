@@ -18,6 +18,7 @@ function collectFace(low, tufts) {
       lid = lids.indexOf(o),
       ear = ears.indexOf(part);
     let bone = o === tongue ? 46 : eye >= 0 ? 42 + eye : lid >= 0 ? 44 + lid : ear >= 0 ? 40 + ear : 39;
+    if (eye >= 0 && o === pupils[eye]) bone = 48 + eye;
     let coloured = (o.material === coat || tufts) && o !== nose;
     let g = o.geometry;
     if (low && g === sph && o.scale.x < 0.0015) return;
@@ -64,7 +65,10 @@ const nearBody = bodyMesh(0.004),
   tailShape = makeTail();
 const modelHigh = mergeGeometries([nearBody, collectFace(false, false), tailShape]),
   modelLow = mergeGeometries([farBody, collectFace(true, false), tailShape]);
-const fuzz = mergeGeometries([hairMesh(nearBody, 62500), collectFace(false, true)]);
+const bodyHair = hairMesh(nearBody, 62500), hairSeed = seed;
+const fuzz = mergeGeometries([bodyHair, collectFace(false, true), hairMesh(tailShape, 6400, true)]);
+seed = hairSeed; // Additional guard hairs must not change the room layout.
+const eyeInverse = eyes.map((eye) => eye.matrix.clone().invert());
 function colorMat(id, furry, furUniforms) {
   let { base: b, dark: d, pattern } = profiles[id],
     m = new T.MeshLambertMaterial({ vertexColors: true, side: furry ? T.DoubleSide : T.FrontSide });
@@ -128,7 +132,7 @@ function colorMat(id, furry, furUniforms) {
   m.customProgramCacheKey = () => (furry ? 'coat-hair' : 'coat-base');
   return m;
 }
-const rigCount = 48;
+const rigCount = 50;
 function makeRig(id) {
   let root = group(),
     bones = Array.from({ length: rigCount }, () => new T.Bone()),

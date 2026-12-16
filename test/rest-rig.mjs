@@ -3,6 +3,7 @@ import { bundle } from '../scripts/bundle.mjs';
 import { checkRoom, checkCrowdedPair } from './room.mjs';
 import { checkStepJumps } from './jump-steps.mjs';
 import { checkDescent, checkProfiles } from './cats.mjs';
+import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
 
@@ -16,6 +17,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkStepJumps);
   await runScenario(browser, checkDescent);
   await runScenario(browser, checkProfiles);
+  await runScenario(browser, checkWindow);
   await runScenario(browser, checkClimate);
   await runScenario(browser, checkPetting);
   await runScenario(browser, checkThunder);

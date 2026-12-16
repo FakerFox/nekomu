@@ -1,6 +1,6 @@
 # nekomu 実装ロードマップ
 
-初版　2026年12月16日　｜　[起動方法と操作](../README.md)　｜　[動きの研究ノート](motion-notes.md)
+初版　2026年12月16日　｜　[シミュレーター案内](../README.md)　｜　[動きの研究ノート](motion-notes.md)　｜　[開発・構成ガイド](development.md)
 
 ## 方針と背景
 

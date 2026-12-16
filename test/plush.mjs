@@ -25,6 +25,7 @@ export function checkPlush() {
   c.dir = c.heading = 0;
   o.p.set(0, 0, 1.35);
   o.dir = o.heading = PI;
+  act(c, 'wait', 60);
   act(o, 'wait', 60);
   doAction('plush', 'bunny');
   const toy = plushPool.find((p) => p.root.visible && p.kind === 'bunny');
@@ -67,6 +68,12 @@ export function checkPlush() {
   // A single cat can discover and carry an intact toy. Dropping another toy does not interrupt carrying.
   cats = [c];
   requested = 1;
+  disconnect(c);
+  c.place = null;
+  c.flight = null;
+  c.ground = null;
+  c.p.set(0, 0, 0);
+  act(c, 'wait', 60);
   doAction('plush', 'fish');
   until(() => c.mode === 'carry', 900);
   const whole = c.plush;

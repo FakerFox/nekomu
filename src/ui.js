@@ -179,7 +179,7 @@ function status() {
   }
   $('prev').disabled = $('next').disabled = residents() < 2;
   let c = selected,
-    msg = paused ? '一時停止中' : climateLabel(c) || labels[c.mode];
+    msg = paused ? '一時停止中' : climateLabel(c) || socialLabel(c) || labels[c.mode];
   if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
   if (c.mode === 'wand' && c.nuzzle > 0.7) msg = '頬をすりすり';
   if (c.mode === 'flick' && c.feather?.stroke?.hit) msg = '羽根に猫パンチ！';

@@ -2,10 +2,6 @@
 // The timings are animation choices. See the observations in motion-notes.md.
 function circleForNap(c) {
   if (c.mode === 'napCircle') return;
-  if (c.mode === 'nap') {
-    c.since = t;
-    return;
-  }
   // Try both sides before shortening the steps. In a tight spot the
   // existing turn gait still lets the cat change feet in place.
   let side = choosePaw(c, 0);
@@ -26,7 +22,54 @@ function circleForNap(c) {
 }
 
 function restingPaw(c) {
-  return c.mode === 'nap' || c.id % 2 === 0 ? 1 : -1;
+  return (c.mode === 'nap' && !c.sleepPlan.poses) || c.id % 2 === 0 ? 1 : -1;
+}
+
+// Choose once per nap. A cat needs room for both the outstretched
+// paws and the shoulder rolling away from them onto its back.
+function planNap(c, duration, high) {
+  // Extra twitches in a long nap must not change other cats' routes.
+  let state = seed ^ Math.imul(c.id + 1, 0x9e3779b9) ^ Math.floor(t * 1000);
+  const draw = (a = 0, b = 1) => {
+    state = nextSeed(state);
+    return mix(a, b, state / 4294967296);
+  };
+  const { sprawl, bellyUp, restless } = c.habit;
+  const fidget = draw() < restless;
+  const plan = { duration, poses: null, twitches: [], slipAt: Infinity };
+  if (fidget) {
+    for (let at = draw(2.4, 3.8); at < duration - 1.5; at += draw(4.2, 10)) plan.twitches.push(at);
+  }
+  if (high) {
+    if (fidget && c.place?.route && c.place === c.place.route.at(-1) && draw() < 0.19)
+      plan.slipAt = draw(12, min(30, duration - 2));
+    return plan;
+  }
+  const cold = climate.off || c.basking ? 0 : coldNow();
+  const choice = draw() / (1 - 0.72 * sm(0.48, 0.88, cold));
+  if (choice >= sprawl + bellyUp || duration < 5 || !clear(c.p, 0.52, c)) return plan;
+  const side = c.id % 2 ? -1 : 1;
+  if (!valid(worldFoot(c, side * 0.12, 0.34)) || !valid(worldFoot(c, -side * 0.22, 0)) ||
+      !valid(worldFoot(c, side * 0.14, -0.26))) return plan;
+
+  let back = choice >= sprawl;
+  plan.poses = [];
+  for (let start = 0.85; start < duration;) {
+    let end = fidget ? start + draw(4, 8.5) : duration;
+    if (end > duration - 3.5) end = duration;
+    plan.poses.push({ kind: back ? 'sleepBack' : 'sleepSide', start, length: end - start });
+    start = end;
+    back = !back;
+  }
+  return plan;
+}
+
+function napTwitch(c, age) {
+  if (!c.sleepPlan || c.partner) return 0;
+  const start = c.sleepPlan.twitches.find((at) => at <= age && age < at + 0.65);
+  if (start === undefined) return 0;
+  const u = age - start;
+  return restPulse(u, 0, 0.09, 0.12, 0.27) + 0.6 * restPulse(u, 0.32, 0.4, 0.43, 0.65);
 }
 function planRoll(duration, linger) {
   // Draw once per bout, never per rendered frame. Leave room for the head
@@ -58,7 +101,18 @@ function rollPose(c, time, weight) {
   if (!move) return pose;
   const { kind, start, length, depth, fold, lag } = move;
   const u = (time - start) / length;
-  if (kind === 'peek') {
+  if (kind === 'sleepBack' || kind === 'sleepSide') {
+    // Pass through the supported flank with the hips trailing the chest.
+    pose.asleep = true;
+    const hold = (delay) => weight * restPulse(time - start, delay, delay + 0.84, length - 1.2 + delay, length - 0.36 + delay);
+    if (kind === 'sleepSide') pose.reach = hold(0.12);
+    else {
+      pose.neck = hold(0);
+      pose.back = hold(0.12);
+      pose.hips = 0.94 * hold(0.32);
+      pose.tuck = 0.85 * hold(0.05);
+    }
+  } else if (kind === 'peek') {
     pose.peek = weight * depth * restPulse(u, 0, 0.35, 0.58, 1);
   } else if (kind === 'stretch') {
     pose.reach = weight * restPulse(u, 0, 0.28, 0.71, 1) * (0.5 + 0.5 * depth);
@@ -77,22 +131,23 @@ function rollPose(c, time, weight) {
   }
   return pose;
 }
-function restFrame(c, age, dt, wake) {
+function restFrame(c, age, dt, wake, rim) {
   const rolling = c.mode === 'roll';
+  const sprawled = !!c.sleepPlan?.poses;
   const hugging = c.mode === 'plushNap';
-  const active = rolling || hugging || c.mode === 'listen';
-  if (!active && !c.recline) return null;
-  const side = c.id % 2 ? -1 : 1;
+  const active = rolling || sprawled || hugging || c.mode === 'listen';
+  if (!active && !c.recline && !rim?.down) return null;
+  const side = rim?.side ?? (c.id % 2 ? -1 : 1);
   const target = active ? min(max(c.recline || 0, age / 1.14), hugging ? 1 : cl((c.timer - age) / 1.04)) : 0;
   // Unwind to the flank on interruptions. A repeated command can start from there.
-  const weight = (c.rolling = damp(c.rolling || 0, +(rolling && c.partner?.mode !== 'tease'), 10, dt));
-  if (rolling) c.rollAge = age;
+  const weight = (c.rolling = damp(c.rolling || 0, +((rolling || sprawled) && c.partner?.mode !== 'tease'), 10, dt));
+  if (rolling || sprawled) c.rollAge = age;
   const time = c.rollAge ?? 0;
   const previous = c.recline || 0;
-  const down = (c.recline = max(
+  const down = rim ? rim.down * rim.weight : (c.recline = max(
     previous - 2.65 * dt,
     damp(previous, target, 25, dt),
-    !rolling && time > 1.3 ? min(previous, 1.7 * weight) : 0,
+    !rolling && !sprawled && time > 1.3 ? min(previous, 1.7 * weight) : 0,
   ));
   if (down < 0.001) {
     c.recline = c.rolling = 0;
@@ -101,7 +156,9 @@ function restFrame(c, age, dt, wake) {
 
   // The head initiates the turn. The hips trail the ribcage and stay on
   // the flank for most of the motion, even when the belly faces upwards.
-  const { back, hips, neck, twist, tuck, reach, peek } = rollPose(c, time, weight);
+  const { back, hips, neck, twist, tuck, reach, peek, asleep } = rim
+    ? { back: rim.back, hips: rim.hips, neck: rim.back, tuck: 0.72 * rim.back, twist: 0, reach: 0 }
+    : rollPose(c, time, weight);
   const body = sm(0.08, 0.86, down),
     flank = sm(0.32, 1, down);
   const hipTurn = (1.45 + 1.14 * hips + 0.15 * reach) * sm(0.26, 0.96, down);
@@ -120,6 +177,8 @@ function restFrame(c, age, dt, wake) {
   } else if (listening) {
     attention = restPulse(age, 1.68, 1.79, 2.48, 3.31) + 0.72 * restPulse(age, 4.66, 4.78, 4.98, 5.45);
     glance = restPulse(age, 1.81, 2.02, 2.51, 3.23);
+  } else if (sprawled) {
+    attention = glance = wake;
   } else if (rolling) {
     attention = wake;
     glance = max(wake, peek, restPulse(c.timer - age, 0.26, 0.74, 1.05, 1.46));
@@ -135,6 +194,9 @@ function restFrame(c, age, dt, wake) {
   const closed = sm(0.38, 0.9, down) * (1 - 0.89 * max(lift, glance * 0.76));
   return {
     angle,
+    onRim: !!rim,
+    kick: rim ? rim.kick * rim.weight : 0,
+    asleep,
     hugging,
     squeeze: hugging ? plushSqueeze(age) : 0,
     side,
@@ -230,7 +292,7 @@ function restEar(i, headMatrix, q) {
   q.premultiply(new T.Quaternion().setFromUnitVectors(tip.normalize(), target.normalize()));
 }
 
-function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat) {
+function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twitch) {
   const { down, side, back, hips, reach, tuck, twist } = r;
   const upper = s === side;
   const which = front ? 2 : 0;
@@ -253,17 +315,22 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat) {
   root.applyMatrix4(inverse);
   if (front) {
     // Stretch along the floor past the cheek. The lower paw follows partway.
-    const extension = upper ? reach : 0.64 * sm(0.18, 0.97, reach);
-    const wrist = upper ? tuck : 0.41 * back - 0.26 * twist;
+    const extension = upper ? reach : (r.asleep ? 0.5 : 0.64) * sm(0.18, 0.97, reach);
+    const fold = r.asleep ? back : 0;
+    const wrist = upper ? tuck + 0.13 * twitch : 0.41 * back + 0.26 * fold - 0.26 * twist;
     const lead = upper ? 0.021 : 0.048;
-    const carpus = 0.118 + (upper ? 0.005 : 0.014) - 0.011 * wrist + 0.019 * extension;
+    const carpus = 0.118 + (upper ? 0.005 : 0.014) - 0.011 * wrist + 0.019 * extension - (upper ? 0.024 : 0.013) * fold;
     const forward = lead - (upper ? 0.006 : 0.016) * wrist + 0.121 * extension;
-    const out = upper ? -0.009 - 0.009 * r.lift + 0.039 * wrist + 0.029 * extension : 0.034;
+    // In sustained sleep let the lower wrist bear the upper paw's weight.
+    const settlePaw = r.asleep ? reach : 0;
+    const out = upper
+      ? -0.009 - 0.009 * r.lift + 0.039 * wrist + 0.029 * extension - 0.047 * settlePaw
+      : 0.034 + 0.031 * settlePaw;
     settle(
       mid,
       V(s * 0.056, 0.031, 0.046),
-      0.049 + 0.009 * wrist,
-      0.071 + 0.018 * extension,
+      0.049 + 0.009 * wrist - (upper ? 0.022 : -0.01) * settlePaw,
+      0.071 + 0.018 * extension - 0.018 * fold,
       -0.055 + 0.105 * extension,
       0.019,
     );
@@ -294,7 +361,7 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat) {
     // Leave one hock low and let the other knee open. The hind feet never
     // kick in phase with the forepaws or mirror each other about the spine.
     const open = upper ? hips : 0.58 * hips;
-    const extension = upper ? 0.88 * reach : 0.14 * reach + 0.54 * twist;
+    const extension = upper ? 0.88 * reach + 0.92 * r.kick : (r.asleep ? 0.68 : 0.14) * reach + 0.54 * twist;
     const knee = 0.059 + 0.014 * open + 0.018 * extension;
     const hock = upper ? 0.124 - 0.016 * open : 0.152 - 0.035 * open;
     const heelZ = upper ? 0.007 + 0.042 * open : -0.014 + 0.047 * open;
@@ -357,7 +424,8 @@ function relaxedTail(rest, pleased, angle, yaw, tm, f, lounge) {
       side * (0.08 + 1.65 * sm(0.03, 0.94, f) + 0.31 * hips * swing + 0.38 * drift * swing + 0.59 * hook);
     const floor = sm(0.08, 0.79, down);
     angle = mix(angle, -0.75 * sm(0.36, 0.016, f) + 0.19 * hook, floor);
-    yaw = mix(yaw, turn, floor);
+    // Leave the tail wrapped around the haunches until the pelvis clears the pad.
+    yaw = mix(yaw, rest.onRim ? 1.28 + 2.32 * f + 0.25 * hook : turn, floor);
   }
   return { angle, yaw };
 }

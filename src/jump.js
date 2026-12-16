@@ -6,6 +6,7 @@ function prepareJump(c, q, style) {
     h = q.y - from.y,
     S = c.size;
   let slip = style === 'slip',
+    napSlip = slip && c.mode === 'highNap',
     stepDown = style === 'stepDown',
     down = slip || stepDown || style === 'down',
     up = style === 'up',
@@ -28,7 +29,7 @@ function prepareJump(c, q, style) {
   // An oblique jump has a longer path to the shelf lip. Account for
   // this when unweighting the forepaws and folding the trailing feet.
   let rim = from.y > 0.4 ? 0.29 : 0.31;
-  if (c.place?.route) rim = 0.18;
+  if (c.place?.route) rim = napSlip ? 0 : 0.18;
   if (down && shelf) rim = shelfDepth / (2 * cos(dir - shelf.rotation.y));
   let strength = up ? cl(h / 0.49, 0.33, 1) : 0;
   let launchY = down ? -0.043 : pounce ? -0.012 : high ? 0.13 : up ? 0.054 + 0.061 * strength : 0.039;
@@ -38,6 +39,7 @@ function prepareJump(c, q, style) {
   let touchY = down ? (shelf ? 0.092 : 0.077) : pounce ? 0.022 : up ? 0.043 : 0.046;
   if (between) touchY = 0.033;
   let top = max(S * launchY, h + S * touchY) + (down ? 0.005 : pounce ? 0.055 : up ? 0.064 : 0.164);
+  if (napSlip) top = 0;
   if (style === 'bound') top += 0.16;
   if (between) top = h + S * touchY + 0.044;
   // On a narrow descent the shoulders go over the lip first. The
@@ -73,6 +75,7 @@ function prepareJump(c, q, style) {
     between,
     stepDown,
     slip,
+    napSlip,
     dir,
     time,
     vy,
@@ -470,6 +473,11 @@ function leapLeg(c, l, J) {
         const release = sm(0.59, 1, u);
         toe.z = mix(mix(launchZ, -0.029, sm(0, 0.62, u)), -0.123, release);
         toe.y = mix(floorY + 0.004 + 0.05 * sm(0, 0.31, u), 0.061, release);
+      } else if (j.napSlip) {
+        // Already over the lip. Tuck the paws under the turning pelvis
+        // instead of trying to keep the toes on the pad overhead.
+        toe.z = mix(-0.055, -0.123, sm(0.34, 1, u));
+        toe.y = mix(0.132, 0.061, sm(0.31, 0.86, u));
       } else if (down) {
         // Keep the folded hind paws clear of the edge until they pass it.
         let above = 0.004 + 0.024 * sm(0, 0.25, u);

@@ -179,7 +179,9 @@ try {
   assert.equal(await page.innerText('#state'), '一時停止中');
   await page.keyboard.press('Escape');
   await page.click('#sleep');
-  await waitForState('丸まってお昼寝');
+  await page.waitForFunction(() =>
+    ['丸まってお昼寝', 'のびのびお昼寝', '仰向けでお昼寝'].includes(document.querySelector('#state').textContent),
+    null, { timeout: 30000 });
   await restMenu.click();
   await page.click('[data-activity="normal"]');
   await page.keyboard.press('Escape');

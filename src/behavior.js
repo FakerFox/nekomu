@@ -432,6 +432,7 @@ function drop(c) {
 function finishJump(c) {
   let style = c.flight.style;
   const outOfBed = c.flight.step && c.flight.out;
+  if (!c.flight.step) emitFur(c, style === 'down' ? 6 : 4, 0.24, 0.26);
   const onPerch = c.onPerch;
   c.onPerch = null;
   c.flight = null;
@@ -911,6 +912,7 @@ function update(dt) {
   stepGroup(dt);
   stepProps(dt);
   if (wandCat) updateWand(wandCat, dt);
+  tickFur(dt);
 }
 function stepGroup(dt) {
   planRoutes();

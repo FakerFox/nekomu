@@ -30,7 +30,7 @@
 | R14 | キリッとした顔でトイレする（猫砂トイレ） | フェーズ4 | 中 | 未着手 | `room.js`, `pose.js`, `face.js`, `behavior.js` |
 | R15 | 謎の声を突然放つ（Web Audio 合成＋口・喉連動） | フェーズ4 | 中 | 完了 | `audio.js`, `pose.js`, `behavior.js`, `gaze.js`, `index.html`, `ui.js` |
 | R16 | 撫でたら毛がなびく（頂点シェーダーたわみ） | フェーズ5 | 低〜研究 | 未着手 | `skin.js`, `shape.js` |
-| R17 | 細かい毛が舞い散る（毛パーティクル） | フェーズ5 | 中 | 未着手 | `scene.js`, `skin.js` |
+| R17 | 細かい毛が舞い散る（毛パーティクル） | フェーズ5 | 中 | 完了 | `shed.js`, `behavior.js`, `replay.js`, `bundle.mjs` |
 | R18 | 寝癖がつく（起床後の毛並みバイアス復元） | フェーズ5 | 低〜研究 | 未着手 | `skin.js`, `rest.js` |
 
 ---

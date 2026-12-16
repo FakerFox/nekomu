@@ -15,6 +15,7 @@ const parts = [
   'skin',
   'travel',
   'room',
+  'shed',
   'jump',
   'rest',
   'gaze',

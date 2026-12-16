@@ -85,18 +85,12 @@ function tickFurFx(c, dt) {
   // R16: stroke deflection during pet, wand (cheek brush), and groomed.
   let targetAmt = 0;
   let active = false;
-  if (mode === 'pet') {
-    const cycle = (age * 0.85) % 1;
-    const sweep = cl(cycle / 0.78);
-    const contact = sm(0, 0.14, cycle) * sm(0.84, 0.68, cycle);
-    const fadeOut = c.timer > 0 ? sm(c.timer, c.timer - 0.35, age) : 1;
-    _furPos.set(
-      mix(c.head.x * 0.5, 0, sweep),
-      mix(c.head.y + 0.03, 0.275, sweep),
-      mix(c.head.z - 0.01, -0.11, sweep),
-    );
-    _furDir.set(0, -0.14, -1).normalize();
-    targetAmt = contact * fadeOut;
+  if (mode === 'pet' && c.petHand) {
+    _furPos.copy(c.petHand.pad);
+    _furDir.set(0, -0.3, -1).normalize();
+    if (fx.hasPrev && _furPos.distanceToSquared(fx.prevPos) > 1e-8)
+      _furDir.subVectors(_furPos, fx.prevPos).normalize();
+    targetAmt = c.handPress;
     active = targetAmt > 0.01;
   } else if (mode === 'wand' && c.feather) {
     const contact = cheekContact(age);

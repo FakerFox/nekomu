@@ -288,6 +288,8 @@ function free(c) {
   );
 }
 function disconnect(c) {
+  c.thunder = null;
+  c.creep = false;
   endWand(c);
   endHand(c);
   c.onPerch = null;
@@ -331,8 +333,12 @@ function addCat(entering) {
   c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
   c.perchWatch = c.perchYaw = c.perchPitch = 0;
   c.nuzzle = 0;
-  c.petHand = null;
+  c.petHand = c.lastHand = null;
   c.handWeight = c.handPress = c.handGrab = 0;
+  c.thunder = null;
+  c.creep = false;
+  c.flinchAt = c.startledAt = -Infinity;
+  c.fear = c.fright = c.cower = c.rigid = 0;
   resetGaze(c);
   resetVoice(c);
   resetNeeds(c);
@@ -864,8 +870,8 @@ function tick(c, dt) {
                   ? 1.65
                   : m === 'chase'
                     ? 1.13
-                    : c.scared ? 1.3 : 0.79;
-      want = min(pace, max(0, dist - stop) * 5.9);
+                    : 0.79;
+      want = min(c.thunder?.pace ?? pace, max(0, dist - stop) * 5.9);
       drive = true;
     }
   } else if (c.place?.route) {

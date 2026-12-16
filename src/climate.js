@@ -158,10 +158,8 @@ function climateTick(c, dt) {
 function climateLabel(c) {
   if (climate.off) return null;
   const m = c.mode;
-  if (m === 'startle') return 'ビクッ！';
-  if (m === 'flee' && c.scared) return '雷が怖くて逃げています';
-  if (m === 'boxwalk' && c.scared) return '箱に逃げ込みます';
-  if (m === 'hide') return '物陰で様子をうかがっています';
+  if (m === 'flee' && c.thunder) return c.thunder.darts ? '慌てて逃げています' : '物陰に逃げ込みます';
+  if (m === 'boxwalk' && c.thunder) return '箱に逃げ込みます';
   if (m === 'walk' && c.creep) return 'そろりそろり';
   if (m === 'walk' && c.toSun) return '日なたへ向かっています';
   if (m === 'walk' && c.warmSeek) return '窓際は寒いみたい';
@@ -170,11 +168,8 @@ function climateLabel(c) {
   return null;
 }
 
-// Thunder (R22). Cats differ: some only turn an ear, others flinch, crouch
-// with ears flat and bolt for cover, then creep back out low and slow once
-// it has been quiet for a while. The flash alone only draws a glance; the
-// bang is what sends them running. Repeated storms make the timid more
-// jumpy and the bold more blasé.
+// Thunder (R22). A flash only draws a glance. Sound can make a cat
+// freeze, flatten itself on the spot or run for cover.
 const windowPoint = V(-1, 0.6, -2.7);
 function boldness(c) {
   if (c.boldness === undefined) {
@@ -206,20 +201,48 @@ function hidingPlace(c) {
   }
   return best;
 }
+// Decide once per clap. A moving cat is more likely to break into a run.
+// These weights and timings are animation choices, not prevalence estimates.
 function startle(c, strength) {
-  c.flinchAt = t;
-  c.fear = max(c.fear || 0, strength);
-  if (!canBolt(c)) return;
+  c.flinchAt = t + rn(0, 0.105);
+  if (!canBolt(c) || c.petHand) return;
+  const flight = sm(0.32, 1.22, strength) + (c.speed > 0.35 ? 0.19 : 0);
+  const reaction = rand() < flight ? 'bolt' : rand() < (c.habit.linger ? 0.68 : 0.45) ? 'cower' : 'freeze';
   disconnect(c);
+  c.heading = c.dir;
   c.speed = 0;
-  act(c, 'startle', rn(0.7, 1.3));
+  c.fear = cl(strength + 0.2);
+  c.thunder = {
+    reaction,
+    look: c.look || 0,
+    side: rand() < 0.5 ? -1 : 1,
+    darts: reaction === 'bolt' && rand() < 0.78 ? (rand() < 0.32 ? 2 : 1) : 0,
+    pace: rn(1.66, 2.12) * c.size,
+    hideFor: mix(9, 39, cl(strength)) * (1.3 - c.boldness),
+  };
+  act(c, 'startle', c.flinchAt - t + rn(0.18, 0.39));
 }
+
 function bolt(c) {
+  const plan = c.thunder;
+  // A short dash into open space, a check, then a change of course.
+  // Use the room's usual footing, obstacle avoidance and turning limits.
+  if (plan.darts > 0) {
+    const away = yaw(windowPoint, c.p);
+    const angle = away + plan.side * rn(0.58, 1.27);
+    const q = choose(c, rn(0.86, 1.58), angle, 0.46);
+    if (range(q, c.p) > 0.52 && clear(q, 0.38, c) && range(q, windowPoint) > range(c.p, windowPoint) - 0.15) {
+      plan.side *= -1;
+      go(c, q, 'flee');
+      return;
+    }
+    plan.darts = 0;
+  }
   const spot = hidingPlace(c);
-  c.scared = true;
-  if (spot && !spot.isVector3 && seekBox(c, spot)) return;
-  go(c, spot || choose(c, 1.6, c.dir + PI), 'flee');
+  if (spot.isVector3) go(c, spot, 'flee');
+  else seekBox(c, spot);
 }
+
 function hearThunder(loud) {
   if (climate.off) return;
   for (const c of cats) {
@@ -227,24 +250,23 @@ function hearThunder(loud) {
     const brave = boldness(c),
       asleep = restingModes.includes(c.mode),
       r = loud * c.thunderSense * (1.25 - brave) * (asleep ? 0.5 : 1) + rand() * 0.25 - 0.1;
-    // Already hiding: flinch where it is and stay put a while longer.
-    if (c.mode === 'hide' && r >= 0.25) {
+    // Don't restart a dash or turn a hiding cat around on a second clap.
+    if (c.thunder && r >= 0.25) {
       c.flinchAt = t;
-      c.timer = max(c.timer, t - c.since + mix(8, 30, cl(r)) * (1.3 - brave));
+      if (c.mode === 'hide' || c.mode === 'cower' || c.mode === 'freeze') {
+        const extra = c.mode === 'hide' ? mix(8, 30, cl(r)) * (1.3 - brave) : rn(1.5, 4);
+        c.timer = max(c.timer, t - c.since + extra);
+      }
       continue;
     }
-    // Still wary from the last clap: only something louder makes it jump.
-    const wary = t - (c.startledAt ?? -1e9) < 20;
+    const wary = t - (c.startledAt ?? -1e9) < 12;
     if (r < 0.25 || (wary && r < 0.7)) {
-      // An ear and a glance toward the window, if awake at all.
       if (!asleep) hear(c, windowPoint, 1.6);
       c.thunderSense = max(0.6, c.thunderSense - 0.02);
       continue;
     }
-    c.hideFor = max(c.hideFor || 0, mix(10, 55, cl(r)) * (1.3 - brave));
-    c.boltAfter = r >= 0.6 && c.mode !== 'boxsleep';
     c.startledAt = t;
-    startle(c, cl(r + 0.2));
+    startle(c, r);
     c.thunderSense = cl(c.thunderSense + (r > 0.6 ? 0.06 : -0.02), 0.6, 1.4);
   }
 }
@@ -255,39 +277,48 @@ function seeLightning() {
 }
 thunderHooks.push(hearThunder);
 lightningHooks.push(seeLightning);
-// After the startle: run, or settle back with a wary look.
+
 function thunderNext(c) {
-  if (c.mode !== 'startle') return false;
-  if (c.boltAfter && canBolt(c)) {
-    c.boltAfter = false;
-    bolt(c);
+  const plan = c.thunder;
+  if (!plan) return false;
+  if (c.mode === 'startle' || c.mode === 'hesitate') {
+    if (plan.reaction === 'bolt') bolt(c);
+    else if (plan.reaction === 'freeze') act(c, 'freeze', rn(1.25, 3.65));
+    else act(c, 'cower', rn(3.6, 9.2));
   } else {
+    const hidden = c.mode === 'hide';
+    c.thunder = null;
     hear(c, windowPoint, 2.5);
-    act(c, 'wait', rn(1.5, 3));
+    if (hidden) {
+      go(c, choose(c, rn(0.7, 1.5), yaw(c.p, V()) + rn(-0.8, 0.8)));
+      c.creep = true;
+    } else act(c, 'wait', rn(1.5, 3));
   }
   return true;
 }
-// Reached cover: crouch there until it has been quiet for a while.
+
 function thunderArrive(c) {
-  if (!c.scared) return false;
-  c.scared = false;
-  act(c, 'hide', c.hideFor || 20);
-  c.hideFor = 0;
+  if (!c.thunder) return false;
+  c.heading = c.dir;
+  if (c.thunder.darts > 0) {
+    c.thunder.darts--;
+    act(c, 'hesitate', rn(0.12, 0.36));
+  } else act(c, 'hide', c.thunder.hideFor);
   return true;
 }
+
 function thunderTick(c, dt) {
   const m = c.mode;
-  const goal = m === 'startle' ? 1 : m === 'hide' ? 0.85 : c.creep ? 0.5 : c.scared ? 0.9 : 0;
-  c.fear = goal >= (c.fear || 0) ? goal : max(goal, (c.fear || 0) - dt * 0.35);
   if (c.creep && m !== 'walk') c.creep = false;
-  if (c.scared && m !== 'flee' && m !== 'boxwalk' && m !== 'boxin' && m !== 'startle') c.scared = false;
-  if (m === 'hide') {
-    c.heading = yaw(c.p, windowPoint);
-    if (t - c.since > c.timer && autonomousAllowed(c)) {
-      // Creep back out, low and slow, stopping to look around.
-      go(c, choose(c, rn(0.7, 1.5), yaw(c.p, V(0, 0, 0)) + rn(-0.8, 0.8)));
-      c.creep = true;
-    }
-  }
+  if (m === 'boxsleep' || m === 'boxout') c.thunder = null;
+  const goal = c.thunder ? (m === 'hide' ? 0.78 : 0.92) : c.creep ? 0.46 : 0;
+  c.fear = damp(c.fear || 0, goal, goal ? 2 : 2.8, dt);
 }
-Object.assign(labels, { startle: 'ビクッ！', hide: '物陰で様子をうかがっています' });
+
+Object.assign(labels, {
+  startle: 'ビクッ！',
+  freeze: '雷に驚いて固まっています',
+  cower: '雷が怖くてうずくまっています',
+  hesitate: '逃げ場を探しています',
+  hide: '物陰で様子をうかがっています',
+});

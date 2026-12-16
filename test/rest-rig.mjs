@@ -4,6 +4,7 @@ import { checkRoom, checkCrowdedPair } from './room.mjs';
 import { checkStepJumps } from './jump-steps.mjs';
 import { checkDescent, checkProfiles } from './cats.mjs';
 import { checkClimate } from './climate.mjs';
+import { checkPetting, checkThunder } from './reactions.mjs';
 
 // Exercise the real geometry in a separate browser page without exposing the
 // private rig, clock or these test functions in the downloadable simulator.
@@ -16,6 +17,8 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkDescent);
   await runScenario(browser, checkProfiles);
   await runScenario(browser, checkClimate);
+  await runScenario(browser, checkPetting);
+  await runScenario(browser, checkThunder);
 }
 
 function checkStartup() {

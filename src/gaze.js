@@ -132,6 +132,7 @@ const GAZE_EXCLUSIVE_MODES = new Set([
   'flee',
   'meet',
   'plushPick',
+  'plushSearch',
   'carry',
   'tug',
   'plushRecoil',

@@ -485,6 +485,7 @@ function pose(c, dt) {
   if (lt) goalYaw *= 1 - lt.headWeight;
   goalYaw += gx.yawOffset;
   if (c.plush || mode === 'tug' || mode === 'plushDrop') goalYaw = cl(ang(c.heading - c.dir), -0.48, 0.48);
+  if (mode === 'plushSearch') goalYaw += 0.32 * sin(4.1 * age) * sm(0.35, 1.15, range(c.p, c.goal));
   if (c.thunder) {
     const toWindow = cl(ang(yaw(c.p, windowPoint) - c.dir), -0.82, 0.82);
     if (mode === 'startle' || mode === 'freeze') goalYaw = c.thunder.look;
@@ -518,8 +519,11 @@ function pose(c, dt) {
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
   if (lt) goalPitch = mix(goalPitch, lt.headPitch, lt.headWeight);
   goalPitch += gx.pitchOffset;
-  if (mode === 'plushPick') goalPitch = mix(-0.22, 0.39, sm(0.26, 0.65, age)) * sm(1.2, 0.75, bite) + 0.34 * pickup;
-  else if (mode === 'plushDrop') goalPitch = 0.08 + 0.66 * restPulse(age, 0, 0.36, 0.88, 1.39);
+  if (mode === 'plushSearch') goalPitch = 0.32 + 0.07 * sin(age * 6);
+  else if (mode === 'plushPick') {
+    const watchToy = c.plush.found ? 0.39 : mix(-0.22, 0.39, sm(0.26, 0.65, age));
+    goalPitch = watchToy * sm(1.2, 0.75, bite) + 0.34 * pickup;
+  } else if (mode === 'plushDrop') goalPitch = 0.08 + 0.66 * restPulse(age, 0, 0.36, 0.88, 1.39);
   else if (c.plush || mode === 'tug') goalPitch = 0.08 + 0.14 * tug - 0.12 * pull - 0.29 * recoilPlush;
   const vf =
     !sleep && wash < 0.02 && groom < 0.02 && eat < 0.05 && (st?.yawn || 0) < 0.001 && gx.flehmen < 0.02

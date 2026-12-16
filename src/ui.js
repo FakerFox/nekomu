@@ -251,7 +251,9 @@ function status() {
       }[c.mode] || '遊んでいます');
   if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
   if (c.foodFight && c.partner) msg = c.partner.name + 'とおやつを取り合い！';
-  if (c.mode === 'plushPick') msg = c.plush.napRequested ? '一緒に寝ようね' : plushNames[c.plush.kind] + 'のぬいぐるみだ！';
+  if (c.mode === 'plushSearch') msg = 'お気に入りを探し中';
+  if (c.mode === 'plushPick') msg = c.plush.napRequested ? '一緒に寝ようね' :
+    c.plush.found ? 'お気に入りを見つけた！' : plushNames[c.plush.kind] + 'のぬいぐるみだ！';
   if (c.mode === 'plushNap') msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'を抱いてすやすや';
   if (c.mode === 'carry' || (c.mode === 'meet' && c.plush))
     msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'をくわえてお散歩';
@@ -275,7 +277,7 @@ function status() {
   if (paused) msg = '一時停止中';
   if ($('state').textContent !== msg) $('state').textContent = msg;
   for (const b of plushButtons) {
-    const favorite = b.dataset.plush === c.favoritePlush;
+    const favorite = b.dataset.plush === c.favoritePlush?.kind;
     if (b.classList.contains('favorite') === favorite) continue;
     b.classList.toggle('favorite', favorite);
     if (favorite) b.setAttribute('aria-label', plushNames[b.dataset.plush] + '（お気に入り）');

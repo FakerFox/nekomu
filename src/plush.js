@@ -83,10 +83,18 @@ function plushPiece(kind, model, side = 0) {
   return Object.assign(p, {
     kind, model, side, height,
     vy: 0, falling: false, vanishAt: Infinity, biteAt: null, napRequested: false,
+    found: false, sleepAfterCarry: true,
   });
 }
 
 function offerPlush(c, kind) {
+  if (c.favoritePlush?.kind === kind) {
+    if (!seekFavorite(c, true)) {
+      act(c, 'wait', 1.1);
+      notify('今はぬいぐるみの周りが混んでいます');
+    } else if (c === selected) focusMode(true);
+    return;
+  }
   const p = c.plush = plushPiece(kind, plushModel(kind));
   c.speed = 0;
   c.heading = yaw(c.p, choose(c, 0.32, c.dir, 0.26));
@@ -103,14 +111,48 @@ function offerPlush(c, kind) {
   }
 }
 
+// Remember the actual toy, including a torn end. When tastes change only
+// the previous favourite goes back on the ordinary cleanup timer.
+function keepPlush(c) {
+  if (c.favoritePlush && c.favoritePlush !== c.plush) c.favoritePlush.vanishAt = t + rn(16, 26);
+  c.favoritePlush = c.plush;
+  c.plush.vanishAt = Infinity;
+}
+
 function releasePlush(c) {
   const p = c.plush;
   c.plush = null;
-  p.vanishAt = t + rn(16, 26);
+  if (p === c.favoritePlush) p.seekAt = t + rn(18, 36);
+  else p.vanishAt = t + rn(16, 26);
+  if (c.mode === 'plushSearch') return;
   p.falling = true;
   p.vy = 0;
   const along = V(1, 0, 0).applyQuaternion(p.root.quaternion);
   p.floorQ = rot(-PI / 2, atan2(-along.z, along.x));
+}
+
+function seekFavorite(c, requestedByUser = false) {
+  const p = c.favoritePlush;
+  if (!p || c.plush || c.flight || c.place || c.partner || c.exit || c.den || c.thunder) return false;
+  if (!requestedByUser && (p.falling || t < p.seekAt || c.flock || !autonomousAllowed(c))) return false;
+  // Approach from the cat's side when possible. Near furniture, work
+  // around the toy until there is space to stand with the lips over it.
+  const target = p.root.position;
+  const dir = yaw(c.p, target);
+  for (const offset of [0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.62, -2.62, PI]) {
+    const q = ahead(target, dir + offset, -0.287 * c.size);
+    q.y = 0;
+    if (!valid(q) || !clear(q, 0.31, c)) continue;
+    p.found = true;
+    p.biteAt = null;
+    p.napRequested = false;
+    p.sleepAfterCarry = requestedByUser || c.needs.sleep > 0.32 || rand() < 0.32;
+    c.plush = p;
+    go(c, q, 'plushSearch');
+    return true;
+  }
+  p.seekAt = t + 5;
+  return false;
 }
 
 function napWithPlush(c) {
@@ -122,11 +164,12 @@ function napWithPlush(c) {
   }
   const p = c.plush;
   // A sleep command during the fall waits for the actual pickup.
-  if (c.mode === 'plushPick' && (p.biteAt === null || t - p.biteAt < 1.56)) {
+  if (c.mode === 'plushSearch' || (c.mode === 'plushPick' && (p.biteAt === null || t - p.biteAt < 1.56))) {
     p.napRequested = true;
     return;
   }
-  c.favoritePlush = c.lastPlush = p.kind;
+  keepPlush(c);
+  c.lastPlush = p.kind;
   cancelPair(c);
   c.speed = 0;
   c.heading = c.dir;
@@ -164,11 +207,10 @@ function hugPlush(r, upper, mid, ankle, toe, pawQ, inverse) {
 
 function carryPlush(c) {
   const p = c.plush;
-  // Remember the kind per cat, independently of the lifetime of each toy.
-  if (c.lastPlush === p.kind || (!c.favoritePlush && c.needs.sleep >= 0.48)) c.favoritePlush = p.kind;
+  if (c.lastPlush === p.kind || (!c.favoritePlush && c.needs.sleep >= 0.48)) keepPlush(c);
   c.lastPlush = p.kind;
   if (p.napRequested) return napWithPlush(c);
-  if (p.kind === c.favoritePlush) return go(c, choose(c, 0.92, c.dir, 0.48), 'carry');
+  if (p === c.favoritePlush) return go(c, choose(c, 0.92, c.dir, 0.48), 'carry');
   const rivals = cats.filter((o) =>
     o !== c && o.id < residents() && !o.exit && !o.thunder && !o.partner && !o.place &&
     !o.flight && !o.den && !o.reserved && (free(o) && !guardsRest(o) || o.mode === 'roll')
@@ -222,7 +264,8 @@ function ripPlush(c) {
 function plushTick(c, age) {
   const p = c.plush;
   if (c.mode === 'plushPick') {
-    if (p.biteAt === null && age > 0.84 && abs(ang(c.heading - c.dir)) < 0.08) p.biteAt = t;
+    if (p.biteAt === null && !p.falling && age > (p.found ? 0.35 : 0.84) && abs(ang(c.heading - c.dir)) < 0.08)
+      p.biteAt = t;
     if (p.biteAt !== null && t - p.biteAt > 1.56) carryPlush(c);
   } else if (c.mode === 'tug') {
     c.heading = yaw(c.p, c.partner.p);
@@ -245,7 +288,7 @@ function plushGrip(c) {
 function posePlush() {
   for (const c of cats) {
     const p = c.plush;
-    if (!p) continue;
+    if (!p || c.mode === 'plushSearch') continue;
     const root = p.root, age = t - c.since;
     const bite = c.mode === 'plushPick' ? (p.biteAt === null ? -1 : t - p.biteAt) : 2;
     if (bite < 0.63) continue;

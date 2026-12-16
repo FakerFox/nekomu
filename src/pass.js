@@ -17,6 +17,7 @@ const walkingModes = new Set([
   'sprint',
   'chase',
   'carry',
+  'plushSearch',
   'snack',
   'flee',
   'pursue',

@@ -110,11 +110,11 @@ export function checkPlushNap() {
   doAction('sleep');
   check(!rival.partner && !c.partner && !toy.side, 'sleep command left a tug in progress');
   checkHug(c);
-  check(c.favoritePlush === 'bear' && !o.favoritePlush, 'preference leaked to another cat');
+  check(c.favoritePlush === toy && !o.favoritePlush, 'preference leaked to another cat');
   check(toy.vanishAt === Infinity, 'toy expires while asleep');
   c.timer = t - c.since + 0.1;
   until(() => !c.plush);
-  check(toy.falling && toy.vanishAt > t && Number.isFinite(toy.vanishAt), 'toy not released after waking');
+  check(toy.falling && toy.seekAt > t && toy.vanishAt === Infinity, 'favorite lost after waking');
 
   // The other cat lies on the opposite side. A repeated gift should
   // trigger a nap without a sleep command, even with a rival nearby.
@@ -125,9 +125,57 @@ export function checkPlushNap() {
   until(() => o.mode === 'meet');
   doAction('plush', 'bunny');
   until(() => o.mode === 'carry');
-  check(o.favoritePlush === 'bunny' && c.favoritePlush === 'bear', 'repeated gift was not remembered');
+  check(o.favoritePlush === o.plush && c.favoritePlush === toy, 'repeated gift was not remembered');
   checkHug(o);
   const bunny = o.plush;
   doAction('pet');
   check(!o.plush && bunny.falling, 'toy still attached after waking the cat');
+}
+
+export function checkFavoriteSearch() {
+  const c = selected, dt = 1 / 60;
+  cats = [c];
+  requested = 1;
+  seed = 327;
+  const check = (ok, message) => {
+    if (!ok) throw Error(message + ' at ' + t.toFixed(2));
+  };
+  function until(done, seconds = 12) {
+    for (let n = 0; n < seconds * 60 && !done(); n++) {
+      update(dt);
+      pose(c, dt);
+      posePlush();
+    }
+    check(done(), 'timeout in ' + c.mode);
+  }
+  doAction('plush', 'fish');
+  doAction('sleep');
+  until(() => c.mode === 'plushNap' && c.recline > 0.99);
+  const fish = c.favoritePlush;
+  doAction('walk', V(-1.3, 0, -0.45));
+  until(() => range(c.p, fish.root.position) > 1.1);
+  const floor = fish.root.position.clone();
+  act(c, 'wait', 39);
+  until(() => c.mode === 'plushSearch', 41);
+  check(fish.root.visible && fish.root.position.equals(floor), 'lost or moved the favorite');
+  until(() => c.mode === 'plushPick');
+  check(range(c.p, floor) < 0.31 && fish.root.position.equals(floor), 'missed the pickup point');
+  until(() => c.mode === 'carry');
+  check(c.plush === fish && fish.root.position.y > 0.15, 'failed to recover the same fish');
+
+  // A command can interrupt a search. The heart always points back to
+  // the existing toy until a different one takes its place.
+  doAction('walk', V(1.25, 0, -0.7));
+  until(() => range(c.p, fish.root.position) > 0.95);
+  doAction('plush', 'fish');
+  check(c.mode === 'plushSearch' && plushPool.length === 1, 'reselecting made a duplicate');
+  doAction('pet');
+  check(!c.plush && c.favoritePlush === fish && fish.vanishAt === Infinity, 'interruption lost the favorite');
+  doAction('plush', 'fish');
+  until(() => c.mode === 'plushNap');
+  check(c.plush === fish, 'returned with a different toy');
+  doAction('plush', 'bear');
+  doAction('sleep');
+  until(() => c.mode === 'plushNap');
+  check(c.favoritePlush.kind === 'bear' && Number.isFinite(fish.vanishAt), 'old favorite retained forever');
 }

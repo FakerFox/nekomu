@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { bundle } from '../scripts/bundle.mjs';
-import { checkRoom, checkCrowdedPair } from './room.mjs';
+import { checkRoom, checkCrowdedPair, checkCrowdFlow } from './room.mjs';
 import { checkStepJumps } from './jump-steps.mjs';
 import { checkDescent, checkProfiles } from './cats.mjs';
 import { checkWindow } from './window.mjs';
@@ -13,6 +13,7 @@ import { checkSocialAffinity } from './social.mjs';
 export async function checkRestRig(browser) {
   await runScenario(browser, checkStartup);
   await runScenario(browser, checkCrowdedPair);
+  await runScenario(browser, checkCrowdFlow);
   await runScenario(browser, checkRest);
   await runScenario(browser, checkRoom);
   await runScenario(browser, checkStepJumps);

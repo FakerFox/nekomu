@@ -16,6 +16,76 @@ export function checkCrowdedPair() {
   if (!cats[1].flight) throw Error('climber did not take off');
 }
 
+export function checkCrowdFlow() {
+  seed = 101;
+  latest = -1e9;
+  const check = (value, message) => {
+    if (!value) throw Error(message + ' at ' + t.toFixed(2));
+  };
+  count(20);
+  while (cats.length < 20) addCat(false);
+
+  // 1. Twelve cats crossing a tight huddle should disperse without prolonged stalls or deep pile-ups.
+  for (let i = 0; i < 12; i++) {
+    const c = cats[i];
+    disconnect(c);
+    c.place = null;
+    c.flight = null;
+    const a = (i / 12) * TAU;
+    c.p.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+    c.dir = c.heading = a + PI;
+    c.root.rotation.y = c.dir;
+    go(c, V(-Math.cos(a) * 1.2, 0, -Math.sin(a) * 1.2), 'walk');
+  }
+  for (let i = 12; i < cats.length; i++) {
+    const c = cats[i];
+    disconnect(c);
+    c.place = null;
+    c.flight = null;
+    c.p.set(2.0, 0, -1.0 + (i - 12) * 0.35);
+    act(c, 'nap', 60);
+  }
+  const dt = 1 / 60;
+  const streak = new Map();
+  let maxStall = 0;
+  let deepOverlap = 0;
+  for (let f = 0; f < 18 * 60; f++) {
+    update(dt);
+    for (const c of cats) pose(c, dt);
+    for (let i = 0; i < 12; i++) {
+      const c = cats[i];
+      if ((c.overlap || 0) > 0.13) deepOverlap += dt;
+      const moving = walkingModes.has(c.mode) && !c.flight && !c.place;
+      const dist = moving ? range(c.p, c.goal) : 0;
+      const moved = hypot(c.p.x - c.px, c.p.z - c.pz) / dt;
+      const rest = cl((c.curl || 0) + (c.recline || 0) + (c.sit || 0) + (c.stretch || 0) + (c.bend || 0));
+      if (moving && dist > 0.15 && moved < 0.06 && rest < 0.25 && abs(ang(c.heading - c.dir)) < 0.7) {
+        const s = (streak.get(c.id) || 0) + dt;
+        streak.set(c.id, s);
+        if (s > maxStall) maxStall = s;
+      } else {
+        streak.set(c.id, 0);
+      }
+    }
+  }
+  check(maxStall < 1.8, 'prolonged crowd deadlock: ' + maxStall.toFixed(2) + 's');
+  check(deepOverlap < 0.1, 'sustained deep overlap: ' + deepOverlap.toFixed(2) + 's');
+
+  // 2. Autonomous seekBox skips a carton whose entrance is blocked by another cat.
+  for (const d of dens) d.owner = null;
+  for (const c of cats) {
+    disconnect(c);
+    c.place = null;
+    c.flight = null;
+    c.p.set(-2.1, 0, 1.4);
+    act(c, 'wait', 30);
+  }
+  cats[1].p.copy(dens[0].base);
+  cats[0].p.copy(ahead(dens[0].base, dens[0].dir + PI, 0.55));
+  check(seekBox(cats[0]), 'could not pick an alternate carton');
+  check(cats[0].den !== dens[0], 'picked a carton with a blocked entrance');
+}
+
 export function checkRoom() {
   seed = 7;
   const check = (value, message) => {

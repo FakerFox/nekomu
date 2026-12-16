@@ -171,14 +171,32 @@ function clear(q, r, ignore, partner) {
     (o) => o !== ignore && o !== partner && (range(o.p, q) < r || (o.flight && range(o.flight.to, q) < r)),
   );
 }
+function nearestCatDist(q, ignore, partner) {
+  let best = 10;
+  for (let o of cats) {
+    if (o === ignore || o === partner || o.place || tucked(o)) continue;
+    let d = range(o.p, q);
+    if (d < best) best = d;
+    if (o.flight) {
+      let fd = range(o.flight.to, q);
+      if (fd < best) best = fd;
+    }
+  }
+  return best;
+}
 function choose(c, d, a = c.dir, r = 0.35) {
-  let best = null;
+  let best = null,
+    bestDist = -1;
   for (let l of [1, 0.83, 0.65, 0.47])
     for (let da of [0, 0.39, -0.39, 0.83, -0.83, 1.4, -1.4, 2, -2, 2.6, -2.6, PI]) {
       let q = ahead(c.p, a + da, d * l);
       if (valid(q) && steer(c.p, q) === q) {
         if (clear(q, r, c)) return q;
-        best ??= q;
+        let nd = nearestCatDist(q, c);
+        if (nd > bestDist) {
+          bestDist = nd;
+          best = q;
+        }
       }
     }
   return best || V();
@@ -262,6 +280,7 @@ function act(c, mode, seconds = 0) {
   c.since = t;
   c.timer = seconds;
   c.stuck = 0;
+  c.crowdWait = 0;
 }
 function go(c, p, m = 'walk') {
   c.goal.copy(m === 'windowWalk' ? p : within(p.clone()));
@@ -544,6 +563,11 @@ function next(c) {
 function settleDown(c, settled = false) {
   if (!settled && avoidChill(c)) return;
   if (!settled && !isAloof(c) && rand() < 0.34 * catInterest(c) && seekSnuggle(c)) return;
+  if (!settled && !c.snuggleWith && !clear(c.p, 0.34, c)) {
+    const away = c.pushX || c.pushZ ? atan2(c.pushX, c.pushZ) : c.dir + PI;
+    go(c, choose(c, rn(0.75, 1.35), away, 0.44), 'walk');
+    return;
+  }
   if (rand() < rollOdds(c) && clear(c.p, 0.52, c)) act(c, 'roll');
   else if (rand() < 0.24) act(c, 'loaf');
   else act(c, 'nap');
@@ -789,7 +813,10 @@ function tick(c, dt) {
     want = 0,
     drive = false,
     dist = 0,
+    stop = 0,
+    almost = false,
     resting = 0;
+  c.wantMove = false;
   if (tucked(c)) {
     denTick(c);
     return;
@@ -860,7 +887,7 @@ function tick(c, dt) {
     if (m === 'pursue') c.goal.copy(o.p);
     let dest = steer(p, c.goal);
     dist = range(p, c.goal);
-    let stop =
+    stop =
       m === 'snack'
         ? 0.297 * c.size
         : m === 'chase'
@@ -870,11 +897,36 @@ function tick(c, dt) {
             : m === 'meet' || m === 'boxwalk' || m === 'litterwalk' || m === 'windowWalk'
               ? 0
               : 0.025;
-    let almost = dist <= stop + (stop === 0 ? 0.014 : 0.023);
+    almost = dist <= stop + (stop === 0 ? 0.014 : 0.023);
     c.heading = courseYaw(c, dest);
-    if (age > 14 || c.stuck > 1.6) {
+    if (
+      m === 'pursue' &&
+      (!o || o.mode !== 'flee' || age > 8 || (dist < 0.64 && (o.actual || 0) < 0.08 && age > 1.2))
+    ) {
+      cancelPair(c);
+      act(c, 'wait', 0.6);
+    } else if (
+      c.stuck > 0.55 &&
+      (m === 'walk' || m === 'sprint' || m === 'flee') &&
+      !c.flock &&
+      !inReplay(c)
+    ) {
+      const away =
+        c.pushX || c.pushZ
+          ? atan2(c.pushX, c.pushZ)
+          : c.dir + (c.passSign || (c.id % 2 ? 1 : -1)) * 1.15;
+      c.goal.copy(choose(c, rn(0.9, 2.2), away, 0.42));
+      c.goal.y = 0;
+      c.stuck = 0;
+      c.heading = courseYaw(c, steer(p, c.goal));
+    } else if (age > 14 || c.stuck > 1.45) {
       disconnect(c);
-      act(c, 'wait', 0.55);
+      if ((c.overlap || 0) > 0.03 && !inReplay(c)) {
+        const away = c.pushX || c.pushZ ? atan2(c.pushX, c.pushZ) : c.dir + PI;
+        go(c, choose(c, rn(0.6, 1.15), away, 0.42), 'walk');
+      } else {
+        act(c, 'wait', 0.55);
+      }
     } else if (m === 'meet' && c.social === 'tease') {
       // The visitor's muzzle can meet the body before its feet reach q.
       if (dist < 0.043) {
@@ -1008,9 +1060,42 @@ function tick(c, dt) {
     else if (m === 'wait' && !c.place && rand() < 0.08) startStare(c);
     else next(c);
   }
+  if (
+    ['wait', 'sit', 'sniff'].includes(c.mode) &&
+    !c.partner &&
+    !c.snuggleWith &&
+    !c.flock &&
+    !c.place &&
+    !c.flight &&
+    !c.exit &&
+    !guardsRest(c) &&
+    !inReplay(c) &&
+    autonomousAllowed(c)
+  ) {
+    if ((c.overlap || 0) > 0.035) {
+      c.crowdWait = (c.crowdWait || 0) + dt;
+      if (c.crowdWait > 0.4) {
+        const away = c.pushX || c.pushZ ? atan2(c.pushX, c.pushZ) : c.dir + PI;
+        go(c, choose(c, rn(0.65, 1.25), away, 0.42), 'walk');
+        return;
+      }
+    } else {
+      c.crowdWait = max(0, (c.crowdWait || 0) - dt);
+    }
+  }
   if (c.mode === 'eat') c.heading = yaw(p, food.position);
   if ((c.mode === 'pet' && !overview) || (c.mode === 'greet' && c === selected && !overview && t > 4.8))
     c.heading = camAngle;
+  const bodyRest = cl((c.curl || 0) + (c.recline || 0) + (c.sit || 0) + (c.stretch || 0) + (c.bend || 0));
+  c.wantMove =
+    drive &&
+    !almost &&
+    !c.flight &&
+    !c.place &&
+    c.mode !== 'manual' &&
+    c.mode !== 'doorwalk' &&
+    bodyRest < 0.25 &&
+    abs(ang(c.heading - c.dir)) < 0.72;
   if (drive && !c.flight) {
     let crowd = min(c.plus, c.minus);
     want *= c.give * (1 - 0.68 * sm(0.034, 0.145, crowd));
@@ -1086,7 +1171,8 @@ function stepGroup(dt) {
         : min(a.speed, hypot(a.p.x - a.px, a.p.z - a.pz) / dt);
     a.actual = damp(a.actual, speed, 19, dt);
     strideTick(a, dt, speed);
-    if (a.speed > 0.18 && speed < 0.07) a.stuck += dt;
+    if ((a.speed > 0.18 || a.wantMove || ((a.overlap || 0) > 0.045 && walkingModes.has(a.mode))) && speed < 0.07)
+      a.stuck += dt * ((a.overlap || 0) > 0.035 ? 1.8 : 1);
     else a.stuck = max(0, a.stuck - dt * 0.38);
   }
 }

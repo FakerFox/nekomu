@@ -10,7 +10,7 @@ function residents() {
   return min(requested, cats.length - (passenger ? 1 : 0));
 }
 function count(n) {
-  requested = Math.round(cl(n, 1, 20));
+  requested = Math.round(cl(n, 1, MAX_CATS));
   // Cancel approaches immediately, even when paused. A cat already
   // crossing the threshold will finish before the next change.
   for (const c of cats) {
@@ -23,7 +23,7 @@ function count(n) {
   $('amount').value = requested;
   $('number').textContent = requested + '匹';
   $('minus').disabled = requested <= 1;
-  $('plus').disabled = requested === 20;
+  $('plus').disabled = requested === MAX_CATS;
   still = 0;
   status();
 }
@@ -38,7 +38,9 @@ function startPassage(c, entering) {
 }
 function crossDoor(c, dt) {
   const entering = c.mode === 'enter';
-  const pace = entering ? 0.86 * c.nature : cl(c.exit.pace, 0.64, 1.12);
+  const gap = entering ? max(0, requested - cats.length) : max(0, cats.length - requested);
+  const boost = gap > 5 ? mix(1, entering ? 2.8 : 2.3, sm(5, 30, gap)) : 1;
+  const pace = (entering ? 0.86 * c.nature : cl(c.exit.pace, 0.64, 1.12)) * boost;
   c.speed = damp(c.speed, pace, 9, dt);
   const bend = sm(-2.92, landing.x, c.p.x);
   c.p.x += (entering ? 1 : -1) * c.speed * dt;
@@ -56,7 +58,8 @@ function finishPassage(c) {
     c.root.visible = false;
     c.exit = null;
   } else {
-    go(c, choose(c, rn(1.25, 3.4), rn(0.53, 1.49)), c.habit === lively ? 'sprint' : 'walk');
+    const hurry = requested - cats.length > 5;
+    go(c, choose(c, rn(hurry ? 1.8 : 1.25, 3.4), rn(0.53, 1.49)), hurry || c.habit === lively ? 'sprint' : 'walk');
   }
 }
 function prepareExit(c) {
@@ -67,10 +70,11 @@ function prepareExit(c) {
   const waking = c.mode === 'nap' || c.mode === 'roll' || c.mode === 'plushNap';
   disconnect(c);
   if (c.place) return drop(c);
+  const crowdExit = cats.length - requested > 5;
   const mood = rand();
-  const rush = !waking && mood < (c.habit === lively ? 0.82 : 0.26);
+  const rush = crowdExit || (!waking && mood < (c.habit === lively ? 0.82 : 0.26));
   const pace = rush ? 1.74 : c.habit.linger ? 0.55 : 0.82;
-  const delay = waking ? rn(1.3, 2.4) : rush ? 0 : rn(0.25, 1.1);
+  const delay = crowdExit ? (waking ? rn(0.3, 0.65) : 0) : waking ? rn(1.3, 2.4) : rush ? 0 : rn(0.25, 1.1);
   c.exit = { pace: pace * c.nature, ready: t + delay, position: -1 };
   act(c, waking ? 'stretch' : mood > 0.62 ? 'sniff' : 'wait', delay + 0.1);
 }

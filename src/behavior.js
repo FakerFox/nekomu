@@ -526,7 +526,7 @@ function addCat(entering) {
     } else if (id && id !== 4) {
       for (let i = 0; i < 70; i++) {
         q = randomPoint();
-        if (clear(q, i < 38 ? 0.65 : 0.48, c)) break;
+        if (clear(q, i < 38 ? 0.65 : i < 56 ? 0.48 : 0.34, c)) break;
       }
     }
     c.p.copy(q);

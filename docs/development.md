@@ -23,7 +23,7 @@
 | [src/scene.js](../src/scene.js)、[src/room.js](../src/room.js) | WebGL 2 レンダラー、照明、部屋と家具のジオメトリ生成 |
 | [src/face.js](../src/face.js)、[src/shape.js](../src/shape.js)、[src/skin.js](../src/skin.js) | 顔（連続面の黒目と虹彩、口元、ひげ）、体形と骨格ボーン、毛色模様とガードヘア（`fuzz`） |
 | [src/furfx.js](../src/furfx.js)、[src/shed.js](../src/shed.js) | なでたときの毛並みのたわみ・寝癖の頂点シェーダー変形、舞い散る抜け毛パーティクル |
-| [src/cats.js](../src/cats.js) | 20匹の名前、性別、利き手、毛色、性格ごとの行動傾向と他猫への関心度 |
+| [src/cats.js](../src/cats.js) | 100匹の名前、性別、利き手、毛色、性格ごとの行動傾向と他猫への関心度 |
 | [src/travel.js](../src/travel.js)、[src/jump.js](../src/jump.js)、[src/pose.js](../src/pose.js) | 四肢の接地保持と踏み替え、低い縁のまたぎ、跳躍・昇降軌道、全身の関節姿勢と後肢計算 |
 | [src/rest.js](../src/rest.js)、[src/gaze.js](../src/gaze.js) | 聞き耳・寝返り・尻尾・香箱座り・片寄せ、視線追従・細い目・虚空凝視・フレーメン反応 |
 | [src/needs.js](../src/needs.js)、[src/social.js](../src/social.js)、[src/behavior.js](../src/behavior.js) | 内部欲求（空腹・甘え・遊び・眠気・好奇心・高所／狭所）、対人／対猫の態度切り替え・相性・群がり、行動選択と状態遷移 |
@@ -60,7 +60,7 @@
 | [test/rest-rig.mjs](../test/rest-rig.mjs) | 起動時の抜け毛描画、全瞳孔幅・視線方向での虹彩メッシュの表裏（外積検査）、耳毛の左右耳ボーン（`40` / `41`）へのスキニング、聞き耳・寝返り・尾の関節動作、休息中の猫への威嚇と前足でのあしらい |
 | [test/room.mjs](../test/room.mjs) | 部屋の家具・移動経路、壁際でのペア行動、混雑時のすれ違いとデッドロック回復 |
 | [test/jump-steps.mjs](../test/jump-steps.mjs) | 急角度の棚ジャンプ、低いベッド縁のまたぎ移動 |
-| [test/cats.mjs](../test/cats.mjs) | 壁の階段・猫タワーの一段ずつの降下と迂回、20匹のプロフィール設定 |
+| [test/cats.mjs](../test/cats.mjs) | 壁の階段・猫タワーの一段ずつの降下と迂回、100匹のプロフィール設定 |
 | [test/window.mjs](../test/window.mjs)、[test/climate.mjs](../test/climate.mjs) | 2026年12月の月相照合、日なた／日陰判定と日向ぼっこ、寒さによる場所選び、窓辺での小鳥・雨粒追従 |
 | [test/reactions.mjs](../test/reactions.mjs) | なでる手に対するまぶた・顔の傾き・片前足反応、稲光と雷鳴での反応分岐、うずくまり姿勢での肘の床面貫通防止 |
 | [test/social.mjs](../test/social.mjs) | 猫同士の相性（仲良しの寄り添い・相性の悪い相手の牽制・孤高タイプの独立性） |

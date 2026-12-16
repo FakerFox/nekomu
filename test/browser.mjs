@@ -261,6 +261,9 @@ try {
   await page.click('#clockNow');
   assert.match(await page.innerText('#clockText'), /^\d+:\d\d（いま）$/);
   await page.click('#outside summary');
+  await page.locator('#amount').press('End');
+  assert.equal(await page.innerText('#number'), '100匹');
+  assert.ok(await page.isDisabled('#plus'));
   assert.match(await page.getAttribute('.glass.notesLink', 'href'), /github\.io\/nekomu\/notes\/$/);
 
   const notebook = new URL('../dist/site/notes/index.html', import.meta.url);

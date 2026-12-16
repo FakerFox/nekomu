@@ -67,7 +67,7 @@ export function checkProfiles() {
   const check = (ok, message) => {
     if (!ok) throw Error(message);
   };
-  check(profiles.length === 20 && new Set(profiles.map((p) => p.name)).size === 20, 'missing cat');
+  check(profiles.length === 100 && new Set(profiles.map((p) => p.name)).size === 100, 'missing cat');
   for (const c of profiles) {
     check(['オス', 'メス'].includes(c.sex) && c.habit.steps > 0 && c.habit.steps < 1, 'missing profile for ' + c.name);
     check([-1, 0, 1].includes(c.pawBias), 'invalid paw preference');

@@ -466,8 +466,9 @@ input {
 #number {
   font-weight: 700;
   font-size: 14px;
-  min-width: 34px;
+  min-width: 44px;
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 #traffic {
@@ -1253,7 +1254,7 @@ aside {
   }
   #number {
     font-size: 12px;
-    min-width: 26px;
+    min-width: 34px;
   }
   aside {
     right: 8px;

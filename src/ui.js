@@ -537,11 +537,14 @@ function view(dt) {
   if (wallSteps.some((step) => !available(step))) wallShelves.visible = true;
   if ((overview && safeAngle > 0.6) || shelfSpots.some((spot) => !available(spot)) || shelfProps.some((p) => p.state === 'repair'))
     shelfSpots[0].shelf.visible = true;
+  const crowd = cats.length > 20;
+  let hairBudget = crowd ? 3 : Infinity;
   for (let a of cats) {
     let d = camera.position.distanceTo(a.p);
-    let fine = d < 1.68 || (a === c && d < 3.55) || (a === c.partner && d < 3.55);
+    let fine = d < (crowd ? 1.35 : 1.68) || (a === c && d < 3.55) || (a === c.partner && d < 3.55);
     a.model.geometry = fine ? modelHigh : modelLow;
-    a.hair.visible = fine && (a === c || d < 1.29);
+    const wantHair = fine && (a === c || d < 1.29);
+    a.hair.visible = wantHair && (a === c || hairBudget-- > 0);
     let h =
       a.flight?.ready && !a.flight.step
         ? (a.p.y - (a.mode === 'land' ? a.flight.to.y : a.flight.from.y)) / a.size

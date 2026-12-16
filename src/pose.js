@@ -59,6 +59,81 @@ function spiral(z, x = 0, y = 0.086) {
   let theta = z / 0.108;
   return V(0.052 + (0.108 - x) * -cos(theta), y, (0.108 - x) * sin(theta));
 }
+// Three-stage stretch combo: front bow -> arched back -> wide yawn.
+function stretchFrame(c, age, dt) {
+  const active = c.mode === 'stretch';
+  if (!active && (c.stretch || 0) < 0.001) {
+    c.stretch = c.stretchFront = c.stretchArch = c.stretchYawn = c.stretchCurl = 0;
+    return null;
+  }
+  const u = active ? cl(age / max(c.timer || 4.8, 0.8)) : 0;
+  const front = (c.stretchFront = damp(
+    c.stretchFront || 0,
+    active ? sm(0, 0.14, u) * sm(0.45, 0.3, u) : 0,
+    9,
+    dt,
+  ));
+  const arch = (c.stretchArch = damp(
+    c.stretchArch || 0,
+    active ? sm(0.34, 0.49, u) * sm(0.73, 0.59, u) : 0,
+    9,
+    dt,
+  ));
+  const yawn = (c.stretchYawn = damp(
+    c.stretchYawn || 0,
+    active ? sm(0.64, 0.76, u) * sm(0.98, 0.85, u) : 0,
+    10,
+    dt,
+  ));
+  const curl = (c.stretchCurl = damp(
+    c.stretchCurl || 0,
+    active ? sm(0.7, 0.81, u) * sm(0.94, 0.84, u) : 0,
+    11,
+    dt,
+  ));
+  const weight = (c.stretch = cl(front + arch + yawn));
+  if (!active && weight < 0.001) {
+    c.stretch = c.stretchFront = c.stretchArch = c.stretchYawn = c.stretchCurl = 0;
+    return null;
+  }
+  return {
+    front,
+    arch,
+    yawn,
+    curl,
+    weight,
+    body: cl(front + arch),
+    closed: max(0.68 * front, 0.78 * arch, 0.92 * yawn),
+    earBack: 0.14 * yawn,
+    earOut: 0.08 * front + 0.12 * arch + 0.34 * yawn,
+    spineCurve: 0.34 * arch - 0.12 * front,
+  };
+}
+function stretchTongue(st, lickAmount) {
+  const yawn = st?.yawn || 0;
+  if (yawn < 0.001) {
+    return {
+      pos: V(0, -0.038 - 0.008 * lickAmount, 0.066 + 0.009 * lickAmount),
+      rot: rot(0.52),
+      scale: V(1, 1, 1).multiplyScalar(0.0001 + lickAmount),
+    };
+  }
+  const amount = max(lickAmount, yawn);
+  return {
+    pos: V(0, -0.038 - 0.013 * yawn, 0.068 + 0.015 * yawn),
+    rot: rot(0.58 + 0.35 * yawn - 0.68 * st.curl),
+    scale: V(1 + 0.22 * yawn, 1 + 0.48 * yawn, 1 + 0.42 * yawn).multiplyScalar(0.0001 + amount),
+  };
+}
+function stretchTail(st, angle, yaw, tm, f) {
+  const lift = cl(st.front + 0.85 * st.arch);
+  const archAngle = mix(0.95 + 0.62 * sin(2.7 * f), 1.12 + 0.56 * sin(2.5 * f), cl(st.front / max(lift, 0.001)));
+  const quiver = 0.06 * st.front * sin(tm * 9 - f * 4) * f;
+  return {
+    angle: mix(angle, archAngle + quiver, lift),
+    yaw: mix(yaw, 0.16 * sin(tm * 2.4 - 2.6 * f), lift * 0.75),
+  };
+}
 function pose(c, dt) {
   let { m, mode, phase, turn, flight: j } = c,
     age = t - c.since,
@@ -82,11 +157,13 @@ function pose(c, dt) {
   const wake = guard ? guard.wake : restPulse(visit, 0.31, 0.61, 0.96, 1.39);
   const swat = sm(0.53, 0.78, visit) * sm(1.09, 0.81, visit);
   const rest = restFrame(c, age, dt, wake);
-  let stretch = fade(
-    'stretch',
-    mode === 'stretch' ? sm(0, 0.78, age) * sm(c.timer, c.timer - 0.75, age) : 0,
-    9,
-  );
+  const lounge = loungeFrame(c, age, dt);
+  const st = stretchFrame(c, age, dt);
+  const stretch = st?.weight || 0,
+    stretchFront = st?.front || 0,
+    stretchArch = st?.arch || 0,
+    stretchYawn = st?.yawn || 0,
+    stretchBody = st?.body || 0;
   // Seat the cat and transfer its weight before freeing a paw. Keep the last
   // stroke time during an interruption so returning to the floor is continuous.
   if (mode === 'wash' || mode === 'scratch') c.careTime = age;
@@ -137,7 +214,7 @@ function pose(c, dt) {
   let bob =
     (0.0039 * frontBeat * (1 - sprint) + sprint * (0.014 * sin(cyc - 0.62) - 0.012 * cos(2 * cyc - 0.37))) *
     stride;
-  let breath = sin(tm * (sleep || rest ? 2.14 : 3.68)) * 0.0021,
+  let breath = sin(tm * (sleep || rest || lounge ? 2.14 : 3.68)) * 0.0021,
     spineRun = cos(cyc - 1.94) * sprint * stride;
   let passing = cl(max(abs(c.side), abs(c.lane)) / 0.045);
   let drive = 0.011 * (1 - 0.59 * passing) * stride * sin(cyc + 1.26);
@@ -153,9 +230,11 @@ function pose(c, dt) {
       0.065 * aim -
       0.094 * charge -
       0.048 * land +
-      0.012 * stretch +
+      0.036 * stretchFront +
+      0.024 * stretchArch -
+      0.006 * stretchYawn +
       0.019 * push,
-    -0.129 - 0.023 * sit - 0.021 * spineRun,
+    -0.129 - 0.023 * sit - 0.021 * spineRun - 0.018 * stretchFront + 0.016 * stretchArch,
   );
   let chest = V(
     drive * 0.52,
@@ -165,14 +244,16 @@ function pose(c, dt) {
       bob -
       0.083 * eat -
       0.12 * curl -
-      0.128 * stretch -
+      0.132 * stretchFront +
+      0.02 * stretchArch +
+      0.008 * stretchYawn -
       0.112 * aim -
       0.102 * charge -
       0.101 * land +
       0.017 * duel +
       0.039 * recoil -
       0.011 * slap,
-    0.115 - 0.064 * sit + 0.023 * spineRun + 0.004 * eat + 0.007 * stretch,
+    0.115 - 0.064 * sit + 0.023 * spineRun + 0.004 * eat + 0.014 * stretchFront - 0.036 * stretchArch,
   );
   rear.y += walkLoad * (0.0046 * pelvisBeat - 0.0039 * frontBeat);
   chest.y += 0.004 * walkLoad;
@@ -220,7 +301,8 @@ function pose(c, dt) {
     0.023 * boxTilt +
     0.024 * sit +
     0.013 * charge -
-    0.012 * stretch -
+    0.018 * stretchFront +
+    0.056 * stretchArch -
     0.025 * spineRun;
   waist.x -= (c.hipX + c.shoulderX) * 0.39 * sideWeight;
   waist.x -= 0.056 * bend + 0.01 * hand * scratch;
@@ -249,6 +331,11 @@ function pose(c, dt) {
       0.039 * sin(cyc + i * 1.8) * stride -
       0.115 * tor * motion +
       hand * (0.18 * scratch + 0.048 * wash);
+    let spinePitch =
+      (lean + 0.11 * (i - 1) * (-spineRun + 0.9 * sit) + (i - 1) * (st?.spineCurve || 0)) *
+      (1 - curl) *
+      (1 - (rest?.body ?? 0));
+    if (lounge) ({ pitch: spinePitch, yaw, roll } = loungeSpine(lounge, i, p, spinePitch, yaw, roll));
     if (rest) {
       reclineSpine(rest, i, p);
       roll = roll * (1 - rest.body) + rest.angle[i];
@@ -258,18 +345,37 @@ function pose(c, dt) {
       m[i],
       V(0, y, z),
       p,
-      rot(
-        (lean + 0.11 * (i - 1) * (-spineRun + 0.9 * sit)) * (1 - curl) * (1 - (rest?.body ?? 0)),
-        yaw,
-        roll,
-      ),
+      rot(spinePitch, yaw, roll),
       V(
-        1 - 0.044 * passing * sideWeight + breath * 2.8 + curl * 0.08 + plump * (i === 1 ? 0.39 : 0.22),
-        1 + breath * 2.3 - 0.06 * curl + plump * (i === 1 ? 0.31 : 0.17),
+        1 -
+          0.044 * passing * sideWeight +
+          breath * 2.8 +
+          0.045 * stretchYawn +
+          curl * 0.08 +
+          plump * (i === 1 ? 0.39 : 0.22),
+        1 + breath * 2.3 + 0.045 * stretchYawn - 0.06 * curl + plump * (i === 1 ? 0.31 : 0.17),
         1 + 0.075 * spineRun,
       ),
     );
   }
+  const gx = gazeFrame(c, age, dt, {
+    sleep,
+    rest,
+    action,
+    D,
+    J,
+    curl,
+    aim,
+    duel,
+    stretch,
+    wash,
+    scratch,
+    groom,
+    receive,
+    eat,
+    pet,
+    tailShow,
+  });
   let gaze = mode === 'greet' || mode === 'pet',
     watch = stalking || mode === 'chase' || mode === 'bat' || mode === 'snack';
   let goalYaw = gaze
@@ -283,26 +389,30 @@ function pose(c, dt) {
   if (mode === 'peek') goalYaw = 0.1 * sin(age * 4);
   if (action || D) goalYaw = action?.gaze ?? 0;
   goalYaw = mix(goalYaw, 0.12 + 0.29 * sm(1.35, 2.63, age) * sm(4.7, 3.5, age), tailShow);
+  if (gx.yawWeight > 0.001) goalYaw = mix(goalYaw, gx.yaw, gx.yawWeight);
+  goalYaw += gx.yawOffset;
   let look = fade(
     'look',
-    goalYaw * (1 - cl(curl + aim + duel + stretch + wash + scratch + groom + receive + eat * 0.75)),
-    8 + 10 * lead,
+    goalYaw * (1 - cl(curl + aim + duel + stretch + wash + scratch + groom + receive + eat * 0.75 + gx.flehmen * 0.85)),
+    8 + 10 * lead + gx.yawRate,
   );
-  let pitch = fade(
-    'pitch',
+  let goalPitch =
     (action?.pitch ??
       (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2))
         : mode === 'peek' ? -0.16 : watch ? 0.36 : 0.04 + 0.06 * sin(tm * 2.15))) +
-      0.66 * eat -
-      0.25 * pet +
-      0.12 * stretch +
-      0.39 * groom +
-      0.26 * receive -
-      0.28 * aim +
-      0.16 * duel -
-      0.45 * recoil,
-    9,
-  );
+    0.66 * eat -
+    0.25 * pet +
+    0.1 * stretchFront +
+    0.26 * stretchArch -
+    0.36 * stretchYawn +
+    0.39 * groom +
+    0.26 * receive -
+    0.28 * aim +
+    0.16 * duel -
+    0.45 * recoil;
+  if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
+  goalPitch += gx.pitchOffset;
+  let pitch = fade('pitch', goalPitch, 9 + gx.pitchRate);
   let hx = sin(tm * 1.72) * (mode === 'sniff' ? 0.026 : 0.003) + 0.032 * look + 0.022 * receive;
   let hp = chest
     .clone()
@@ -313,7 +423,9 @@ function pose(c, dt) {
           0.021 * motion +
           0.022 * sit -
           0.083 * eat -
-          0.034 * stretch -
+          0.022 * stretchFront -
+          0.016 * stretchArch +
+          0.022 * stretchYawn -
           0.038 * aim -
           0.025 * charge +
           0.016 * pet -
@@ -324,7 +436,9 @@ function pose(c, dt) {
           0.008 * leap,
         0.098 +
           0.039 * motion +
-          0.025 * stretch +
+          0.032 * stretchFront -
+          0.022 * stretchArch +
+          0.012 * stretchYawn +
           0.03 * aim +
           0.033 * eat -
           0.016 * sit +
@@ -389,6 +503,7 @@ function pose(c, dt) {
   const nuzzle = fade('nuzzle', action?.cheek || 0, 12);
   hp.x -= 0.022 * nuzzle;
   hp.y += 0.009 * nuzzle;
+  hp.add(gx.headOffset);
   look = look * (1 - 0.67 * cl(abs(turnArc) * 6)) + 0.43 * turnArc;
   let headQ = rot(
     mix(
@@ -398,13 +513,16 @@ function pose(c, dt) {
     ),
     mix(look + washYaw * wash - hand * 0.37 * scratch - 0.31 * receive, 2.79, curl),
     0.32 * (action?.tilt || 0) +
-      0.04 * sin(1.6 * tm) * (1 - wash) +
+      0.04 * sin(1.6 * tm) * (1 - wash) * (1 - max(gx.stare, gx.flehmen)) +
       0.22 * pet * sin(4.3 * tm) +
+      0.08 * stretchYawn * (c.id % 2 ? -1 : 1) +
       washRoll * wash +
       hand * (0.51 + 0.047 * stroke) * scratch -
       0.32 * receive +
-      0.24 * curl,
+      0.24 * curl +
+      gx.headRoll,
   );
+  if (lounge) loungeHead(lounge, chest, hp, headQ, look);
   if (rest) restHead(rest, chest, hp, headQ);
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
   c.head.copy(hp);
@@ -422,26 +540,34 @@ function pose(c, dt) {
   let closed = max(
     tailShow * 0.87 * sm(1, 1.46, age) * sm(2.19, 1.72, age),
     nuzzle * 0.96,
-    sm(0.158, 0.024, abs(c.blink - t - 0.19)),
+    sm(0.158, 0.024, abs(c.blink - t - 0.19)) * gx.blinkScale,
     pet * 0.96,
     curl * (1 - 0.86 * wake),
     eat * 0.56,
-    stretch * 0.81,
+    st?.closed || 0,
     wash * 0.69,
     scratch * 0.85,
     rest?.closed || 0,
+    lounge?.closed || 0,
+    gx.closed,
   );
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
       p = ears[i].position;
-    const quiet = 1 - max(rest?.body || 0, 0.8 * tailShow);
+    const quiet = 1 - max(rest?.body || 0, 0.8 * tailShow, gx.earQuiet);
     const focus = guard ? -0.31 * wake : rest?.focus[i] || 0;
     const earQ = rot(
-      -duel * 0.77 - 0.23 * nuzzle - 0.17 * abs(focus),
-      -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * duel) + focus,
+      -duel * 0.77 - 0.23 * nuzzle - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX,
+      -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * duel) + focus + gx.earY[i],
       -s *
-        (0.085 + 0.21 * curl + 0.19 * pet + 0.94 * duel + quiet * 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
-        0.14 * focus,
+        (0.085 +
+          0.21 * curl +
+          0.19 * pet +
+          0.94 * duel +
+          (st?.earOut || 0) +
+          quiet * 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
+        0.14 * focus +
+        gx.earZ[i],
     );
     if (rest) restEar(i, m[39], earQ);
     pivot(m[40 + i], p, p, earQ).premultiply(m[39]);
@@ -450,21 +576,32 @@ function pose(c, dt) {
       m[42 + i],
       p,
       p.clone().add(V(0, 0, -0.015 * sm(0.71, 0.88, closed))),
-      rot(),
+      rot(gx.eyePitch, gx.eyeYaw, 0),
       V(1, max(0.002, 1 - closed * 1.12), 1),
     ).premultiply(m[39]);
-    pivot(m[44 + i], p, p, rot(), V(1, 1, 1).multiplyScalar(cl((closed - 0.71) * 5, 0.00001, 1))).premultiply(
+    const lidScale = max(cl((closed - 0.71) * 5, 0.00001, 1), gx.lidSquint * 0.85);
+    const lidLift = 0.0032 * gx.lidSquint * (1 - sm(0.68, 0.85, closed));
+    pivot(m[44 + i], p, p.clone().add(V(0, lidLift, 0)), rot(), V(1, 1, 1).multiplyScalar(lidScale)).premultiply(
       m[39],
     );
   }
   let lickAmount = cl((wash + groom) * sm(0.09, 0.86, lick) + eat * 0.35);
-  pivot(
-    m[46],
-    tongue.position,
-    V(0, -0.038 - 0.008 * lickAmount, 0.066 + 0.009 * lickAmount),
-    rot(0.52),
-    V(1, 1, 1).multiplyScalar(0.0001 + lickAmount),
-  ).premultiply(m[39]);
+  const flehmenMouth = gx.flehmen * 0.42;
+  if ((st?.yawn || 0) > 0.001) {
+    const mouth = stretchTongue(st, lickAmount);
+    pivot(m[46], tongue.position, mouth.pos, mouth.rot, mouth.scale).premultiply(m[39]);
+  } else if (flehmenMouth > lickAmount) {
+    pivot(
+      m[46],
+      tongue.position,
+      V(0, -0.036 - 0.002 * gx.flehmen, 0.068 + 0.003 * gx.flehmen),
+      rot(0.24),
+      V(1.05, 0.72, 0.85).multiplyScalar(0.0001 + flehmenMouth),
+    ).premultiply(m[39]);
+  } else {
+    const mouth = stretchTongue(st, lickAmount);
+    pivot(m[46], tongue.position, mouth.pos, mouth.rot, mouth.scale).premultiply(m[39]);
+  }
   // Four beats at a walk, paired extension and suspension at a gallop.
   for (let l = 0; l < 4; l++) {
     let front = l < 2,
@@ -479,11 +616,15 @@ function pose(c, dt) {
     let g = c.ground[l],
       foot = g.p.clone();
     if (run) foot.lerp(run.p, sprint);
-    foot.x += s * (front ? -0.008 : 0.018) * sit + s * 0.017 * duel;
+    foot.x +=
+      s * (front ? -0.008 : 0.018) * sit +
+      s * 0.017 * duel +
+      s * (front ? 0.006 * stretchFront - 0.004 * stretchArch : 0);
 
     foot.z +=
       (front ? -0.043 : 0.087) * sit +
-      (front ? 0.144 : -0.018) * stretch +
+      (front ? 0.155 : -0.022) * stretchFront +
+      (front ? -0.052 : 0.024) * stretchArch +
       (front ? 0.05 : 0.043) * aim +
       (front ? 0.057 : 0.053) * charge +
       (front ? 0.026 : 0.053) * land;
@@ -511,7 +652,10 @@ function pose(c, dt) {
     }
     mixVec(foot, spiral(front ? 0.147 : -0.023, s * 0.039 + 0.012, 0.002), curl);
     let pawPitch =
-      mix(g.roll, run?.roll || 0, sprint) + 0.21 * leap - 0.17 * stretch * +front - 0.45 * slap * (hit > 0);
+      mix(g.roll, run?.roll || 0, sprint) +
+      0.21 * leap +
+      (-0.2 * stretchFront + 0.06 * stretchArch) * +front -
+      0.45 * slap * (hit > 0);
     if (ledge) pawPitch = ledge.roll;
     if (striking) pawPitch = 0.81 * action.curl + (action.kind === 'poke' ? 0.35 : -0.13) * slap;
     if (J) pawPitch = mix(pawPitch, jumpLeg.roll, jump);
@@ -564,7 +708,7 @@ function pose(c, dt) {
     if (front) {
       step = mix(cl(toe.z - 0.12, -0.12, 0.12), step, sprint);
       lift = mix(hump(g.swing), lift, sprint);
-      root.y += 0.011 * lift - 0.003 * stride - 0.012 * stretch;
+      root.y += 0.011 * lift - 0.003 * stride - 0.012 * stretchFront;
       root.z += step * 0.26 + 0.019 * reach + 0.024 * hit;
       let scap = V(s * 0.042, 0.257, 0.083),
         movingScap = scap.clone().applyMatrix4(m[2]);
@@ -577,13 +721,13 @@ function pose(c, dt) {
     if (front) {
       ankle = toe
         .clone()
-        .add(V(0, 0.028, -0.008 - 0.021 * lift - 0.023 * stretch - 0.023 * hit).applyQuaternion(pawQ));
+        .add(V(0, 0.028, -0.008 - 0.021 * lift - 0.024 * stretchFront - 0.023 * hit).applyQuaternion(pawQ));
       mid = joint(root, ankle, 0.102, 0.091, -1, s);
       mid.lerp(
         V()
           .lerpVectors(root, ankle, 0.51)
           .add(V(s * 0.018, -0.004, -0.03)),
-        cl(curl + stretch + aim + charge + eat * 0.92 + hit),
+        cl(curl + stretchFront + aim + charge + eat * 0.92 + hit),
       );
     }
     if (run && front) {
@@ -613,7 +757,7 @@ function pose(c, dt) {
     let procedural =
       1 -
       cl(
-        sprint + curl + sit + aim + stretch + eat + duel + bat + curiousPose +
+        sprint + curl + sit + aim + stretchBody + eat + duel + bat + curiousPose +
           (action?.kind === 'edge' && striking ? raise : 0) + ((j && !j.step) || D ? 1 : 0),
       );
     root.lerp(walkRoot, procedural);
@@ -651,6 +795,7 @@ function pose(c, dt) {
     }
     if (rest) restLeg(rest, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat);
     else {
+      if (lounge) loungeLeg(lounge, m, front, s, root, mid, ankle, toe, pawQ);
       segment(m[b], ref[0], ref[1], root, mid);
       segment(m[b + 1], ref[1], ref[2], mid, ankle, 1 + 0.09 * scratching);
       segment(m[b + 2], ref[2], ref[3], ankle, toe, 1 + 0.08 * scratching);
@@ -668,7 +813,7 @@ function pose(c, dt) {
   }
   let base = V(0, 0.019 + 0.221, -0.176).applyMatrix4(m[0]),
     trail = fade('trail', tor, 3.7),
-    low = cl(curl + sit + aim + 0.6 * stretch);
+    low = cl(curl + sit + aim);
   let tailLift = fade('tailLift', c.warnTail || 0, 9) * sideWeight * motion * (1 - sprint);
   const pleased = max(pet, nuzzle, tailShow) * (1 - cl(motion + jump + curl + sit + aim));
   for (let k = 0; k <= 16; k++) {
@@ -695,8 +840,11 @@ function pose(c, dt) {
     yaw = mix(yaw, 1.6 + 2.93 * f, curl);
     if (j?.slip) yaw += Math.sign(j.turn) * 1.17 * leap * (1 - 0.55 * f);
     if (c === passenger) angle = mix(angle, -0.36 + 0.28 * f, sm(-2.3, -2.93, c.p.x));
-    if (rest || pleased > 0.001) {
-      ({ angle, yaw } = relaxedTail(rest, pleased, angle, yaw, tm, f));
+    if (rest || lounge || pleased > 0.001) {
+      ({ angle, yaw } = relaxedTail(rest, pleased, angle, yaw, tm, f, lounge));
+    }
+    if (st && st.body > 0.001) {
+      ({ angle, yaw } = stretchTail(st, angle, yaw, tm, f));
     }
     let q = rot(angle, -yaw, 0);
     if (k) base.add(V(0, 0, -0.35 / 16).applyQuaternion(q));
@@ -713,5 +861,5 @@ function pose(c, dt) {
     c.head.applyMatrix4(righting);
   }
   c.shadow.position.x = rest ? waist.x * rest.down : 0;
-  c.shadow.material.opacity = 0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0);
+  c.shadow.material.opacity = 0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0) + 0.14 * (lounge?.weight || 0);
 }

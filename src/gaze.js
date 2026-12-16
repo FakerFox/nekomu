@@ -1,0 +1,412 @@
+// Cat-like gaze and facial expressions: crossing-target lock-on, boredom squint,
+// sudden void staring (`stare`), and flehmen response (`flehmen`).
+function gazeState(c) {
+  return (
+    c.gazeState ||
+    (c.gazeState = {
+      targetKey: null,
+      lockUntil: 0,
+      lockPoint: V(),
+      lockStrength: 0,
+      stimKey: null,
+      sameSince: t,
+      boredom: 0,
+      avertSign: c.id % 2 ? 1 : -1,
+      starePoint: null,
+      eyeYaw: 0,
+      eyePitch: 0,
+      earYaw0: 0,
+      earYaw1: 0,
+      earPerk: 0,
+      flehmen: 0,
+      stare: 0,
+      squint: 0,
+    })
+  );
+}
+
+function resetGaze(c) {
+  c.gazeState = null;
+  gazeState(c);
+}
+
+function startStare(c) {
+  const g = gazeState(c);
+  const a = c.dir + rn(-1.05, 1.05);
+  const d = rn(1.6, 3.3);
+  g.starePoint = V(
+    cl(c.p.x + sin(a) * d, -2.6, 2.6),
+    rn(1.45, 2.35),
+    cl(c.p.z + cos(a) * d, -2.4, 2.3),
+  );
+  g.boredom = 0;
+  g.lockUntil = 0;
+  g.lockStrength = 0;
+  g.sameSince = t;
+  act(c, 'stare', rn(2.6, 4.4));
+}
+
+function startFlehmen(c) {
+  const g = gazeState(c);
+  g.boredom = 0;
+  g.lockUntil = 0;
+  g.lockStrength = 0;
+  g.sameSince = t;
+  act(c, 'flehmen', rn(2.5, 3.5));
+}
+
+function findCrossingTarget(c) {
+  let best = null;
+  const consider = (key, point, vx, vz, speed, boost = 0) => {
+    const dx = point.x - c.p.x;
+    const dz = point.z - c.p.z;
+    const d = hypot(dx, dz);
+    if (d < 0.35 || d > 3.4) return;
+    const relYaw = ang(atan2(dx, dz) - c.dir);
+    if (abs(relYaw) > 1.95) return;
+    const inv = 1 / d;
+    // Lateral (tangential) speed across the cat's line of sight.
+    const cross = abs(vx * (-dz * inv) + vz * (dx * inv));
+    if (cross < 0.22 && !(speed > 0.55 && d < 2.2) && !boost) return;
+    const score = (cross * 1.35 + speed * 0.35 + boost) / (0.65 + d);
+    if (!best || score > best.score) best = { key, point, score };
+  };
+
+  for (const o of cats) {
+    if (o === c || !o.root.visible) continue;
+    const jumping = !!o.flight;
+    const spd = o.actual || 0;
+    if (spd < 0.22 && !jumping) continue;
+    const vx = sin(o.dir) * spd;
+    const vz = cos(o.dir) * spd;
+    consider('cat:' + o.id, V(o.p.x, o.p.y + 0.22 * o.size, o.p.z), vx, vz, spd, jumping ? 1.15 : 0);
+  }
+
+  if (mouseMode && t < scamper) {
+    const vx = sin(mouseDir) * 1.45;
+    const vz = cos(mouseDir) * 1.45;
+    consider('mouse', V(ball.position.x, max(0.03, ball.position.y), ball.position.z), vx, vz, 1.45, 0.35);
+  } else if (vel.lengthSq() > 0.04) {
+    const spd = hypot(vel.x, vel.z);
+    consider('ball', V(ball.position.x, max(0.04, ball.position.y), ball.position.z), vel.x, vel.z, spd, 0.3);
+  }
+
+  if (wandRig.visible && wandCat && wandCat !== c && wandCat.feather) {
+    const w = wandCat.feather;
+    const wp = w.position
+      .clone()
+      .multiplyScalar(wandCat.size)
+      .applyAxisAngle(V(0, 1, 0), wandCat.dir)
+      .add(wandCat.p);
+    const wv = w.velocity.clone().applyAxisAngle(V(0, 1, 0), wandCat.dir);
+    const spd = max(0.7, hypot(wv.x, wv.z));
+    consider('wand', wp, wv.x, wv.z, spd, 0.45);
+  }
+
+  if (visitor.visible && curious !== c) {
+    const sway = abs(spinX) + abs(spinZ);
+    if (sway > 0.8) {
+      consider(
+        'visitor',
+        V(visitor.position.x, 0.14 * visitor.scale.y, visitor.position.z),
+        -spinZ * 0.14,
+        spinX * 0.14,
+        sway * 0.14,
+        0.2,
+      );
+    }
+  }
+
+  return best;
+}
+
+const GAZE_EXCLUSIVE_MODES = new Set([
+  'greet',
+  'pet',
+  'chase',
+  'stalk',
+  'bat',
+  'pursue',
+  'flee',
+  'meet',
+  'snack',
+  'peek',
+  'climbStep',
+  'sniff',
+  'inspect',
+  'punch',
+  'spar',
+  'tease',
+  'knock',
+  'reachBed',
+  'wand',
+  'flick',
+  'listen',
+  'roll',
+  'nap',
+  'highNap',
+  'boxin',
+  'boxsleep',
+  'boxout',
+  'wash',
+  'scratch',
+  'groom',
+  'groomed',
+  'eat',
+  'stretch',
+  'tail',
+]);
+
+const GAZE_NOVEL_MODES = new Set([
+  'greet',
+  'pet',
+  'chase',
+  'stalk',
+  'bat',
+  'pursue',
+  'flee',
+  'spar',
+  'punch',
+  'wand',
+  'flick',
+  'eat',
+  'sniff',
+  'tease',
+  'knock',
+  'stare',
+  'flehmen',
+]);
+
+function gazeFrame(c, age, dt, ctx) {
+  const g = gazeState(c);
+  const mode = c.mode;
+  const out = {
+    lock: 0,
+    stare: 0,
+    flehmen: 0,
+    squint: 0,
+    yaw: 0,
+    yawWeight: 0,
+    yawOffset: 0,
+    yawRate: 0,
+    pitch: 0,
+    pitchWeight: 0,
+    pitchOffset: 0,
+    pitchRate: 0,
+    headOffset: V(),
+    headRoll: 0,
+    closed: 0,
+    blinkScale: 1,
+    lidSquint: 0,
+    eyeYaw: 0,
+    eyePitch: 0,
+    earX: 0,
+    earY: [0, 0],
+    earZ: [0, 0],
+    earQuiet: 0,
+  };
+
+  const isStare = mode === 'stare';
+  const isFlehmen = mode === 'flehmen';
+  g.stare = damp(g.stare, +isStare, isStare ? 14 : 9, dt);
+  g.flehmen = damp(g.flehmen, +isFlehmen, isFlehmen ? 7.5 : 9, dt);
+
+  if (GAZE_NOVEL_MODES.has(mode)) {
+    g.boredom = 0;
+    g.sameSince = t;
+  }
+
+  // 1. Flehmen response: lift muzzle, pull head slightly back, half-open mouth/tongue peek, slight squint.
+  if (isFlehmen || g.flehmen > 0.005) {
+    const f = g.flehmen;
+    g.lockStrength = damp(g.lockStrength, 0, 12, dt);
+    g.squint = damp(g.squint, 0, 10, dt);
+    g.eyeYaw = damp(g.eyeYaw, 0, 14, dt);
+    g.eyePitch = damp(g.eyePitch, -0.06 * f, 12, dt);
+    out.flehmen = f;
+    out.pitch = -0.3;
+    out.pitchWeight = f;
+    out.pitchRate = 6 * f;
+    out.headOffset.set(0, 0.024 * f, -0.026 * f);
+    out.headRoll = (c.id % 2 ? 1 : -1) * 0.06 * f;
+    out.closed = f * 0.36;
+    out.eyeYaw = g.eyeYaw;
+    out.eyePitch = g.eyePitch;
+    out.earX = -0.16 * f;
+    out.earY = [0.18 * f, -0.18 * f];
+    out.earZ = [0.12 * f, -0.12 * f];
+    out.earQuiet = f * 0.9;
+    return out;
+  }
+
+  // 2. Void stare: suddenly fixate on an empty spot high up, ears perked upright, body frozen.
+  if (isStare || g.stare > 0.005) {
+    const st = g.stare;
+    if (!g.starePoint) {
+      g.starePoint = V(c.p.x + sin(c.dir) * 2.2, 1.9, c.p.z + cos(c.dir) * 2.2);
+    }
+    const headY = c.p.y + 0.29 * c.size;
+    const horiz = max(0.35, range(c.p, g.starePoint));
+    const targetYaw = cl(ang(yaw(c.p, g.starePoint) - c.dir), -1.05, 1.05);
+    const targetPitch = cl(-atan2(g.starePoint.y - headY, horiz), -0.66, -0.22);
+    g.lockStrength = damp(g.lockStrength, 0, 12, dt);
+    g.squint = damp(g.squint, 0, 14, dt);
+    g.eyeYaw = damp(g.eyeYaw, cl((targetYaw - (c.look || 0)) * 0.55 + targetYaw * 0.14, -0.22, 0.22), 24, dt);
+    g.eyePitch = damp(g.eyePitch, cl((targetPitch - (c.pitch || 0)) * 0.5 - 0.1, -0.2, 0.12), 24, dt);
+    g.earYaw0 = damp(g.earYaw0, cl(targetYaw * (targetYaw < 0 ? 0.52 : 0.24), -0.45, 0.45), 22, dt);
+    g.earYaw1 = damp(g.earYaw1, cl(targetYaw * (targetYaw > 0 ? 0.52 : 0.24), -0.45, 0.45), 22, dt);
+    out.stare = st;
+    out.yaw = targetYaw;
+    out.yawWeight = st;
+    out.yawRate = 12 * st;
+    out.pitch = targetPitch;
+    out.pitchWeight = st;
+    out.pitchRate = 10 * st;
+    out.headOffset.set(0, 0.015 * st, -0.008 * st);
+    out.blinkScale = 1 - 0.85 * st;
+    out.eyeYaw = g.eyeYaw * st;
+    out.eyePitch = g.eyePitch * st;
+    out.earX = 0.22 * st;
+    out.earY = [g.earYaw0 * st, g.earYaw1 * st];
+    out.earZ = [-0.08 * st, 0.08 * st];
+    out.earQuiet = st;
+    return out;
+  }
+
+  // 3. Do not interfere with dedicated poses/expressions (listen, roll, wash, scratch, wand, etc.).
+  const exclusive =
+    ctx.sleep ||
+    !!ctx.rest ||
+    !!ctx.action ||
+    !!ctx.D ||
+    !!ctx.J ||
+    ctx.curl > 0.05 ||
+    ctx.wash > 0.02 ||
+    ctx.scratch > 0.02 ||
+    ctx.groom > 0.02 ||
+    ctx.receive > 0.02 ||
+    ctx.eat > 0.05 ||
+    ctx.pet > 0.05 ||
+    ctx.tailShow > 0.05 ||
+    ctx.stretch > 0.05 ||
+    ctx.duel > 0.05 ||
+    ctx.aim > 0.05 ||
+    GAZE_EXCLUSIVE_MODES.has(mode);
+
+  if (exclusive) {
+    g.lockStrength = damp(g.lockStrength, 0, 12, dt);
+    g.squint = damp(g.squint, 0, 10, dt);
+    g.eyeYaw = damp(g.eyeYaw, 0, 14, dt);
+    g.eyePitch = damp(g.eyePitch, 0, 14, dt);
+    g.earYaw0 = damp(g.earYaw0, 0, 12, dt);
+    g.earYaw1 = damp(g.earYaw1, 0, 12, dt);
+    g.earPerk = damp(g.earPerk, 0, 12, dt);
+    return out;
+  }
+
+  // 4. Crossing-target lock-on + boredom squint.
+  const hit = findCrossingTarget(c);
+  if (hit) {
+    if (hit.key !== g.targetKey) {
+      g.targetKey = hit.key;
+      g.boredom = 0;
+      g.sameSince = t;
+      g.avertSign = rand() < 0.5 ? 1 : -1;
+    }
+    g.lockPoint.copy(hit.point);
+    g.lockUntil = t + 0.55;
+  }
+
+  const locked = t < g.lockUntil;
+  g.lockStrength = damp(g.lockStrength, +locked, locked ? 18 : 5.5, dt);
+
+  const stimKey = locked
+    ? 'cross:' + g.targetKey
+    : c.alertUntil > t
+      ? 'alert:' + Math.round((c.alertSince || 0) * 10)
+      : 'idle:' + mode;
+
+  if (stimKey !== g.stimKey) {
+    const novel = stimKey.startsWith('cross:') || stimKey.startsWith('alert:');
+    if (novel || !g.stimKey || !stimKey.startsWith('idle:')) {
+      g.boredom = 0;
+      g.sameSince = t;
+      g.avertSign = rand() < 0.5 ? 1 : -1;
+    }
+    g.stimKey = stimKey;
+  }
+
+  const idleMode = mode === 'wait' || mode === 'sit' || mode === 'perch' || mode === 'bedrest';
+  if (!locked && (c.actual || 0) > 0.25) {
+    g.boredom = max(0, g.boredom - dt * 0.45);
+    g.sameSince = t;
+  } else if (locked || idleMode) {
+    const threshold = locked ? 2.2 : 2.8;
+    const rate = locked ? 0.22 : 0.14;
+    if (t - g.sameSince > threshold) {
+      g.boredom = cl(g.boredom + dt * rate, 0, 1);
+    }
+  } else {
+    g.boredom = max(0, g.boredom - dt * 0.25);
+  }
+
+  const targetSquint = sm(0.32, 0.92, g.boredom);
+  g.squint = damp(g.squint, targetSquint, targetSquint > g.squint ? 3.8 : 9, dt);
+  const squint = g.squint;
+
+  let targetEyeYaw = 0;
+  let targetEyePitch = 0;
+  let targetEar0 = 0;
+  let targetEar1 = 0;
+  let targetPerk = 0;
+
+  if (g.lockStrength > 0.01) {
+    const headY = c.p.y + 0.29 * c.size;
+    const horiz = max(0.25, range(c.p, g.lockPoint));
+    const targetYaw = cl(ang(yaw(c.p, g.lockPoint) - c.dir), -1.2, 1.2);
+    const targetPitch = cl(-atan2(g.lockPoint.y - headY, horiz), -0.58, 0.52);
+    const speedFade = (c.actual || 0) > 0.8 ? 0.55 : 1;
+    const effLock = g.lockStrength * (1 - 0.65 * squint) * speedFade;
+
+    out.lock = effLock;
+    out.yaw = targetYaw;
+    out.yawWeight = effLock;
+    out.yawRate = 14 * effLock;
+    out.pitch = targetPitch;
+    out.pitchWeight = effLock * 0.9;
+    out.pitchRate = 10 * effLock;
+
+    targetEyeYaw = cl((targetYaw - (c.look || 0)) * 0.7 + targetYaw * 0.16, -0.24, 0.24) * effLock;
+    targetEyePitch = cl((targetPitch - (c.pitch || 0)) * 0.65 + targetPitch * 0.15, -0.18, 0.18) * effLock;
+    targetEar0 = cl(targetYaw * (targetYaw < 0 ? 0.58 : 0.24), -0.48, 0.48) * effLock;
+    targetEar1 = cl(targetYaw * (targetYaw > 0 ? 0.58 : 0.24), -0.48, 0.48) * effLock;
+    targetPerk = effLock;
+  }
+
+  if (squint > 0.01) {
+    out.squint = squint;
+    out.yawOffset = g.avertSign * 0.26 * squint;
+    out.pitchOffset = 0.08 * squint;
+    out.closed = squint * 0.56;
+    out.lidSquint = squint;
+    targetEyeYaw = cl(targetEyeYaw + g.avertSign * 0.13 * squint, -0.24, 0.24);
+    targetEyePitch = cl(targetEyePitch + 0.05 * squint, -0.18, 0.18);
+  }
+
+  g.eyeYaw = damp(g.eyeYaw, targetEyeYaw, locked ? 26 : 10, dt);
+  g.eyePitch = damp(g.eyePitch, targetEyePitch, locked ? 24 : 10, dt);
+  g.earYaw0 = damp(g.earYaw0, targetEar0, locked ? 22 : 8, dt);
+  g.earYaw1 = damp(g.earYaw1, targetEar1, locked ? 22 : 8, dt);
+  g.earPerk = damp(g.earPerk, targetPerk, locked ? 18 : 7, dt);
+
+  out.eyeYaw = g.eyeYaw;
+  out.eyePitch = g.eyePitch;
+  out.earX = 0.16 * g.earPerk;
+  out.earY = [g.earYaw0, g.earYaw1];
+  out.earZ = [
+    -0.06 * g.earPerk + 0.09 * squint,
+    0.06 * g.earPerk - 0.09 * squint,
+  ];
+  out.earQuiet = max(g.earPerk * 0.85, squint * 0.45);
+  return out;
+}

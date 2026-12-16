@@ -823,7 +823,7 @@ aside {
   margin: 0 4px 9px;
   font-size: 13px;
 }
-.options div { display: flex; gap: 6px }
+.options div { display: flex; flex-wrap: wrap; gap: 6px }
 .options div + strong { margin-top: 16px }
 .options small { display: block; margin-top: 10px; color: #77563d; font-size: 11px; white-space: normal }
 .options button {

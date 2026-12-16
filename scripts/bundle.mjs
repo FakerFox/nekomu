@@ -16,6 +16,7 @@ const parts = [
   'room',
   'jump',
   'rest',
+  'gaze',
   'pose',
   'behavior',
   'door',

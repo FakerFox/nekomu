@@ -292,7 +292,7 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat) {
   toe.applyMatrix4(rotate);
 }
 
-function relaxedTail(rest, pleased, angle, yaw, tm, f) {
+function relaxedTail(rest, pleased, angle, yaw, tm, f, lounge) {
   // One drifting curve and an occasional hook at the very tip, with a hold
   // between gestures. Offset the phase down the tail, not across the whole cat.
   const at = tm - 0.42 * f;
@@ -302,6 +302,20 @@ function relaxedTail(rest, pleased, angle, yaw, tm, f) {
   const hook = tip * sm(-0.11, 0.92, sin(2.9 * at + 0.42));
   angle = mix(angle, 0.55 + 0.87 * sm(0, 0.62, f) - 0.64 * tip + 0.32 * hook, pleased);
   yaw = mix(yaw, 0.15 + (0.09 + 0.72 * sm(0.26, 0.97, f)) * (drift - 0.43) - 0.65 * hook, pleased);
+  if (lounge) {
+    const { loaf, sideSit, side } = lounge;
+    const total = loaf + sideSit;
+    const w = cl(total);
+    const u = sideSit / max(0.001, total);
+    const tailTip = sm(0.58, 1, f);
+    const sway = tailTip * 0.11 * sin(1.6 * tm - 1.4 * f);
+    const targetAngle =
+      mix(-0.72 * sm(0.32, 0.02, f), -0.82 * sm(0.36, 0.04, f), u) + 0.05 * tailTip * sin(1.3 * tm);
+    const loafYaw = side * (0.28 + 2.75 * sm(0.06, 0.92, f)) + sway;
+    const sideYaw = side * (0.36 + 2.25 * sm(0.08, 0.94, f)) + sway * 1.4;
+    angle = mix(angle, targetAngle, w);
+    yaw = mix(yaw, mix(loafYaw, sideYaw, u), w);
+  }
   if (rest) {
     const { down, side, hips } = rest;
     const swing = sm(0.21, 1, f);
@@ -312,4 +326,113 @@ function relaxedTail(rest, pleased, angle, yaw, tm, f) {
     yaw = mix(yaw, turn, floor);
   }
   return { angle, yaw };
+}
+
+// Upright resting poses: loaf (tucked forepaws and compact haunches) and
+// sideSit (hips dropped and rolled slightly with both hind legs swept to one side).
+function loungeFrame(c, age, dt) {
+  const loaf = (c.loaf = damp(c.loaf || 0, +(c.mode === 'loaf'), 4.6, dt));
+  const sideSit = (c.sideSit = damp(c.sideSit || 0, +(c.mode === 'sideSit'), 5.1, dt));
+  const total = loaf + sideSit;
+  if (total < 0.001) {
+    c.loaf = c.sideSit = 0;
+    return null;
+  }
+  const side = c.id % 2 ? -1 : 1;
+  const breath = 2.1 * (t + c.offset);
+  const alert = c.alertUntil > t ? 1 : 0;
+  const drowsy = (0.48 + 0.24 * sm(-0.4, 0.7, sin(0.72 * (t + c.offset)))) * (1 - 0.85 * alert);
+  const closed = max(loaf * drowsy, sideSit * 0.24 * (1 - alert));
+  return {
+    loaf,
+    sideSit,
+    weight: cl(total),
+    u: sideSit / total,
+    side,
+    plump: c.plump,
+    breath,
+    closed,
+    age,
+  };
+}
+
+function loungeSpine(l, i, p, pitch, yaw, roll) {
+  const { weight, u, side, plump, breath } = l;
+  const b = 0.0017 * sin(breath + 0.2 * i);
+  const loafP = V(0, [0.09, 0.104, 0.1][i] + [0.014, 0.018, 0.014][i] * plump + b, [-0.132, -0.01, 0.096][i]);
+  const sideP = V(
+    side * [-0.024, -0.01, 0.002][i],
+    [0.076, 0.144, 0.194][i] + [0.014, 0.014, 0.01][i] * plump + b,
+    [-0.145, -0.042, 0.068][i],
+  );
+  p.lerp(loafP.lerp(sideP, u), weight);
+  const targetPitch = mix([-0.1, 0, 0.09][i], [-0.56, -0.5, -0.36][i], u);
+  const targetYaw = u * side * [0.16, 0.06, -0.04][i];
+  const targetRoll = u * side * [0.56, 0.26, 0.05][i];
+  return {
+    pitch: mix(pitch, targetPitch, weight),
+    yaw: mix(yaw, targetYaw, weight),
+    roll: mix(roll, targetRoll, weight),
+  };
+}
+
+function loungeHead(l, chest, hp, q, look) {
+  const { weight, u, side, breath } = l;
+  const bob = 0.0015 * sin(breath);
+  const loafHp = V(chest.x + 0.022 * look, chest.y + 0.07 + bob, chest.z + 0.084);
+  const sideHp = V(chest.x + side * 0.008 + 0.026 * look, chest.y + 0.086 + bob, chest.z + 0.082);
+  hp.lerp(loafHp.lerp(sideHp, u), weight);
+  const loafQ = rot(0.11 + 0.03 * sin(breath * 0.5), look * 0.72, 0.035 * sin(breath * 0.35));
+  const sideQ = rot(
+    0.08 + 0.025 * sin(breath * 0.5),
+    look * 0.8 + side * 0.08,
+    -side * 0.17 + 0.03 * sin(breath * 0.4),
+  );
+  q.slerp(loafQ.slerp(sideQ, u), weight);
+}
+
+function loungeLeg(l, m, front, s, root, mid, ankle, toe, pawQ) {
+  const { weight, u, side, loaf } = l;
+  let loafMid, loafAnkle, loafToe, loafQ;
+  let sideMid, sideAnkle, sideToe, sideQ;
+  if (front) {
+    // Loaf: elbows close to ribs, wrists angled inward and paws tucked neatly under the chest.
+    loafMid = V(s * 0.056, 0.044, 0.052);
+    loafAnkle = V(s * 0.03, 0.025, 0.114);
+    loafToe = V(s * 0.011, 0.019, 0.092);
+    loafQ = rot(1.38, -s * 1.32, s * 0.22);
+    // SideSit: forepaws planted on the floor to support the relaxed chest.
+    sideToe = V(s * 0.036 - side * 0.006, 0.019, 0.094 + (s === side ? 0.008 : -0.006));
+    sideAnkle = V(sideToe.x, 0.052, sideToe.z - 0.008);
+    sideMid = joint(root, sideAnkle, 0.102, 0.091, -1, s);
+    sideQ = rot(0.02, -s * 0.08, 0);
+    if (loaf > 0.001) {
+      const blade = V(s * 0.042, 0.257, 0.083),
+        scapula = m[s > 0 ? 5 : 4];
+      const target = blade.clone().applyMatrix4(m[2]);
+      pivot(scapula, blade, blade.clone().applyMatrix4(scapula).lerp(target, loaf), rot(0.06 * loaf, 0, 0.06 * s));
+    }
+  } else {
+    // Loaf: hind legs folded tightly alongside the haunches.
+    loafMid = V(s * 0.064, 0.068, -0.058);
+    loafAnkle = V(s * 0.056, 0.026, -0.146);
+    loafToe = V(s * 0.046, 0.019, -0.078);
+    loafQ = rot(0.04, -s * 0.1, 0);
+    // SideSit: both hind legs swept gracefully to one side of the lowered pelvis.
+    if (s === side) {
+      sideMid = V(side * 0.088, 0.062, -0.068);
+      sideAnkle = V(side * 0.116, 0.026, -0.142);
+      sideToe = V(side * 0.142, 0.019, -0.07);
+      sideQ = rot(0.08, side * 0.42, side * 0.18);
+    } else {
+      sideMid = V(side * 0.012, 0.048, -0.068);
+      sideAnkle = V(side * 0.055, 0.025, -0.132);
+      sideToe = V(side * 0.086, 0.019, -0.06);
+      sideQ = rot(0.06, side * 0.35, side * 0.12);
+    }
+  }
+  mid.lerp(loafMid.lerp(sideMid, u), weight);
+  ankle.lerp(loafAnkle.lerp(sideAnkle, u), weight);
+  toe.lerp(loafToe.lerp(sideToe, u), weight);
+  pawQ.slerp(loafQ.slerp(sideQ, u), weight);
 }

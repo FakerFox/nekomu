@@ -76,6 +76,8 @@ let labels = {
   walk: 'おさんぽ中',
   wait: 'きょろきょろ',
   sit: 'ひとやすみ',
+  loaf: '香箱座り',
+  sideSit: '片寄せでくつろぎ',
   nap: '丸まってお昼寝',
   listen: '寝転んで聞き耳',
   roll: '仰向けでごろごろ',
@@ -89,6 +91,8 @@ let labels = {
   greet: 'こっちを見ています',
   pet: 'ごきげん',
   sniff: 'くんくん',
+  stare: '虚空を見つめています',
+  flehmen: 'フレーメン反応',
   wash: '前足のお手入れ',
   scratch: '背中をかいています',
   eat: 'もぐもぐ',
@@ -221,8 +225,23 @@ function act(c, mode, seconds = 0) {
     c.rollPlan = planRoll(seconds, c.habit.linger);
   }
   if (mode === 'nap') seconds ||= c.habit.linger ? rn(65, 150) : rn(7, 13);
+  if (mode === 'loaf') seconds ||= c.habit.linger ? rn(32, 72) : rn(10, 18);
+  if (mode === 'sideSit') seconds ||= c.habit.linger ? rn(24, 52) : rn(8, 15);
+  if (mode === 'stretch') {
+    seconds ||= rn(4.5, 5.1);
+    c.heading = c.dir;
+    c.speed = 0;
+  }
   if (c.feather && mode !== 'wand' && mode !== 'flick') endWand(c);
-  if (mode === 'listen' || mode === 'roll' || mode === 'nap') {
+  if (
+    mode === 'listen' ||
+    mode === 'roll' ||
+    mode === 'nap' ||
+    mode === 'loaf' ||
+    mode === 'sideSit' ||
+    mode === 'stare' ||
+    mode === 'flehmen'
+  ) {
     c.heading = c.dir;
     c.speed = 0;
   }
@@ -264,7 +283,7 @@ function free(c) {
     !c.reserved &&
     c !== ballOwner &&
     c !== foodOwner &&
-    ['wait', 'sit', 'sniff', 'walk', 'sprint', 'greet', 'nap', 'stretch', 'wash', 'scratch'].includes(c.mode)
+    ['wait', 'sit', 'loaf', 'sideSit', 'sniff', 'walk', 'sprint', 'greet', 'nap', 'stretch', 'wash', 'scratch'].includes(c.mode)
   );
 }
 function disconnect(c) {
@@ -297,13 +316,15 @@ function addCat(entering) {
   c.planted = [];
   c.place = c.flight = c.partner = c.queue = c.reserved = null;
   c.speed = c.actual = c.curl = c.sit = c.stretch = 0;
+  c.stretchFront = c.stretchArch = c.stretchYawn = c.stretchCurl = 0;
   c.scratch = c.wash = c.careTime = 0;
-  c.rolling = c.rollAge = c.recline = c.tailShow = 0;
+  c.rolling = c.rollAge = c.recline = c.tailShow = c.loaf = c.sideSit = 0;
   c.rollPlan = null;
   c.quietUntil = 0;
   c.alertUntil = 0;
   c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
   c.nuzzle = 0;
+  resetGaze(c);
   c.exit = null;
   c.root.visible = true;
   if (entering) {
@@ -410,6 +431,7 @@ function drop(c) {
 }
 function finishJump(c) {
   let style = c.flight.style;
+  const outOfBed = c.flight.step && c.flight.out;
   const onPerch = c.onPerch;
   c.onPerch = null;
   c.flight = null;
@@ -434,6 +456,10 @@ function finishJump(c) {
   }
   if (style === 'pounce' && c === ballOwner) {
     act(c, 'bat', 0.32);
+    return;
+  }
+  if (outOfBed) {
+    act(c, 'stretch', rn(4.5, 5.1));
     return;
   }
   act(c, 'wait', rn(0.4, 1.32));
@@ -465,17 +491,22 @@ function next(c) {
   else go(c, choose(c, rn(1.04, 3.9), c.dir + rn(-2.9, 2.9)));
 }
 function settleDown(c) {
-  act(c, rand() < c.habit.roll && clear(c.p, 0.52, c) ? 'roll' : 'nap');
+  if (rand() < c.habit.roll && clear(c.p, 0.52, c)) act(c, 'roll');
+  else if (rand() < 0.24) act(c, 'loaf');
+  else act(c, 'nap');
 }
 function relax(c) {
   if (rand() < c.habit.rest) return settleDown(c);
   let a = rand();
   if (a < 0.09) act(c, 'listen', 7.4);
-  else if (a < 0.17) act(c, 'sit', rn(2.6, 5));
-  else if (a < 0.33) act(c, 'wash', rn(2.6, 4.2));
-  else if (a < 0.43) act(c, 'scratch', rn(3.1, 3.9));
-  else if (a < 0.51) act(c, 'sniff', rn(1.4, 2.9));
-  else if (a < 0.68) act(c, 'stretch', 3.35);
+  else if (a < 0.16) act(c, 'sit', rn(2.6, 5));
+  else if (a < 0.25) act(c, 'loaf', rn(5.5, 11));
+  else if (a < 0.33) act(c, 'sideSit', rn(4.5, 9));
+  else if (a < 0.47) act(c, 'wash', rn(2.6, 4.2));
+  else if (a < 0.56) act(c, 'scratch', rn(3.1, 3.9));
+  else if (a < 0.63) act(c, 'sniff', rn(1.4, 2.9));
+  else if (a < 0.78) act(c, 'stretch', rn(4.4, 5.1));
+  else if (a < 0.85) startStare(c);
   else act(c, 'wait', rn(0.64, 2.3));
 }
 // Approach the exposed paws. Never give the resting cat a new goal, heading
@@ -816,8 +847,10 @@ function tick(c, dt) {
       foodOwner = null;
       food.visible = false;
       act(c, 'wash', 3.28);
-    } else if (m === 'nap') act(c, 'stretch', 3.9);
+    } else if (m === 'nap') act(c, 'stretch', rn(4.6, 5.2));
     else if (m === 'pet') act(c, 'sit', 2.56);
+    else if (m === 'sniff' && rand() < 0.35) startFlehmen(c);
+    else if (m === 'wait' && !c.place && rand() < 0.08) startStare(c);
     else next(c);
   }
   if (c.mode === 'eat') bits.scale.y = cl(1 - age / 4.37);

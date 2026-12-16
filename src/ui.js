@@ -109,10 +109,13 @@ function doAction(id, point) {
         { duration: 1400 },
       );
     }
-    if (id === 'listen' || id === 'roll' || id === 'tail') {
+    if (id === 'listen' || id === 'roll' || id === 'tail' || id === 'loaf' || id === 'sideSit') {
       focusMode(true);
-      camAngle = c.dir + (c.id % 2 ? -1 : 1) * (id === 'tail' ? 1.71 : id === 'roll' ? 0.89 : 0.77);
-      elev = id === 'roll' ? 0.68 : 0.36;
+      const side = c.id % 2 ? -1 : 1;
+      camAngle =
+        c.dir +
+        side * (id === 'tail' ? 1.71 : id === 'roll' ? 0.89 : id === 'sideSit' ? 0.92 : id === 'loaf' ? 0.58 : 0.77);
+      elev = id === 'roll' ? 0.68 : id === 'sideSit' ? 0.38 : id === 'loaf' ? 0.34 : 0.36;
       if (id === 'tail') {
         act(c, 'tail', 5.6);
         c.heading = c.dir;
@@ -121,7 +124,7 @@ function doAction(id, point) {
     if (id === 'sleep') act(c, 'nap');
     if (id === 'wash') act(c, 'wash', 4.7);
     if (id === 'scratch') act(c, 'scratch', 3.65);
-    if (id === 'stretch') act(c, 'stretch', 3.9);
+    if (id === 'stretch') act(c, 'stretch', 4.8);
     if (id === 'sprint') beam(c);
     if (id === 'walk') {
       go(c, point);
@@ -292,6 +295,7 @@ function view(dt) {
       dist = max(dist, 1.38);
     }
     if (c.recline) focus.y -= 0.076 * c.recline;
+    if (c.loaf) focus.y -= 0.058 * c.loaf;
     if (c === wandCat) {
       focus.lerp(tassel.getWorldPosition(V()), 0.31);
       focus.y = 0.238 * c.size;

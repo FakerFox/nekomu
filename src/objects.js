@@ -269,7 +269,7 @@ function denTick(c) {
     unbox(c);
     c.ground = null;
     c.p.copy(d.base);
-    act(c, 'stretch', 3.44);
+    act(c, 'stretch', rn(4.5, 5.1));
     if (fn) fn();
   } else {
     act(c, 'boxsleep', rn(8, 16));

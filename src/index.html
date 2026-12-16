@@ -11,21 +11,30 @@
   <body>
     <canvas id="world" aria-label="猫たちが暮らす部屋"></canvas>
     <header class="glass">
-      <button id="prev" aria-label="前の猫">‹</button
-      ><svg viewBox="0 0 48 48">
-        <circle cx="24" cy="24" r="24" fill="#f6d9b5" stroke="none" />
-        <path
-          d="M9 24 Q7 15 10 10 Q14 10 20 16 Q24 15 28 16 Q34 10 38 10 Q41 16 39 24 Q44 38 24 39 Q4 38 9 24Z"
-          id="fur"
-          fill="#eb994d"
-        />
-        <path d="M12 31 Q20 31 24 22 Q28 31 36 31 Q34 38 24 38 Q14 38 12 31" fill="#fff7e5" stroke="none" />
-        <path
-          d="M20 16l1 4m3-4v5m4-5-1 4M17 26v2m14-2v2M22 29h4l-2 2zM19 32q2 3 5-1 3 4 5 1M13 30l-7-1m7 4-6 2m28-5 7-1m-7 4 6 2"
-          stroke-width="1.8"
-        />
-      </svg>
-      <section><strong id="name">こむぎ</strong><span id="sexMark" role="img"></span><span id="state"></span></section>
+      <button id="prev" aria-label="前の猫">‹</button>
+      <button id="editCats" title="うちの猫" aria-label="うちの猫" aria-haspopup="dialog" aria-controls="household" aria-describedby="state">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="24" fill="#f6d9b5" stroke="none" />
+          <path
+            d="M9 24 Q7 15 10 10 Q14 10 20 16 Q24 15 28 16 Q34 10 38 10 Q41 16 39 24 Q44 38 24 39 Q4 38 9 24Z"
+            class="badgeFur"
+            fill="#eb994d"
+          />
+          <path d="M12 31 Q20 31 24 22 Q28 31 36 31 Q34 38 24 38 Q14 38 12 31" fill="#fff7e5" stroke="none" />
+          <path class="stripes" d="M20 16l1 4m3-4v5m4-5-1 4" stroke-width="1.8" />
+          <path
+            d="M17 26v2m14-2v2M22 29h4l-2 2zM19 32q2 3 5-1 3 4 5 1M13 30l-7-1m7 4-6 2m28-5 7-1m-7 4 6 2"
+            stroke-width="1.8"
+          />
+        </svg>
+        <span class="identity">
+          <span class="nameLine">
+            <strong id="name">こむぎ</strong><span id="sexMark" role="img"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4"/></svg>
+          </span>
+          <span id="state"></span>
+        </span>
+      </button>
       <button id="next" aria-label="次の猫">›</button>
     </header>
     <section class="glass bar">
@@ -337,6 +346,35 @@
       </button>
     </nav>
     <span id="heart">♥</span>
+    <dialog id="household" aria-labelledby="houseTitle">
+      <div class="houseHead">
+        <h2 id="houseTitle">うちの猫</h2><span id="petCount"></span>
+        <div class="welcome">
+          <select id="candidate" aria-label="迎える猫"></select>
+          <button id="welcomePet">＋ 迎える</button>
+        </div>
+      </div>
+      <div class="houseBody">
+        <div id="petList" role="group" aria-label="部屋の猫"></div>
+        <div class="petEditor">
+          <label for="petName">名前</label>
+          <input id="petName" maxlength="12" autocomplete="off" />
+          <div id="petInfo"></div>
+          <div class="petTitle" id="coatTitle">毛柄</div>
+          <div id="coats" role="group" aria-labelledby="coatTitle"></div>
+          <div class="petTitle" id="temperTitle">性格</div>
+          <div id="tempers" role="group" aria-labelledby="temperTitle"></div>
+          <div class="petActions">
+            <button id="moveEarlier">前に移動</button><button id="moveLater">後ろに移動</button>
+            <button id="sendOut">退室させる</button>
+          </div>
+        </div>
+      </div>
+      <div class="houseFoot">
+        <small id="saveNote"></small>
+        <button id="cancelPets">キャンセル</button><button id="savePets">保存</button>
+      </div>
+    </dialog>
     <dialog id="guide" aria-labelledby="guideTitle">
       <div class="guideHead">
         <span>こむぎと仲間たち</span>
@@ -375,6 +413,10 @@
           <div>
             <dt><svg viewBox="0 0 24 24"><path d="M3 13 4 4l5 3q3-1 6 0l5-3 1 9q0 7-9 7t-9-7Zm5-1v1m8-1v1m-5 2h2"/></svg>猫を選ぶ</dt>
             <dd>猫をタップするか左上の矢印で選びます。最初は5匹。上のスライダーで1〜100匹に変えると、左の壁の小さなドアから出入りします。</dd>
+          </div>
+          <div>
+            <dt><svg viewBox="0 0 24 24"><path d="M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4"/></svg>うちの猫</dt>
+            <dd>左上の猫の名前をタップ。名前や毛柄、性格を変えたり、部屋に迎える猫や順番を選んだりできます。「保存」を押すと、次にこのブラウザーで開いたときも同じ子たちに会えます。</dd>
           </div>
           <div>
             <dt><svg viewBox="0 0 24 24"><path d="M2 14h4l2-2h5a2 2 0 010 4h-3 5l5-3q3-.8 2 2l-8 6H8l-3-2H2M12 9C3 4 10 0 12 4 15 0 21 4 12 9Z"/></svg>追尾・なでる</dt>

@@ -216,16 +216,17 @@ function notify(msg) {
   timeout = setTimeout(() => ($('toast').hidden = true), 2100);
 }
 function status() {
-  const pending = requested !== cats.length || passenger;
+  const present = residents();
+  const pending = passenger || lastResident || requested !== cats.length || present !== requested;
   const traffic = $('traffic');
   traffic.hidden = !pending;
   if (pending) {
-    const direction = passenger ? passenger.mode === 'enter' : requested > cats.length;
+    const direction = passenger ? passenger.mode === 'enter' : lastResident || requested > present;
     const text = (paused ? '再開後に' : '') + (direction ? '入室' : '退室') + (paused ? '' : '中') +
       '　現在 ' + (cats.length - (passenger?.mode === 'enter' ? 1 : 0)) + '匹';
     if (traffic.textContent !== text) traffic.textContent = text;
   }
-  $('prev').disabled = $('next').disabled = residents() < 2;
+  $('prev').disabled = $('next').disabled = present < 2;
   let c = selected,
     msg = paused ? '一時停止中' : climateLabel(c) || socialLabel(c) || labels[c.mode];
   if (c.sleepPlan?.poses && msg === labels.nap) {
@@ -341,7 +342,7 @@ function status() {
     );
     if (b.id === 'mouse' || b.id === 'ball')
       b.classList.toggle('on', ballOwner === c && (b.id === 'mouse') === mouseMode);
-    if (['spar', 'pursue'].includes(b.id)) b.disabled = residents() < 2;
+    if (['spar', 'pursue'].includes(b.id)) b.disabled = present < 2;
   }
   let jumpLabel = c.place === bedSpot ? '降りる' : c.place ? '飛び降り' : 'ジャンプ';
   if ($('jumpText').textContent !== jumpLabel) $('jumpText').textContent = jumpLabel;
@@ -665,8 +666,12 @@ $('one').onclick = () => focusMode(true);
 $('amount').oninput = (e) => count(+e.target.value);
 $('minus').onclick = () => count(requested - 1);
 $('plus').onclick = () => count(requested + 1);
-$('next').onclick = () => select(cats[(selected.id + 1) % residents()]);
-$('prev').onclick = () => select(cats[(selected.id + residents() - 1) % residents()]);
+function cycleCat(step) {
+  const present = cats.filter(isResident);
+  select(present[(present.indexOf(selected) + step + present.length) % present.length]);
+}
+$('next').onclick = () => cycleCat(1);
+$('prev').onclick = () => cycleCat(-1);
 $('full').onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -689,7 +694,7 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
-  if ($('guide').open || (e.target.type === 'range' && e.code.startsWith('Arrow'))) return;
+  if (guide.open || household.open || (e.target.type === 'range' && e.code.startsWith('Arrow'))) return;
   if (e.code === 'Space' && e.target.tagName !== 'BUTTON') {
     e.preventDefault();
     if (!e.repeat) pause(!paused);
@@ -801,7 +806,7 @@ canvas.onpointerup = (e) => {
   let hit = null,
     best = 1e6;
   for (let c of cats) {
-    if (c.id >= residents()) continue;
+    if (!isResident(c)) continue;
     let d = 1;
     for (let pt of [c.head, V(0, 0.172, 0.084), V(0, 0.147, -0.095), V(0, 0.066, 0.033)])
       d = min(
@@ -836,7 +841,7 @@ canvas.onpointerup = (e) => {
   if (ray.intersectObject(bed, true).some((hit) => hit.object.castShadow)) return doAction('bed');
   for (let d of dens)
     if (ray.intersectObject(d.g, true).some((h) => h.object.castShadow)) {
-      if (d.owner && d.owner.id < residents()) select(d.owner);
+      if (d.owner && isResident(d.owner)) select(d.owner);
       else doAction('box', d);
       return;
     }
@@ -888,7 +893,7 @@ function loop(ms) {
     requestAnimationFrame(loop);
     return;
   }
-  const running = !paused && !$('guide').open;
+  const running = !paused && !guide.open && !household.open;
   skyTick(running ? dt * playback : 0);
   if (running) {
     still = 0;
@@ -907,7 +912,7 @@ function loop(ms) {
 }
 seed = 352848;
 while (cats.length < requested) addCat(false);
-count(requested);
+count(requested, false);
 focusMode(false);
 view(0.1);
 status();

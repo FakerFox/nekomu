@@ -65,14 +65,19 @@ seed = hairSeed; // Additional guard hairs must not change the room layout.
 const eyeInverse = eyes.map((eye) => eye.matrix.clone().invert());
 // Tapetum lucidum reflection colours (yellow-green to warm gold / pale teal).
 const tapetumPalette = [0xc2ff6b, 0xffdc5e, 0xa2ff88, 0xffe878, 0x8ef5c4];
-function colorMat(id, furry, furUniforms, eyeUniforms) {
-  let { base: b, dark: d, pattern } = profiles[id],
-    m = new T.MeshLambertMaterial({ vertexColors: true, side: furry ? T.DoubleSide : T.FrontSide });
+// Body and guard hairs read the same coat, including after a shader recompile.
+function setCoat(c, coat) {
+  const { base, dark, pattern } = profiles[coat];
+  c.coat = coat;
+  c.coatUniforms.baseCoat.value.setHex(base);
+  c.coatUniforms.darkCoat.value.setHex(dark);
+  c.coatUniforms.pattern.value = pattern;
+  c.coatUniforms.catNo.value = coat;
+}
+function colorMat(coatUniforms, furry, furUniforms, eyeUniforms) {
+  const m = new T.MeshLambertMaterial({ vertexColors: true, side: furry ? T.DoubleSide : T.FrontSide });
   m.onBeforeCompile = (s) => {
-    s.uniforms.baseCoat = { value: C(b) };
-    s.uniforms.darkCoat = { value: C(d) };
-    s.uniforms.pattern = { value: pattern };
-    s.uniforms.catNo = { value: id };
+    Object.assign(s.uniforms, coatUniforms);
     if (eyeUniforms) Object.assign(s.uniforms, eyeUniforms);
     s.vertexShader =
       'uniform vec3 baseCoat,darkCoat; uniform float pattern,catNo;\n' +
@@ -152,13 +157,17 @@ function makeRig(id) {
   let root = group(),
     bones = Array.from({ length: rigCount }, () => new T.Bone()),
     skel = new T.Skeleton(bones),
+    coatUniforms = {
+      baseCoat: { value: new T.Color() }, darkCoat: { value: new T.Color() },
+      pattern: { value: 0 }, catNo: { value: 0 },
+    },
     furUniforms = makeFurUniforms(),
     eyeUniforms = {
       eyeGlow: { value: 0 },
       eyeGlowCol: { value: C(tapetumPalette[id % tapetumPalette.length]) },
     };
   function make(g, hair = false) {
-    let o = new T.SkinnedMesh(g, colorMat(id, hair, hair ? furUniforms : null, hair ? null : eyeUniforms));
+    let o = new T.SkinnedMesh(g, colorMat(coatUniforms, hair, hair ? furUniforms : null, hair ? null : eyeUniforms));
     o.bindMode = T.DetachedBindMode;
     o.bind(skel, new T.Matrix4());
     root.add(o);
@@ -170,5 +179,5 @@ function makeRig(id) {
   let model = make(modelLow),
     hair = make(fuzz, true);
   hair.visible = false;
-  return { root, model, hair, furUniforms, eyeUniforms, m: bones.map((b) => b.matrixWorld) };
+  return { root, model, hair, coatUniforms, furUniforms, eyeUniforms, m: bones.map((b) => b.matrixWorld) };
 }

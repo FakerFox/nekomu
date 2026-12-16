@@ -93,6 +93,7 @@ function habitKey(c) {
   if (h === sleepy) return 'sleepy';
   if (h === lively) return 'lively';
   if (h === laidBack) return 'laidBack';
+  if (['ordinary', 'cuddly', 'explorer'].includes(c.temper)) return c.temper;
   // Give ordinary cats varied innate temperaments without altering c.habit.
   const slot = c.id % 3;
   if (slot === 1) return 'cuddly';

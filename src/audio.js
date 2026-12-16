@@ -855,7 +855,7 @@ function voiceOnModeChange(c, prev, mode) {
 }
 
 function voiceTick(c, dt) {
-  if (c.id >= residents() || c === passenger) return;
+  if (!isResident(c) || c === passenger) return;
   if (typeof review !== 'undefined' && review) return;
 
   // Landing vocalization ("mrrp") after a jump.

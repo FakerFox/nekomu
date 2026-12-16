@@ -67,7 +67,7 @@ function recordPass(kind) {
   seed = 2739;
   t = 0;
   try {
-    if (!actors) actors = [newCat(0), newCat(1)];
+    if (!actors) actors = [newCat(0, profiles[0]), newCat(1, profiles[1])];
     const jump = !!jumpNames[kind],
       solo = !!soloNames[kind],
       hz = jump ? 120 : 60;

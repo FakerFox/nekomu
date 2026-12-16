@@ -94,7 +94,7 @@ function visitSteps(c, route, user = false) {
   for (const o of cats) {
     if (o.reserved?.route === route) return false;
     if (o.place?.route !== route) continue;
-    if (o.mode !== 'highNap' || o.id >= residents()) return false;
+    if (o.mode !== 'highNap' || !isResident(o)) return false;
     if (!user && (t - o.since < 12 || t < o.quietUntil)) return false;
   }
   return jumpUp(c, route[0]);
@@ -156,7 +156,7 @@ function stepsTick(c, age) {
   if (!owner) {
     c.reserved = nextStep;
     launch(c, nextStep.top, 'up');
-  } else if (owner.mode === 'highNap' && owner.id < residents()) {
+  } else if (owner.mode === 'highNap' && isResident(owner)) {
     // A look from below doesn't interrupt the nap or even pair the cats.
     if (c.mode !== 'peek') return act(c, 'peek', rn(0.8, 1.75));
     if (rand() < (c.habit === lively ? 0.15 : 0.38)) return leaveSteps(c);

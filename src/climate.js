@@ -200,7 +200,7 @@ function darkProwlNext(c) {
 function wakeForDarkProwl() {
   if (climate.off || !outside.darkMode) return;
   for (const c of cats) {
-    if (c.id >= residents() || !canChoose(c)) continue;
+    if (!isResident(c) || !canChoose(c)) continue;
     if (['wait', 'sit', 'loaf', 'sideSit', 'nap'].includes(c.mode) && rand() < 0.68) {
       c.timer = min(c.timer || 0, t - c.since + rn(0.35, 2.4));
     }
@@ -340,7 +340,7 @@ function bolt(c) {
 function hearThunder(loud) {
   if (climate.off) return;
   for (const c of cats) {
-    if (c.id >= residents()) continue;
+    if (!isResident(c)) continue;
     const brave = boldness(c),
       asleep = restingModes.includes(c.mode),
       r = loud * c.thunderSense * (1.25 - brave) * (asleep ? 0.5 : 1) + rand() * 0.25 - 0.1;
@@ -367,7 +367,7 @@ function hearThunder(loud) {
 function seeLightning(near) {
   if (climate.off) return;
   for (const c of cats) {
-    if (c.id >= residents() || restingModes.includes(c.mode)) continue;
+    if (!isResident(c) || restingModes.includes(c.mode)) continue;
     if (near) c.dazzleAt = t;
     if (rand() < 0.5) hear(c, windowPoint, 0.9);
   }

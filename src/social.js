@@ -61,16 +61,18 @@ function setAffinity(a, b, value) {
   const key = pairId(a, b);
   if (!key) return;
   affinityMap.set(key, cl(value, -1, 1));
+  changedBonds.add(key);
+  scheduleHouseholdSave();
 }
 
 function nudgeAffinity(a, b, delta) {
-  const key = pairId(a, b);
-  if (!key) return;
-  affinityMap.set(key, cl(catAffinity(a, b) + delta, -1, 1));
+  setAffinity(a, b, catAffinity(a, b) + delta);
 }
 
 function resetAffinities() {
   affinityMap.clear();
+  changedBonds.clear();
+  scheduleHouseholdSave();
 }
 
 function catInterest(c) {
@@ -146,7 +148,7 @@ function socialLabel(c) {
 
 function socialCanAct(c) {
   if (!c || c.thunder || c.plush || !autonomousAllowed(c)) return false;
-  if (c.exit || c === passenger || c.id >= residents()) return false;
+  if (c.exit || c === passenger || !isResident(c)) return false;
   if (c.flight || c.place || c.reserved || c.den || c.partner || c.feather) return false;
   if (c === curious || c === ballOwner || c === foodOwner) return false;
   if (c.mode === 'wait' && c.timer > 10) return false;
@@ -157,10 +159,9 @@ function socialCanAct(c) {
 function nearestResidentCat(c) {
   let best = null;
   let bestDist = Infinity;
-  const maxId = residents();
   for (let i = 0; i < cats.length; i++) {
     const o = cats[i];
-    if (o === c || !o.root.visible || o.id >= maxId || tucked(o)) continue;
+    if (o === c || !o.root.visible || !isResident(o) || tucked(o)) continue;
     if (abs(o.p.y - c.p.y) > 0.45) continue;
     const d = range(c.p, o.p);
     if (d < bestDist) {
@@ -412,7 +413,7 @@ function tickFlockMember(c) {
 function tickHumanStance(c, dt, closeCamera) {
   // Cats in human stance vocalize more readily with affectionate meow / trill.
   if (
-    c.id < residents() &&
+    isResident(c) &&
     c !== passenger &&
     !c.flight &&
     (c.curl || 0) < 0.05 &&
@@ -621,14 +622,13 @@ function pickSnuggleSpot(c, buddy) {
 // Walk over and curl up right beside a bonded friend.
 function seekSnuggle(c, preferred = null) {
   if (!socialCanAct(c) || c.flock || isAloof(c)) return false;
-  const maxId = residents();
   let best = null;
   let bestScore = -1e9;
 
   const list = preferred ? [preferred] : cats;
   for (let i = 0; i < list.length; i++) {
     const o = list[i];
-    if (!o || o === c || !o.root?.visible || o.id >= maxId) continue;
+    if (!o || o === c || !o.root?.visible || !isResident(o)) continue;
     if (o.place || o.flight || tucked(o) || o.exit || o === passenger) continue;
     if (!isBonded(c, o)) continue;
     const d = range(c.p, o.p);
@@ -664,7 +664,6 @@ function seekSnuggle(c, preferred = null) {
 
 // Pick a floor spot that maximizes distance from all other visible resident cats.
 function pickQuietSpot(c) {
-  const maxId = residents();
   let best = null;
   let bestMinDist = -1;
   for (let i = 0; i < 18; i++) {
@@ -673,7 +672,7 @@ function pickQuietSpot(c) {
     let nearest = 10;
     for (let j = 0; j < cats.length; j++) {
       const o = cats[j];
-      if (o === c || !o.root?.visible || o.id >= maxId || tucked(o)) continue;
+      if (o === c || !o.root?.visible || !isResident(o) || tucked(o)) continue;
       nearest = min(nearest, range(q, o.p));
     }
     if (nearest > bestMinDist) {
@@ -878,10 +877,9 @@ function updateFoodFlock() {
 // R07: Behavior contagion when a cat starts inspect / punch / stare / highNap / perch / resting.
 function updateContagion() {
   // Broadcast newly started interesting behaviors to nearby idle cats.
-  const maxId = residents();
   for (let i = 0; i < cats.length; i++) {
     const leader = cats[i];
-    if (leader.id >= maxId || !CONTAGION_MODES.has(leader.mode) || leader.mode === 'eat') continue;
+    if (!isResident(leader) || !CONTAGION_MODES.has(leader.mode) || leader.mode === 'eat') continue;
     if (t - leader.since < 0.25) continue;
 
     const key = leader.mode + ':' + Math.round(leader.since * 10);

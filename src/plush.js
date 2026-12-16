@@ -82,7 +82,7 @@ function plushPiece(kind, model, side = 0) {
   p.shadow.scale.x = side ? 0.58 : 1;
   const height = kind === 'fish' ? 0.037 : side === 1 ? 0.032 : 0.04;
   return Object.assign(p, {
-    kind, model, side, height,
+    kind, model, side, height, itemId: null,
     vy: 0, falling: false, skyDrop: false, driftPhase: 0, dropped: false, claimedBy: null,
     vanishAt: Infinity, biteAt: null, napRequested: false,
     found: false, sleepAfterCarry: true,
@@ -166,6 +166,30 @@ function keepPlush(c) {
   if (c.favoritePlush && c.favoritePlush !== c.plush) c.favoritePlush.vanishAt = t + rn(16, 26);
   c.favoritePlush = c.plush;
   c.plush.vanishAt = Infinity;
+  c.plush.itemId ??= T.MathUtils.generateUUID();
+  const { itemId, kind, side } = c.plush;
+  pets[c.id].favorite = { itemId, kind, side };
+  scheduleHouseholdSave();
+}
+
+function restoreFavorite(c) {
+  const saved = pets[c.id].favorite;
+  if (!saved || c.favoritePlush) return;
+  const { kind, side, itemId } = saved;
+  let model = plushModel(kind);
+  if (side) {
+    model = model.children[side < 0 ? 0 : 1];
+    exposeStuffing(model, side);
+  }
+  const p = plushPiece(kind, model, side);
+  p.itemId = itemId;
+  p.root.position.copy(pickSkyDropSpot(0.32));
+  p.root.position.y = p.height;
+  p.floorQ = rot(-PI / 2, rn(-PI, PI));
+  p.root.quaternion.copy(p.floorQ);
+  p.shadow.position.set(p.root.position.x, 0.003, p.root.position.z);
+  p.seekAt = t + rn(18, 36);
+  c.favoritePlush = p;
 }
 
 function releasePlush(c) {
@@ -295,7 +319,7 @@ function carryPlush(c) {
   if (p.napRequested) return napWithPlush(c);
   if (p === c.favoritePlush) return go(c, choose(c, 0.92, c.dir, 0.48), 'carry');
   const rivals = cats.filter((o) =>
-    o !== c && o.id < residents() && !o.exit && !o.thunder && !o.partner && !o.place &&
+    o !== c && isResident(o) && !o.exit && !o.thunder && !o.partner && !o.place &&
     !o.flight && !o.den && !o.reserved && (free(o) && !guardsRest(o) || o.mode === 'roll')
   ).sort((a, b) => range(a.p, c.p) - range(b.p, c.p));
   for (const o of rivals) {
@@ -320,6 +344,11 @@ function carryPlush(c) {
   go(c, choose(c, rn(1.6, 2.25)), 'carry');
 }
 
+function exposeStuffing(half, side) {
+  half.getObjectByName('stuffing').visible = true;
+  half.position.x = -side * 0.046;
+}
+
 function ripPlush(c) {
   const o = c.partner, p = c.plush;
   const [front, back] = p.model.children;
@@ -329,8 +358,7 @@ function ripPlush(c) {
   const seam = p.root.position.clone();
   const stretch = p.root.scale.x;
   for (const [piece, half] of [[p, front], [q, back]]) {
-    half.getObjectByName('stuffing').visible = true;
-    half.position.x = -piece.side * 0.046;
+    exposeStuffing(half, piece.side);
     piece.root.quaternion.copy(p.root.quaternion);
     // Move the pivot to the torn half without moving the cloth itself.
     piece.root.position.copy(seam).add(V(-half.position.x * stretch, 0, 0).applyQuaternion(piece.root.quaternion));

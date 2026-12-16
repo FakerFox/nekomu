@@ -227,14 +227,14 @@ function pickSkyDropSpot(margin = 0.55) {
 }
 function alertCatsToDrop(pos, radius = 3.2) {
   for (const c of cats) {
-    if (c.id >= residents() || c.exit || c.flight || c.den) continue;
+    if (!isResident(c) || c.exit || c.flight || c.den) continue;
     if (range(c.p, pos) < radius) hear(c, pos, 1.5);
   }
 }
 function chooseToySeeker(pos) {
   const active = cats.filter(
     (c) =>
-      c.id < residents() &&
+      isResident(c) &&
       !c.exit &&
       !c.thunder &&
       !c.flight &&
@@ -309,15 +309,23 @@ function choose(c, d, a = c.dir, r = 0.35) {
     }
   return best || V();
 }
-function newCat(id) {
-  let c = makeRig(id);
-  const { name, sex, pawBias, habit, catInterest } = profiles[id];
+function newCat(id, profile = pets[id]) {
+  const c = makeRig(id);
+  setCoat(c, profile.coat);
+  // Keep the original five cats' builds. Each cat draws its own size,
+  // pace and motion offset independently of the room clock and arrival order.
+  let state = [352848, 2878479379, 1108528689, 1249833977, 3210716827][id] ?? Math.imul(id + 1, 0x9e3779b9);
+  function trait(lo, hi) {
+    state = nextSeed(state);
+    return mix(lo, hi, state / 4294967296);
+  }
+  const { name, sex, pawBias, habit, catInterest, temper } = profile;
   Object.assign(c, {
-    id, name, sex, pawBias, habit, catInterest,
+    id, name, sex, pawBias, habit, catInterest, temper,
     plump: [3, 9, 16].includes(id) ? 1 : 0,
     planted: [],
-    size: id === 0 ? 1 : rn(0.84, 1.075),
-    nature: rn(0.8, 1.22),
+    size: id === 0 ? 1 : trait(0.84, 1.075),
+    nature: trait(0.8, 1.22),
     speed: 0,
     actual: 0,
     turn: 0,
@@ -328,7 +336,7 @@ function newCat(id) {
     phase: rand(),
     goal: V(),
     stepLength: 0.33,
-    offset: rn(0, 27),
+    offset: trait(0, 27),
     head: V(),
     hurry: 0,
   });
@@ -479,9 +487,9 @@ function disconnect(c) {
   c.queue = null;
   clearFlock(c);
 }
-function addCat(entering) {
-  let id = cats.length,
-    c = pool[id] ?? (pool[id] = newCat(id));
+function addCat(entering, id = homeOrder[cats.length]) {
+  const slot = cats.length;
+  const c = pool[id] ?? (pool[id] = newCat(id));
   resetSlip(c);
   c.ground = null;
   c.lastDir = null;
@@ -526,17 +534,17 @@ function addCat(entering) {
     startPassage(c, true);
   } else {
     let q = V(-0.05, 0, 0.29);
-    if (id === 2) {
+    if (slot === 2) {
       q.set(1.04, 0, 0.23);
-    } else if (id && id !== 4) {
+    } else if (slot && (slot !== 4 || c.habit.linger)) {
       for (let i = 0; i < 70; i++) {
         q = randomPoint();
         if (clear(q, i < 38 ? 0.65 : i < 56 ? 0.48 : 0.34, c)) break;
       }
     }
     c.p.copy(q);
-    c.dir = c.heading = id ? rn(-2.8, 2.8) : 0.83;
-    if (id === 0) act(c, 'greet', 3.65);
+    c.dir = c.heading = slot ? rn(-2.8, 2.8) : 0.83;
+    if (slot === 0) act(c, 'greet', 3.65);
     else if (c.habit.linger) {
       act(c, c.habit === sleepy ? 'nap' : 'roll');
       // Give the paws room to stretch when the cat starts beside a wall.
@@ -544,7 +552,7 @@ function addCat(entering) {
       if (!valid(ahead(c.p, c.dir + side * 1.35, 0.52))) {
         c.dir = c.heading = yaw(c.p, V()) - side * 1.35;
       }
-    } else if (id === 4) {
+    } else if (slot === 4) {
       c.p.copy(lookout.top);
       c.place = lookout;
       c.heading = c.dir = napHeading(platforms);
@@ -552,6 +560,7 @@ function addCat(entering) {
     } else go(c, choose(c, 2.4, c.dir), 'sprint');
   }
   cats.push(c);
+  restoreFavorite(c);
   c.root.rotation.y = c.dir;
   pose(c, 1);
   return c;
@@ -562,13 +571,17 @@ function select(c) {
   if (handCat && c !== handCat) act(handCat, 'wait', 1.2);
   if (selected?.mode === 'manual') act(selected, 'wait', 1.2);
   selected = c;
-  $('name').textContent = c.name;
-  $('sexMark').textContent = c.sex === 'オス' ? '♂' : '♀';
-  $('sexMark').setAttribute('aria-label', c.sex);
-  $('fur').setAttribute('fill', '#' + profiles[c.id].base.toString(16).padStart(6, '0'));
+  showIdentity(c);
   still = 0;
   manual = false;
   keys.clear();
+}
+function showIdentity(c) {
+  $('name').textContent = c.name;
+  $('sexMark').textContent = c.sex === 'オス' ? '♂' : '♀';
+  $('sexMark').setAttribute('aria-label', c.sex);
+  $('editCats').firstElementChild.replaceWith(catBadge(c.coat));
+  $('editCats').setAttribute('aria-label', 'うちの猫　' + c.name + '（' + c.sex + '）');
 }
 function available(spot) {
   return !cats.some((o) => o.place === spot || o.reserved === spot);
@@ -770,7 +783,7 @@ function pair(c, style, user = false) {
   if (!user && isAloof(c)) return false;
   let near = cats
     .filter((o) => {
-      if (o === c || o === curious || o.den || o.litter || o.id >= residents() || (!user && o === selected && t <= latest + 7)) return false;
+      if (o === c || o === curious || o.den || o.litter || !isResident(o) || (!user && o === selected && t <= latest + 7)) return false;
       if (!user && isAloof(o)) return false;
       if (!user) {
         const aff = catAffinity(c, o);
@@ -790,7 +803,7 @@ function pair(c, style, user = false) {
     });
   if (!near.length && user) {
     let waiting = cats.find(
-      (o) => o !== c && o.id < residents() && o !== curious && !o.den && !o.litter && !o.partner && !o.flight && !o.place && !guardsRest(o),
+      (o) => o !== c && isResident(o) && o !== curious && !o.den && !o.litter && !o.partner && !o.flight && !o.place && !guardsRest(o),
     );
     if (waiting) near = [waiting];
   }
@@ -878,7 +891,7 @@ let foodDrop = { active: false, start: 0, height: 1.45, duration: 0.92, expireAt
 function chooseBowlSeeker(pos, preferHunger = true) {
   const active = cats.filter(
     (c) =>
-      c.id < residents() &&
+      isResident(c) &&
       !c.exit &&
       !c.thunder &&
       !c.flight &&
@@ -1046,7 +1059,7 @@ function finishMilk() {
 }
 function inviteMilkBuddy(primary) {
   const buddy = cats
-    .filter((o) => o !== primary && o.id < residents() && free(o) && !isAloof(o) && range(o.p, milk.position) < 2.4)
+    .filter((o) => o !== primary && isResident(o) && free(o) && !isAloof(o) && range(o.p, milk.position) < 2.4)
     .sort((a, b) => range(a.p, milk.position) - range(b.p, milk.position))[0];
   if (buddy && rand() < 0.65) {
     buddy.drinkTarget = 'milk';
@@ -1122,7 +1135,7 @@ function attractWaterDrinker(droppedBy) {
     .filter(
       (o) =>
         o !== droppedBy &&
-        o.id < residents() &&
+        isResident(o) &&
         !o.place &&
         !o.reserved &&
         !o.flight &&

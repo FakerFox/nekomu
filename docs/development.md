@@ -23,7 +23,8 @@
 | [src/scene.js](../src/scene.js)、[src/room.js](../src/room.js) | WebGL 2 レンダラー、照明、部屋と家具のジオメトリ生成 |
 | [src/face.js](../src/face.js)、[src/shape.js](../src/shape.js)、[src/skin.js](../src/skin.js) | 顔（連続面の黒目と虹彩、口元、ひげ）、体形と骨格ボーン、毛色模様とガードヘア（`fuzz`） |
 | [src/furfx.js](../src/furfx.js)、[src/shed.js](../src/shed.js) | なでたときの毛並みのたわみ・寝癖の頂点シェーダー変形、舞い散る抜け毛パーティクル |
-| [src/cats.js](../src/cats.js) | 100匹の名前、性別、利き手、毛色、性格ごとの行動傾向と他猫への関心度 |
+| [src/cats.js](../src/cats.js) | 100匹の固定 ID、名前、性別、利き手、毛色、性格ごとの行動傾向と他猫への関心度 |
+| [src/household.js](../src/household.js)、[src/roster.js](../src/roster.js) | 飼い猫のプロフィールと保存データ、猫を選んで編集する「うちの猫」画面 |
 | [src/travel.js](../src/travel.js)、[src/jump.js](../src/jump.js)、[src/pose.js](../src/pose.js) | 四肢の接地保持と踏み替え、低い縁のまたぎ、跳躍・昇降軌道、全身の関節姿勢と後肢計算 |
 | [src/rest.js](../src/rest.js)、[src/gaze.js](../src/gaze.js) | 聞き耳・寝返り・尻尾・香箱座り・片寄せ、視線追従・細い目・虚空凝視・フレーメン反応 |
 | [src/needs.js](../src/needs.js)、[src/social.js](../src/social.js)、[src/behavior.js](../src/behavior.js) | 内部欲求（空腹・甘え・遊び・眠気・好奇心・高所／狭所）、対人／対猫の態度切り替え・相性・群がり、行動選択と状態遷移 |
@@ -51,6 +52,13 @@
   - [test/pages.test.mjs](../test/pages.test.mjs): `dist/site/` 内の全ページのタブアイコン共有、ノート内のリンク・アンカー・`?replay=` パラメーター・動画／画像ファイルの存在、`docs/films.json` の出典表記と各ノート見出しとの双方向リンクを検査します。
 - `npm run test:browser`: `build:pages` 実行後、[test/browser.mjs](../test/browser.mjs) がインストール済みの Chrome をオフラインモードで起動して動作を検証します。Edge を使う場合は環境変数 `BROWSER_CHANNEL=msedge` を設定します。
 
+### うちの猫の保存と入退室
+
+- `profiles` の ID は 0〜99 の固定値で、体格・歩く速さ・動作の位相の生成、利き手、他の猫への関心度、初期の相性に使います。初期の5匹の体格と速さには従来の生成時の乱数シードを使います。個体の ID は表示順を変更しても再採番しません。
+- `homeOrder` の先頭から `requested` 匹が入室予定です。`rank` は ID から順番を引く表です。実際に部屋にいる `cats` はドアを通過中の猫や退出待ちの猫も含みます。選択・遊び相手の候補は `isResident` で判定します。全員の入れ替え時は最初の新入りが着くまで1匹残します。
+- ブラウザーの `localStorage` の `nekomu.household.v1` に、順番、匹数、各猫の ID・名前・毛柄・性格・お気に入り、変化した相性の組を保存します。毛柄の番号は元のプロフィールの配色と模様を指します。お気に入りは品の ID・種類・左右の切れ端の別を持ち、再読み込み時は持ち主の入室時に空いた床へ復元します。動作の途中経過や座標は保存しません。
+- 編集の確定と匹数の変更はその場で保存します。遊びによる相性やお気に入りの変化は最大0.5秒ごとにまとめ、ページを隠すときにも書き込みます。保存領域が使えない環境でも、そのページ内で遊べます。公開版と単体 HTML の間や、同時に開いたタブ間の変更は同期しません。
+
 ### インバンドル検証ハーネス（`test/rest-rig.mjs`）
 
 配布用の `dist/nekomu.html` にデバッグ用の内部状態やテスト関数を露出させないため、[test/rest-rig.mjs](../test/rest-rig.mjs) はテスト用のオフラインページ上で `bundle(extraSource)` を呼び出し、プライベートスコープの末尾に各検証関数を注入してシミュレーション時計を直接進めます。
@@ -61,6 +69,7 @@
 | [test/room.mjs](../test/room.mjs) | 部屋の家具・移動経路、壁際でのペア行動、混雑時のすれ違いとデッドロック回復 |
 | [test/jump-steps.mjs](../test/jump-steps.mjs) | 急角度の棚ジャンプ、低いベッド縁のまたぎ移動 |
 | [test/cats.mjs](../test/cats.mjs) | 壁の階段・猫タワーの一段ずつの降下と迂回、100匹のプロフィール設定 |
+| [test/household.mjs](../test/household.mjs) | ファイルの再読み込み、編集とキャンセル、並び替え、指定した猫の退出と帰宅、全員の入れ替え、体格・毛柄・性格・相性・ちぎれたお気に入りの保持、保存データの破損や保存不可の場合 |
 | [test/window.mjs](../test/window.mjs)、[test/climate.mjs](../test/climate.mjs) | 2026年12月の月相照合、日なた／日陰判定と日向ぼっこ、寒さによる場所選び、窓辺での小鳥・雨粒追従 |
 | [test/reactions.mjs](../test/reactions.mjs) | なでる手に対するまぶた・顔の傾き・片前足反応、稲光と雷鳴での反応分岐、うずくまり姿勢での肘の床面貫通防止 |
 | [test/social.mjs](../test/social.mjs) | 猫同士の相性（仲良しの寄り添い・相性の悪い相手の牽制・孤高タイプの独立性） |

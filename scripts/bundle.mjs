@@ -40,6 +40,8 @@ const parts = [
   'climate',
   'window',
   'replay',
+  'household',
+  'roster',
   'ui',
 ];
 export async function bundle(extraSource = '') {

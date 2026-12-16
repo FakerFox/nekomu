@@ -1,6 +1,7 @@
 // The reference course is independent of the moving waist. A step round
 // a neighbour does not become a new heading to steer the whole animal by.
 const walkingModes = new Set([
+  'doorwalk',
   'walk',
   'manual',
   'call',
@@ -44,7 +45,8 @@ function planRoutes() {
     if (a.flight || a.place || tucked(a)) continue;
     for (let k = 0; k < i; k++) {
       let b = cats[k];
-      if (b === a.partner || b.flight || b.place || tucked(b) || !(a.travelling || b.travelling)) continue;
+      if (b.flight || b.place || tucked(b) || !(a.travelling || b.travelling)) continue;
+      if (b === a.partner && !guardsRest(a) && !guardsRest(b)) continue;
       let x = b.rx - a.rx,
         z = b.rz - a.rz;
       if (x * x + z * z > 3.31) continue;
@@ -143,7 +145,7 @@ function passObject(c, b, f, r, dot, cross) {
   let following = b.pace > 0.075 && dot > 0.8;
   if (following && ((b.pace > c.pace + 0.04 && f < 0.18) || (b.pace >= c.pace - 0.042 && f > 0.45))) return;
   let sleeper = b.curl > 0.37;
-  let w = (sleeper ? 0.168 : b.girth / b.size + 0.184 * abs(cross)) * b.size;
+  let w = (sleeper ? 0.168 : b.girth / b.size + 0.184 * abs(cross) + 0.09 * (b.recline || 0)) * b.size;
   let len = (sleeper ? 0.16 : b.girth / b.size + 0.185 * abs(dot)) * b.size;
   let lateral = r + (sleeper ? 0 : 0.041 * cross * b.size);
   let clearance = w + c.girth + 0.009;
@@ -212,7 +214,7 @@ function courseYaw(c, p) {
 function steerBody(c, dt, want, drive, dist) {
   let error = ang(c.heading - c.dir);
   if (abs(error) > 2.94 && abs(c.yawRate) > 0.32 && error * c.yawRate < 0) error -= Math.sign(error) * TAU;
-  const rest = cl((c.curl || 0) + (c.sit || 0) + (c.stretch || 0) + (c.bend || 0));
+  const rest = cl((c.curl || 0) + (c.recline || 0) + (c.sit || 0) + (c.stretch || 0) + (c.bend || 0));
   const free = (1 - rest) * (c.flight?.ready ? 0 : 1);
   const limit = c.mode === 'pet' ? 2.35 : mix(3.02, 2.22, sm(0.36, 1.65, c.speed));
   const intended = cl(6.6 * error, -limit, limit) * free;
@@ -268,6 +270,13 @@ function contactBody(c) {
     c.nDiscs = 1;
     return;
   }
+  if (c.recline > 0.55) {
+    disc(0, 0, -0.115, 0.153 + r);
+    disc(1, 0, 0.095, 0.165 + r);
+    disc(2, 0, 0.212, 0.102);
+    c.nDiscs = 3;
+    return;
+  }
   let f = c.shoulderX,
     h = c.hipX,
     n = c.faceX;
@@ -287,7 +296,8 @@ function separate(dt) {
       for (let k = 0; k < i; k++) {
         let a = cats[i],
           b = cats[k];
-        if (a === b.partner || a.place || b.place || abs(a.p.y - b.p.y) > 0.145 || range(a.p, b.p) > 0.709)
+        if (a === b.partner && !guardsRest(a) && !guardsRest(b)) continue;
+        if (a.place || b.place || abs(a.p.y - b.p.y) > 0.145 || range(a.p, b.p) > 0.709)
           continue;
         let x = a.p.x - b.p.x,
           z = a.p.z - b.p.z,
@@ -311,8 +321,7 @@ function separate(dt) {
             }
           }
         if (!depth) continue;
-        let A = a.flight || tucked(a) || a === curious ? 0 : a.partner ? 0.1 : a.travelling ? 1 : 0.025;
-        let B = b.flight || tucked(b) || b === curious ? 0 : b.partner ? 0.1 : b.travelling ? 1 : 0.025;
+        let A = mobility(a), B = mobility(b);
         let delta = min(dt * 0.52, depth) / max(0.01, A + B);
         if (A) {
           a.p.x += dx * delta * A;
@@ -325,4 +334,9 @@ function separate(dt) {
           within(b.p);
         }
       }
+}
+function mobility(c) {
+  if (c === passenger || c.flight || tucked(c) || c === curious || guardsRest(c)) return 0;
+  if (c.exit) return 0.02 + 0.03 * max(0, c.exit.position);
+  return c.partner ? 0.1 : c.travelling ? 1 : 0.025;
 }

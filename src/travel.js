@@ -113,6 +113,7 @@ function strideTick(c, dt, speed) {
     (c.flight && c.flight.ready) ||
     [
       'nap',
+      'highNap',
       'stretch',
       'eat',
       'sit',

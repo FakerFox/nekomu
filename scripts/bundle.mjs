@@ -18,6 +18,8 @@ const parts = [
   'rest',
   'pose',
   'behavior',
+  'door',
+  'tower',
   'pass',
   'objects',
   'props',

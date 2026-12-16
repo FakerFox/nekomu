@@ -1,9 +1,9 @@
-// Work in shelf coordinates: +z is the open edge, on both sides of the room.
+// Work in shelf coordinates with +z toward the open edge.
 // At release the prop switches to a matching world-space parent, so hiding
 // the shelf to see through the wall never hides a falling object or its pieces.
 function shelfProp(id, title, spot, x, height, contactHeight, contactDepth) {
   const { shelf, top } = spot;
-  const home = V(x, top.y + height, shelfDepth / 2 - 0.086);
+  const home = V(spot.offset + x, top.y + height, shelfDepth / 2 - 0.086);
   const body = group(shelf);
   const world = group();
   world.position.copy(shelf.position);
@@ -13,15 +13,16 @@ function shelfProp(id, title, spot, x, height, contactHeight, contactDepth) {
     title,
     spot,
     home,
+    side: Math.sign(x),
     height,
     group: body,
     world,
     state: 'ready',
-    shadow: ao(shelf, x, home.z, 0.25, 0.24, 0.55, top.y + 0.002),
+    shadow: ao(shelf, home.x, home.z, 0.25, 0.24, 0.55, top.y + 0.002),
     debris: group(world),
     pieces: [],
-    target: shelf.localToWorld(V(x, top.y, home.z)),
-    touch: shelf.localToWorld(V(x * 0.92, top.y + contactHeight, home.z - contactDepth)),
+    target: shelf.localToWorld(V(home.x, top.y, home.z)),
+    touch: shelf.localToWorld(V(spot.offset + x * 0.92, top.y + contactHeight, home.z - contactDepth)),
     outward: V(0, 0, 1).applyQuaternion(shelf.quaternion),
   };
   body.userData.prop = p;
@@ -146,7 +147,7 @@ function fragment(p, mesh, x, y, z, duration, tilt = 0, angle = 0) {
 }
 
 const shelfProps = [
-  shelfProp('pot', '鉢植え', shelfSpots[0], 0.252, 0.07, 0.119, 0.09),
+  shelfProp('pot', '鉢植え', shelfSpots[0], -0.252, 0.07, 0.119, 0.09),
   shelfProp('toy', 'ひよこ', shelfSpots[1], -0.238, 0.059, 0.067, 0.078),
   shelfProp('frame', '写真立て', shelfSpots[1], 0.246, 0.092, 0.126, 0.049),
 ];
@@ -164,6 +165,11 @@ function resetProps(only) {
       }
     }
     p.spot.shelf.add(p.group, p.shadow);
+    p.reviveAt = null;
+    if (p.magic) p.magic.visible = false;
+    p.debris.scale.setScalar(1);
+    p.debris.rotation.y = 0;
+    p.group.scale.setScalar(1);
     p.group.visible = true;
     p.group.position.copy(p.home);
     p.group.rotation.set(p.id === 'frame' ? -0.17 : 0, 0, 0);
@@ -174,6 +180,62 @@ function resetProps(only) {
   }
 }
 resetProps();
+
+// A bloom at the broken pieces, a rising spiral and a last glint on the shelf.
+// Each prop owns its sprites so two repairs can overlap and be reset separately.
+const glintMap = texture(96, (ctx) => {
+  const halo = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+  halo.addColorStop(0, '#fff');
+  halo.addColorStop(0.32, '#ffffff88');
+  halo.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, 96, 96);
+  ctx.translate(48, 48);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(0, -44);
+  for (let i = 0; i < 4; i++) {
+    ctx.quadraticCurveTo(4, -4, 44, 0);
+    ctx.rotate(PI / 2);
+  }
+  ctx.fill();
+});
+function restoreMagic(p, age) {
+  if (age >= 4.2) return resetProps(p);
+  if (!p.magic) {
+    p.magic = group(p.world);
+    for (let i = 0; i < 24; i++) {
+      const material = new T.SpriteMaterial({
+        map: glintMap, color: [0xffcf61, 0xfff4ad, 0x90fff3][i % 3],
+        blending: i % 3 ? T.NormalBlending : T.AdditiveBlending, depthWrite: false,
+      });
+      p.magic.add(new T.Sprite(material));
+    }
+  }
+  p.magic.visible = true;
+  const lift = sm(0.46, 2.95, age);
+  const form = sm(2.42, 3.52, age);
+  const pos = p.debris.position.lerpVectors(p.brokenAt, p.home, lift);
+  pos.y += 0.39 * sin(PI * lift) + 0.085 * sm(0, 0.7, age) * (1 - lift);
+  p.debris.rotation.y = TAU * lift;
+  p.debris.scale.setScalar(1 - sm(1.28, 2.96, age));
+  p.group.visible = form > 0;
+  p.group.position.copy(p.home);
+  p.group.position.y += 0.1 * (1 - form);
+  p.group.rotation.set(p.id === 'frame' ? -0.17 : 0, (1 - form) * PI, 0);
+  p.group.scale.setScalar(form * (1 + 0.18 * sin(PI * form)));
+  p.shadow.position.lerpVectors(p.brokenAt, p.home, lift);
+  p.shadow.position.y = 0.003 + p.spot.top.y * lift;
+  p.shadow.material.opacity = 0.36 * (1 - sm(0, 1, age)) + 0.55 * form;
+  p.magic.children.forEach((spark, i) => {
+    const u = cl((age - (i % 6) * 0.133) / 3.5);
+    const a = i * 2.4 + age * (2.6 + i % 3);
+    const r = (0.16 + 0.11 * cos(i)) * (1 - 0.5 * sin(u * PI));
+    spark.position.set(pos.x + r * cos(a), pos.y + 0.12 + 0.14 * sin(i + 9 * u), pos.z + r * sin(a));
+    spark.scale.setScalar((0.062 + 0.046 * sin(i + 8 * age)) * sm(0, 0.1, u) * sm(1, 0.72, u));
+    spark.material.rotation = a * 0.33;
+  });
+}
 
 const firstTouch = 0.78,
   swatTime = 1.62;
@@ -220,7 +282,7 @@ function knockAction(c) {
   const reach = sm(probe ? -0.32 : -0.14, 0, a) * sm(0.28, probe ? 0.07 : 0.12, a);
   const follow = probe ? 0 : sm(0, 0.124, a) * sm(0.29, 0.16, a);
   const watch = sm(swatTime + 0.08, swatTime + 0.54, age);
-  const paw = Math.sign(p.home.x);
+  const paw = p.side;
   return {
     knock: true,
     paw,
@@ -246,6 +308,11 @@ function knockPaw(c, action, foot) {
 function stepProps(dt) {
   for (const p of shelfProps) {
     const g = p.group;
+    if (p.state === 'spent' && p.reviveAt !== null && t >= p.reviveAt) p.state = 'repair';
+    if (p.state === 'repair') {
+      restoreMagic(p, t - p.reviveAt);
+      continue;
+    }
     if (p.state === 'spent') continue;
     if (p.state === 'ready') {
       const c = cats.find((c) => c.knockProp === p && c.mode === 'knock' && c.knockAt !== null);
@@ -265,7 +332,7 @@ function stepProps(dt) {
       const travel = 0.113,
         speed = (2 * travel) / slide;
       g.position.z = p.home.z + travel * u * u + speed * air;
-      g.position.x = p.home.x + Math.sign(p.home.x) * 0.155 * air;
+      g.position.x = p.home.x + p.side * 0.155 * air;
       g.position.y = p.home.y - 4.905 * air * air;
       const frame = p.id === 'frame',
         toy = p.id === 'toy';
@@ -318,7 +385,11 @@ function stepProps(dt) {
           mesh.position.set(x * slide, y + bounce + 0.035 * (1 - u), z * slide);
           mesh.rotation.set(tilt + 0.65 * (1 - u), angle + 2 * (1 - u), 0, 'YXZ');
         }
-        if (age >= 0.6) p.state = 'spent';
+        if (age >= 0.6) {
+          p.state = 'spent';
+          p.brokenAt = p.debris.position.clone();
+          p.reviveAt = t + rn(120, 210);
+        }
       }
     }
     const onShelf = g.parent === p.spot.shelf;

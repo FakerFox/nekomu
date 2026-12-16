@@ -1,15 +1,21 @@
 import { readFile } from 'node:fs/promises';
 import { bundle } from '../scripts/bundle.mjs';
+import { checkRoom } from './room.mjs';
 
 // Exercise the real geometry in a separate browser page without exposing the
 // private rig, clock or these test functions in the downloadable simulator.
 export async function checkRestRig(browser) {
+  await runScenario(browser, checkRest);
+  await runScenario(browser, checkRoom);
+}
+
+async function runScenario(browser, scenario) {
   const page = await browser.newPage({ offline: true, viewport: { width: 640, height: 420 } });
   try {
     await page.setContent(await readFile(new URL('../src/index.html', import.meta.url), 'utf8'));
-    await page.addScriptTag({ content: await bundle(`window.checkRest = ${checkRest.toString()};`) });
-    await page.evaluate(() => window.checkRest());
-    console.log('Ear bindings and rest poses passed.');
+    await page.addScriptTag({ content: await bundle(`paused = true; window.runScenario = ${scenario.toString()};`) });
+    await page.evaluate(() => window.runScenario());
+    console.log(scenario.name + ' passed.');
   } finally {
     await page.close();
   }
@@ -17,6 +23,7 @@ export async function checkRestRig(browser) {
 
 function checkRest() {
   paused = true;
+  seed = 57;
   const check = (ok, message) => {
     if (!ok) throw new Error(message + ' at ' + t.toFixed(3));
   };
@@ -72,23 +79,29 @@ function checkRest() {
     step(23);
     check(c.head.y > 0.093 && side * c.listenYaw > 0.4, 'head should follow sound');
 
-    act(c, 'roll', 6.1);
-    step(144);
+    act(c, 'roll');
+    const plan = c.rollPlan;
+    const until = (age) => step(Math.round((age - (t - c.since)) * 60));
+    const turn = plan.find((m) => m.kind === 'turn');
+    check(c.timer >= (c.habit.linger ? 48 : 18) && turn, 'missing extended roll');
+    until(turn.start + 0.49 * turn.length);
     const chest = () => V(0, 1, 0).transformDirection(c.m[2]);
     check(chest().y < -0.95, 'belly should face up');
     const axis = chest();
-    act(c, 'roll', 6.1);
+    act(c, 'roll');
     step(1);
-    check(axis.dot(chest()) > 0.99, 'repeat command rewound the roll');
-    step(56);
+    check(c.rollPlan === plan && axis.dot(chest()) > 0.99, 'repeat command rewound the roll');
+    until(turn.start + turn.length);
     check(abs(chest().y) < 0.32, 'expected return to the flank');
-    step(117);
+    until(c.timer - 0.8);
     check(c.head.y > 0.104, 'should lift head before standing');
     act(c, 'wait', 1);
     step(60);
     check(!c.recline && chest().y > 0.95, 'interrupted rest did not unwind');
-    act(c, 'roll', 6.1);
-    step(145);
+    act(c, 'roll');
+    const nextTurn = c.rollPlan.find((m) => m.kind === 'turn');
+    check(nextTurn.length !== turn.length, 'identical timing across bouts');
+    until(nextTurn.start + 0.49 * nextTurn.length);
     act(c, 'wait', 1);
     step(1);
     check(chest().y < -0.8, 'interruption snapped to standing');
@@ -105,4 +118,63 @@ function checkRest() {
     const [base, tip] = angles.map((a) => Math.max(...a) - Math.min(...a));
     check(tip > 0.2 && base < tip * 0.5, 'tail tip should move independently');
   }
+
+  // The following pair exercise runs its own clock with only two actors.
+  cats.length = 2;
+  count(2);
+  const [visitor, host] = cats;
+  check(host.mode === 'roll' && host.rollPlan?.length >= 4, 'missing initial roll');
+  const advance = (frames) => {
+    for (let i = 0; i < frames; i++) {
+      t += 1 / 60;
+      stepGroup(1 / 60);
+      for (const cat of cats) pose(cat, 1 / 60);
+    }
+  };
+  for (const mode of ['roll', 'nap']) {
+    const side = mode === 'roll' ? -1 : 1;
+    for (const cat of cats) {
+      resetSlip(cat);
+      cat.ground = null;
+      cat.speed = cat.actual = 0;
+      cat.dir = cat.heading = cat.root.rotation.y = cat === host ? 0 : -side * PI / 2;
+    }
+    host.p.set(0, 0, 0);
+    visitor.p.set(side, 0, 0);
+    host.quietUntil = 0;
+    act(host, mode);
+    act(visitor, 'wait', 60);
+    advance(150);
+    const { since, timer, rollPlan } = host;
+    check(timer >= (mode === 'nap' ? 65 : 48), 'short rest for a homebody');
+    check(pair(visitor, 'spar'), 'visitor could not approach');
+    for (let i = 0; i < 300 && visitor.mode === 'meet'; i++) advance(1);
+    check(visitor.mode === 'tease', 'visitor did not reach the paws');
+    advance(47);
+    const paw = host.paws[side > 0 ? 1 : 0];
+    check(side * paw.position.x > 0.16 && host.head.y > 0.096, 'no paw or head response');
+    check((mode === 'nap' ? host.curl : host.recline) > 0.95, 'host stood up to swat');
+    advance(44);
+    check(!host.partner && !visitor.partner && visitor.mode === 'walk', 'pair did not separate');
+    check(!pair(visitor, 'tease'), 'immediate repeat visit');
+    advance(120);
+    check(range(visitor.p, host.p) > 0.68, 'visitor did not retreat');
+    check(host.mode === mode && host.since === since && host.timer === timer, 'rest restarted');
+    check(!host.p.length() && host.dir === 0, 'host displaced');
+    if (mode === 'roll') {
+      check(host.rollPlan === rollPlan && host.rolling > 0.99, 'roll did not resume');
+      const later = rollPlan.find((m) => m.start > t - since && m.kind === 'turn');
+      check(later, 'no later turn');
+      act(visitor, 'wait', 100);
+      advance(Math.round((later.start + 0.49 * later.length - (t - since)) * 60));
+      check(V(0, 1, 0).transformDirection(host.m[2]).y < -0.95, 'roll became motionless');
+    }
+    check(pair(visitor, 'pursue', true), 'manual invitation failed');
+    disconnect(visitor);
+    check(host.mode === mode && !host.partner && host.since === since, 'recall woke the host');
+  }
+  select(host);
+  doAction('walk', V(0, 0, 1));
+  advance(90);
+  check(host.p.z > 0.2, 'manual command did not wake the cat');
 }

@@ -16,8 +16,16 @@ try {
   page.setDefaultTimeout(15000);
   await page.goto(new URL('../dist/nekomu.html', import.meta.url).href);
   await page.locator('#loading').waitFor({ state: 'detached' });
-  assert.equal(await page.innerText('#number'), '20匹');
+  assert.equal(await page.innerText('#number'), '5匹');
   await page.click('#pause');
+  await page.click('#help');
+  assert.ok(await page.isVisible('#basicGuide'));
+  assert.match(await page.innerText('#buildInfo'), /nekomu v\d+\.\d+\.\d+/);
+  assert.equal(await page.getAttribute('#guide a:text-is("GitHub")', 'href'), 'https://github.com/espresso3389/nekomu');
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await page.isVisible('#playGuide'));
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isHidden('#guide'));
   await page.click('#demo');
   assert.equal(await page.innerText('#demoRate'), '0.25×');
 
@@ -176,7 +184,7 @@ try {
     await page.click('#' + id);
     assert.equal(await menu.getAttribute('open'), null);
   }
-  await extra('shelfLeft');
+  await extra('shelf');
   await waitForState('本棚の上でひと休み');
   await page.keyboard.press('j');
   await waitForState('飛び降り！');

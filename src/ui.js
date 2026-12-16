@@ -1,12 +1,13 @@
 function focusMode(on) {
   overview = !on;
   if (on) {
-    camAngle = selected.dir - 0.69;
+    const route = selected.place?.route || selected.reserved?.route;
+    camAngle = route ? (route === wallSteps ? 1.32 : -1.32) : selected.dir - 0.69;
     elev = 0.285;
     zoom = 1.33;
   } else {
-    wideAngle = 0.025;
-    wideElev = 0.816;
+    wideAngle = 0.37;
+    wideElev = 0.73;
     wideZoom = 1;
   }
   $('all').classList.toggle('active', !on);
@@ -24,10 +25,15 @@ function pause(v) {
 }
 function doAction(id, point) {
   let c = selected;
+  const route = id === 'tower' ? platforms : id === 'wallSteps' ? wallSteps : null;
   pause(false);
   latest = t;
   function command() {
     if (!cats.includes(c)) return;
+    if (id === 'sleep' && (c.place?.route || c.reserved?.route)) {
+      if (c.mode === 'highNap') highNap(c);
+      return;
+    }
     if (c.flight) {
       c.queue = command;
       return;
@@ -41,6 +47,7 @@ function doAction(id, point) {
       return;
     }
     if (id === 'knock') {
+      if (point.state === 'repair') return notify('小物が元に戻っています');
       if (point.state === 'falling' || point.state === 'down') return notify('落ち着くまで少し待ってね');
       if (c.place !== point.spot && c.reserved !== point.spot && !available(point.spot))
         return notify('この本棚は使用中です');
@@ -51,18 +58,27 @@ function doAction(id, point) {
       if (c.place) startKnock(c, point);
       else jumpUp(c, point.spot, (cat) => startKnock(cat, point));
       watchShelf(c, point.spot);
-      if (c === selected) camAngle = point.spot.shelf.rotation.y - Math.sign(point.home.x) * 0.61;
+      if (c === selected) camAngle = point.spot.shelf.rotation.y - point.side * 0.61;
       return;
     }
-    if (id === 'shelf' && c.place === point) return drop(c);
+    if (id === 'shelf' && c.place?.shelf) return drop(c);
+    if (route && c.place?.route === route) return drop(c);
     if (c.place) {
       drop(c);
       if (id !== 'jump' && !(id === 'bed' && c.place === bedSpot)) c.queue = command;
       return;
     }
     if (id === 'shelf') {
-      if (!jumpUp(c, point)) return notify('この本棚は使用中です');
-      watchShelf(c, point);
+      if (!jumpUp(c, 'shelf')) return notify('この本棚は使用中です');
+      watchShelf(c, c.reserved);
+    }
+    if (route) {
+      if (!visitSteps(c, route, true)) {
+        act(c, 'wait', 1);
+        return notify(route === wallSteps ? '壁の階段は使用中です' : '別の猫がタワーを登っています');
+      }
+      focusMode(true);
+      elev = 0.3;
     }
     if (id === 'punch') investigate(c);
     if (id === 'wand' || id === 'flick') {
@@ -100,9 +116,9 @@ function doAction(id, point) {
       if (id === 'tail') {
         act(c, 'tail', 5.6);
         c.heading = c.dir;
-      } else act(c, id, id === 'listen' ? 7.4 : 6.1);
+      } else act(c, id, id === 'listen' ? 7.4 : 0);
     }
-    if (id === 'sleep') act(c, 'nap', 10);
+    if (id === 'sleep') act(c, 'nap');
     if (id === 'wash') act(c, 'wash', 4.7);
     if (id === 'scratch') act(c, 'scratch', 3.65);
     if (id === 'stretch') act(c, 'stretch', 3.9);
@@ -136,13 +152,26 @@ function notify(msg) {
   timeout = setTimeout(() => ($('toast').hidden = true), 2100);
 }
 function status() {
+  const pending = requested !== cats.length || passenger;
+  const traffic = $('traffic');
+  traffic.hidden = !pending;
+  if (pending) {
+    const direction = passenger ? passenger.mode === 'enter' : requested > cats.length;
+    const text = (paused ? '再開後に' : '') + (direction ? '入室' : '退室') + (paused ? '' : '中') +
+      '　現在 ' + (cats.length - (passenger?.mode === 'enter' ? 1 : 0)) + '匹';
+    if (traffic.textContent !== text) traffic.textContent = text;
+  }
+  $('prev').disabled = $('next').disabled = residents() < 2;
   let c = selected,
     msg = paused ? '一時停止中' : labels[c.mode];
   if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
   if (c.mode === 'wand' && c.nuzzle > 0.7) msg = '頬をすりすり';
   if (c.mode === 'flick' && c.feather?.stroke?.hit) msg = '羽根に猫パンチ！';
   if (c.mode === 'climb' && c.reserved?.shelf) msg = '本棚に向かっています';
+  if (c.mode === 'climb' && c.reserved?.route)
+    msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
+  if (c.mode === 'climbStep' && c.place === c.place.route.at(-1)) msg = '寝る向きを決めています';
   if (c.mode === 'knock') {
     const prop = c.knockProp;
     msg =
@@ -161,7 +190,12 @@ function status() {
         : c.flight?.style === 'down'
           ? '飛び降り！'
           : 'ジャンプ！';
-  if (c.partner)
+  if (c.flight?.slip) msg = c.mode === 'air' ? '足を滑らせた！' : 'くるっと着地';
+  if (c.partner && guardsRest(c)) {
+    if (c.partner.mode === 'tease') msg = '寝たまま前足でお断り';
+  } else if (c.partner && c.social === 'tease') {
+    msg = coats[c.partner.id][0] + (c.mode === 'meet' ? 'のそばへ' : 'にちょっかい');
+  } else if (c.partner)
     msg =
       coats[c.partner.id][0] +
       'と' +
@@ -174,6 +208,7 @@ function status() {
         groomed: '毛づくろい',
       }[c.mode] || '遊んでいます');
   if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
+  if (c.partner && c.place?.route) msg = '寝場所をめぐる小競り合い';
   if (c.mode === 'punch')
     msg =
       t - c.since < 0.88
@@ -198,7 +233,7 @@ function status() {
     );
     if (b.id === 'mouse' || b.id === 'ball')
       b.classList.toggle('on', ballOwner === c && (b.id === 'mouse') === mouseMode);
-    if (['spar', 'pursue'].includes(b.id)) b.disabled = cats.length < 2;
+    if (['spar', 'pursue'].includes(b.id)) b.disabled = residents() < 2;
   }
   let jumpLabel = c.place === bedSpot ? '降りる' : c.place ? '飛び降り' : 'ジャンプ';
   if ($('jumpText').textContent !== jumpLabel) $('jumpText').textContent = jumpLabel;
@@ -219,9 +254,9 @@ function view(dt) {
     rise = wideElev + (portrait ? 0.26 : 0);
     rise = cl(rise, 0.42, 1.5);
     let step = Math.abs(sin(a * 2));
-    dist = wideZoom * max(3.58 + 4.69 * sin(rise) + 1.14 * step, (8.59 + 1.26 * step) / aspect);
-    if (portrait) dist = max(dist, (9.22 / aspect) * wideZoom);
-    focus.set(0, 0.036, 0.324);
+    dist = wideZoom * max(4.64 + 4.69 * sin(rise) + 1.34 * step, (9.27 + 1.65 * step) / aspect);
+    if (portrait) dist = max(dist, (11.35 / aspect) * wideZoom);
+    focus.set(0, 0.036, 0.04);
   } else {
     focus
       .set(0, 0.188 - 0.081 * c.curl - 0.034 * c.bend + 0.018 * c.sit, 0.045)
@@ -232,7 +267,7 @@ function view(dt) {
     if (c.partner) {
       let d = range(p, c.partner.p);
       focus.lerp(c.partner.p, 0.5 * min(1, 1.69 / max(0.001, d)));
-      focus.y = 0.163;
+      focus.y = 0.163 + (p.y + c.partner.p.y) / 2;
       dist = max(dist, (1 + min(1.8, d) * 1.24) * max(1, 1.2 / aspect));
     }
     if (c === ballOwner) {
@@ -269,7 +304,11 @@ function view(dt) {
       focus.y = 0.27 * c.size;
       dist = max(dist, 1.6 * c.size);
     }
-    if (c.flight || c.mode === 'climb' || c.mode === 'perch') {
+    const route = c.place?.route || c.reserved?.route || c.flight?.route;
+    if (route) {
+      focus.lerp(route === wallSteps ? V(-3, 0.96, -0.32) : V(2.82, 0.96, 0.35), c.mode === 'highNap' ? 0 : 0.28);
+      dist = max(dist, (c.mode === 'highNap' ? 1.14 : c.partner ? 2.25 : 2.85) * max(1, 1.08 / aspect));
+    } else if (c.flight || c.mode === 'climb' || c.mode === 'perch') {
       let spot = c.reserved || c.place;
       if (spot?.shelf && c.mode === 'perch') {
         dist = max(dist, 1.44);
@@ -286,12 +325,12 @@ function view(dt) {
       dist = max(dist, 1.07);
     }
     let obstacles = [
-      [-3.34, -2.66, -1.26, 0.76, c.place?.shelf ? 0.89 : 1.22],
+      [-3.34, -2.66, -1.37, 0.81, route === wallSteps ? 0 : 1.63],
       [0.64, 2.92, -2.56, -1.55, c.place || c.flight?.style === 'up' ? 0.58 : 1.02],
       [-0.6, 1.4, 2.16, 2.8, c.place?.shelf ? 0.89 : 1.31],
-      [-2.37, -1.52, -2.51, -1.82, 1.14],
-      [2.35, 3.3, 1.38, 2.43, 1.36],
-      [2.56, 3.23, -0.123, 0.58, 0.34],
+      [-2, -1.08, -2.62, -1.82, 1.14],
+      [2.35, 3.3, 1.68, 2.58, 1.16],
+      [2.55, 3.23, -0.51, 1.12, route === platforms ? 0 : 1.62],
     ];
     for (let d = 0.16; d < dist + 0.04; d += 0.06) {
       let X = focus.x + d * sin(a),
@@ -328,9 +367,9 @@ function view(dt) {
       (x < -2.72 && camera.position.x < -2.7);
     o.visible = !(near && camDist > 2.33);
   }
-  for (const spot of shelfSpots) {
-    if (!available(spot)) spot.shelf.visible = true;
-  }
+  if (wallSteps.some((step) => !available(step))) wallShelves.visible = true;
+  if ((overview && safeAngle > 0.6) || shelfSpots.some((spot) => !available(spot)) || shelfProps.some((p) => p.state === 'repair'))
+    shelfSpots[0].shelf.visible = true;
   for (let a of cats) {
     let d = camera.position.distanceTo(a.p);
     let fine = d < 1.68 || (a === c && d < 3.55) || (a === c.partner && d < 3.55);
@@ -341,6 +380,7 @@ function view(dt) {
         ? (a.p.y - (a.mode === 'land' ? a.flight.to.y : a.flight.from.y)) / a.size
         : 0;
     a.shadow.position.y = 0.004 - h;
+    a.shadow.scale.set(1, a.place?.route ? 0.48 : 1, 1);
     a.shadow.visible = !a.flight || a.mode !== 'air' || a.flight.style === 'pounce';
     for (const [l, paw] of a.paws.entries()) {
       paw.visible = !a.flight || a.mode !== 'air';
@@ -402,19 +442,48 @@ $('extras').addEventListener('click', (e) => {
       'knock',
       shelfProps.find((p) => p.id === button.dataset.prop),
     );
-  else if (button.dataset.shelf) doAction('shelf', shelfSpots[Number(button.dataset.shelf)]);
   else doAction(button.id);
 });
-$('help').onclick = () => $('guide').showModal();
-$('close').onclick = () => $('guide').close();
+const guide = $('guide');
+const guideTabs = [...guide.querySelectorAll('[role="tab"]')];
+function showGuideTab(tab) {
+  for (const item of guideTabs) {
+    const active = item === tab;
+    item.tabIndex = active ? 0 : -1;
+    item.setAttribute('aria-selected', String(active));
+    $(item.getAttribute('aria-controls')).hidden = !active;
+  }
+}
+for (const [i, tab] of guideTabs.entries()) {
+  tab.onclick = () => showGuideTab(tab);
+  tab.onkeydown = (e) => {
+    const n = guideTabs.length;
+    const next = { ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    showGuideTab(guideTabs[next]);
+    guideTabs[next].focus();
+  };
+}
+$('help').onclick = () => {
+  keys.clear();
+  closeExtras();
+  showGuideTab(guideTabs[0]);
+  guide.showModal();
+  $('basicGuide').scrollTop = 0;
+};
+$('dismissGuide').onclick = $('close').onclick = () => guide.close();
+guide.onclick = (e) => {
+  if (e.target === guide) guide.close();
+};
 $('home').onclick = () => focusMode(!overview);
 $('all').onclick = () => focusMode(false);
 $('one').onclick = () => focusMode(true);
 $('amount').oninput = (e) => count(+e.target.value);
-$('minus').onclick = () => count(cats.length - 1);
-$('plus').onclick = () => count(cats.length + 1);
-$('next').onclick = () => select(cats[(selected.id + 1) % cats.length]);
-$('prev').onclick = () => select(cats[(selected.id + cats.length - 1) % cats.length]);
+$('minus').onclick = () => count(requested - 1);
+$('plus').onclick = () => count(requested + 1);
+$('next').onclick = () => select(cats[(selected.id + 1) % residents()]);
+$('prev').onclick = () => select(cats[(selected.id + residents() - 1) % residents()]);
 $('full').onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -542,6 +611,7 @@ canvas.onpointerup = (e) => {
   let hit = null,
     best = 1e6;
   for (let c of cats) {
+    if (c.id >= residents()) continue;
     let d = 1;
     for (let pt of [c.head, V(0, 0.172, 0.084), V(0, 0.147, -0.095), V(0, 0.066, 0.033)])
       d = min(
@@ -563,19 +633,18 @@ canvas.onpointerup = (e) => {
     return;
   }
   if (visitor.visible && ray.intersectObject(visitor, true).length) return doAction('punch');
+  if (tower.visible && ray.intersectObject(tower, true).some((hit) => hit.object.castShadow)) return doAction('tower');
+  if (wallShelves.visible && ray.intersectObject(wallShelves, true).length) return doAction('wallSteps');
   for (const prop of shelfProps) {
     if (prop.state === 'ready' && prop.spot.shelf.visible && ray.intersectObject(prop.group, true).length)
       return doAction('knock', prop);
   }
-  for (const spot of shelfSpots) {
-    if (spot.shelf.visible && ray.intersectObject(spot.shelf, true).some((h) => h.object.castShadow)) {
-      return doAction('shelf', spot);
-    }
-  }
+  const bookcase = shelfSpots[0].shelf;
+  if (bookcase.visible && ray.intersectObject(bookcase, true).some((h) => h.object.castShadow)) return doAction('shelf');
   if (ray.intersectObject(bed, true).some((hit) => hit.object.castShadow)) return doAction('bed');
   for (let d of dens)
     if (ray.intersectObject(d.g, true).some((h) => h.object.castShadow)) {
-      if (d.owner) select(d.owner);
+      if (d.owner && d.owner.id < residents()) select(d.owner);
       else doAction('box', d);
       return;
     }
@@ -611,8 +680,8 @@ function loop(ms) {
   requestAnimationFrame(loop);
 }
 seed = 352848;
-count(20);
-seekBox(cats[6]);
+while (cats.length < requested) addCat(false);
+count(requested);
 focusMode(false);
 view(0.1);
 status();

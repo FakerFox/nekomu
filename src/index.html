@@ -33,12 +33,13 @@
         <button id="all">全体</button><button id="one">追尾</button><button id="demo">動きを見る</button>
       </div>
       <span class="divide"></span><button id="minus" aria-label="1匹減らす">−</button
-      ><input type="range" id="amount" min="1" max="20" value="20" aria-label="猫の数" /><button
+      ><input type="range" id="amount" min="1" max="20" value="5" aria-label="猫の数" /><button
         id="plus"
         aria-label="1匹増やす"
       >
         ＋</button
-      ><output id="number">20匹</output>
+      ><output id="number">5匹</output>
+      <span id="traffic" hidden></span>
     </section>
     <canvas id="track" class="inReview" hidden aria-hidden="true"></canvas>
     <div id="hindReadout" class="inReview" hidden title="モデルの骨同士がなす角度（まっすぐ伸びた状態が180度）">
@@ -105,10 +106,9 @@
       <button class="glass" id="full" title="全画面" aria-label="全画面">
         <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
       </button>
-      <button class="glass" id="help" title="遊び方" aria-label="遊び方">
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9.4" />
-          <path d="M9 9a3 3 0 016 0c0 2.8-3 2.4-3 5m0 3v.15" stroke-width="2" />
+      <button class="glass" id="help" title="遊び方とバージョン" aria-label="遊び方" aria-haspopup="dialog" aria-controls="guide">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7.6 7.8C8 2 17 2 17 7.6c0 4.1-5 3.7-5 7M12 19v.2" stroke-width="2.9" />
         </svg>
       </button>
     </aside>
@@ -122,13 +122,14 @@
         <summary>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 21V6h18v15M3 17h18M6 14V9m3 5V8m4 6V9m5 5-2-5M2 6h20" />
-          </svg>本棚
+          </svg>棚・タワー
         </summary>
         <div class="options glass">
-          <strong>本棚にのぼる</strong>
+          <strong>高い場所にのぼる</strong>
           <div>
-            <button id="shelfLeft" data-shelf="0">左の本棚</button>
-            <button id="shelfFront" data-shelf="1">手前の本棚</button>
+            <button id="shelf">本棚</button>
+            <button id="wallSteps">壁の階段</button>
+            <button id="tower">猫タワー</button>
           </div>
           <strong>猫パンチで落とす</strong>
           <div>
@@ -223,7 +224,7 @@
         <svg viewBox="0 0 24 24">
           <path d="M3 19h5m-5 0q5-3 6-7l3-5q2-3 5 1l3 10m-6-9 1 9h2M8 14q2 4 7 2M17 8q6 0 4-6" /></svg
         ><span>伸び</span></button
-      ><button id="sleep" data-mode="nap">
+      ><button id="sleep" data-mode="nap highNap">
         <svg viewBox="0 0 24 24"><path d="M16 14q-7 1-8-7a8 8 0 1 0 11 10M14 4h6l-6 6h6" /></svg
         ><span>眠る</span></button
       ><button id="box" data-mode="boxwalk boxin boxsleep boxout">
@@ -253,36 +254,96 @@
       </button>
     </nav>
     <span id="heart">♥</span>
-    <dialog id="guide">
-      <h2>こむぎと仲間たち</h2>
-      <a class="notesLink" href="./notes/">研究ノートと実写の比較動画を見る →</a>
-      <p>
-        猫をタップして選び、下のボタンで遊びます。もう一度タップするとその子を追いかけます。追尾中の猫をタップすると、なでられます。
-      </p>
-      <p>
-        「動きを見る」でジャンプやすれ違いをスロー再生できます。「しぐさ」では方向転換や自分の体のお手入れを観察できます。チェックを外すと目印が消えます。ドラッグで視点を変え、スライダーや左右の矢印キーでコマ送りできます。
-      </p>
-      <p>
-        「ボール」や「ネズミ」で獲物を狙って飛びかかり、「ジャンプ」で家具に飛び乗ります。高い場所では「飛び降り」に変わります。右上の「1×」で半速、4分の1速にできます。
-      </p>
-      <p>
-        「猫パンチ」で揺れるおもちゃを出します。そっと触れて様子を見た後、上から叩いたり横から払ったりします。「威嚇」は近くの猫とにらみ合ってからパンチの応酬に。「箱に入る」で空き箱を探してお昼寝します。空の箱を直接タップしても遊べます。
-      </p>
-      <p>赤い丸いベッドをタップするか B キーを押すと、縁を歩いてまたぎます。</p>
-      <p>「本棚」で行き先を選ぶか、部屋の本棚をタップすると上にのぼります。天板にいる間は「飛び降り」や J キーで床に戻れます。</p>
-      <p>「本棚」から小物を選ぶと、猫がのぼって前足で落とします。割れた鉢や写真立て、転がったひよこは「小物を元に戻す」で片付きます。</p>
-      <p>「くつろぐ」から「聞き耳」を選ぶと、耳が先に動き、顔があとから上がります。「ごろごろ」では左右の前足の違い、「ご機嫌な尾」ではしっぽの先が止まる瞬間に注目してください。</p>
-      <p>「猫じゃらし」で羽根を頬に寄せると目を細めます。「猫パンチ」を選んで追尾中にドラッグすると、羽根を動かせます。前足が届くところまで下げてみてください。</p>
-      <p>G キーで自分の前足をなめ、K キーで後ろ足を使って肩の後ろをかきます。「毛づくろい」では近くにいる猫の毛をなめます。</p>
-      <p>「動きを見る」で「後ろ足の骨格」にチェックすると、股関節から膝、飛節、足先までの線を表示します。黄色の点が膝、水色の点が飛節です。</p>
-      <div><b>猫の数</b>スライダーで1〜20匹</div>
-      <div><b>全体と追尾を切り替え</b>V キー</div>
-      <div><b>行き先を決める</b>床をタップ</div>
-      <div><b>自由に歩く</b>矢印キー ／ WASD</div>
-      <div><b>走る</b>Shift ＋ 移動キー</div>
-      <div><b>見回す</b>ドラッグ</div>
-      <div><b>近づく・離れる</b>ホイール ／ ピンチ</div>
-      <button id="close">部屋に戻る</button>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <div class="guideHead">
+        <span>こむぎと仲間たち</span>
+        <h2 id="guideTitle">遊び方</h2>
+        <svg class="guideCat" viewBox="0 0 210 90" aria-hidden="true">
+          <g fill="none" stroke="#b96b34" stroke-width="2.6">
+            <path d="M15 46h8l-8 9h8m4-27h11L27 40h11m4-34h15L42 22h15"/>
+          </g>
+          <g stroke="#743c23" stroke-width="2.4" fill="#ef9f50">
+            <path d="M82 83C84 48 115 27 147 32s42 27 40 51Z"/>
+            <path stroke="none" fill="#bc5c2b" d="M131 32q9 19-5 27 4-13-8-24m34 0q7 11-4 21 1-12-10-23"/>
+            <path d="M130 84q0-15 18-15c35 2 42-9 37-19-5-11 10-17 16-6 12 24-10 42-38 42Z"/>
+            <path fill="none" stroke="#bc5c2b" stroke-width="5.5" d="M187 61q6-2 12 4m-23 5q6 2 8 9m-25-7 1 10"/>
+            <path d="M44 66Q39 51 45 31q2-5 20 9 15-5 29 0 21-14 22-7l-1 20c13 25-10 33-33 33-17 0-34-3-38-20Z"/>
+            <path fill="#f8b99a" stroke="none" d="M48 36l10 8-10 6Zm62 2-10 6 10 6Z"/>
+            <path fill="#bd5e2e" stroke="none" d="M68 40l5 11 2-12m3 0 4 15 3-15m3 1 2 11 4-10M44 56l11 4-10 3m72-6-11 5 12 2"/>
+            <path fill="#fff5dc" stroke="none" d="M52 74Q51 63 67 63q9 0 14-8 4 7 13 8 14 1 13 13-12 11-26 9-19 0-29-11"/>
+            <path fill="none" d="M59 60q5 6 11 0m21 0q5 6 11 0M81 69q-2 7-8 3m8-3q3 7 8 3"/>
+            <path fill="#743c23" d="M78 66h6l-3 3Z"/>
+            <path fill="none" stroke-width="1.6" d="M55 68l-15-2m16 6-15 3m64-6 14-2m-14 6 15 3"/>
+            <path fill="#fff5dc" d="M34 84c0-14 26-14 27 0Zm69 0c0-14 26-14 27 0Z"/>
+            <path stroke-width="1.5" d="M44 83v-3m6 3v-3m63 3v-3m6 3v-3"/>
+          </g>
+        </svg>
+        <button id="dismissGuide" aria-label="閉じる" title="閉じる（Esc）">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="guideTabs" role="tablist" aria-label="遊び方の項目">
+        <button role="tab" id="basicTab" aria-selected="true" aria-controls="basicGuide" autofocus>基本の操作</button>
+        <button role="tab" id="playTab" aria-selected="false" aria-controls="playGuide" tabindex="-1">猫と遊ぶ</button>
+        <button role="tab" id="watchTab" aria-selected="false" aria-controls="watchGuide" tabindex="-1">動きを見る</button>
+      </div>
+      <section role="tabpanel" id="basicGuide" aria-labelledby="basicTab" tabindex="0">
+        <dl>
+          <div>
+            <dt><svg viewBox="0 0 24 24"><path d="M3 13 4 4l5 3q3-1 6 0l5-3 1 9q0 7-9 7t-9-7Zm5-1v1m8-1v1m-5 2h2"/></svg>猫を選ぶ</dt>
+            <dd>猫をタップするか左上の矢印で選びます。最初は5匹。上のスライダーで1〜20匹に変えると、左の壁の小さなドアから出入りします。</dd>
+          </div>
+          <div>
+            <dt><svg viewBox="0 0 24 24"><path d="M2 14h4l2-2h5a2 2 0 010 4h-3 5l5-3q3-.8 2 2l-8 6H8l-3-2H2M12 9C3 4 10 0 12 4 15 0 21 4 12 9Z"/></svg>追尾・なでる</dt>
+            <dd>選んだ猫をもう一度タップすると追尾します。追尾中にその子をタップすると、なでられます。</dd>
+          </div>
+          <div>
+            <dt><svg viewBox="0 0 24 24"><path d="m4 3 16 9-7 1 4 7-3 1-4-7-4 5Z"/></svg>歩く・走る</dt>
+            <dd>床をタップして行き先を指定。<kbd>矢印</kbd> または <kbd>WASD</kbd> で歩き、<kbd>Shift</kbd> を押しながら移動すると走ります。</dd>
+          </div>
+          <div>
+            <dt><svg viewBox="0 0 24 24"><path d="M5 7h3l2-3h4l2 3h3q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>視点を変える</dt>
+            <dd>ドラッグで見回し、ホイールやピンチで拡大・縮小。<kbd>V</kbd> で全体と追尾を切り替えます。</dd>
+          </div>
+          <div>
+            <dt><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>再生速度</dt>
+            <dd>右上の「1×」を押すと、0.5倍、0.25倍、等速の順に変わります。隣のボタンで一時停止・再開できます。</dd>
+          </div>
+        </dl>
+      </section>
+      <section role="tabpanel" id="playGuide" aria-labelledby="playTab" tabindex="0" hidden>
+        <dl>
+          <div><dt>おもちゃ</dt><dd>「ボール」や「ネズミ」を追って飛びかかります。「猫パンチ」では揺れるおもちゃをつついたり、横から払ったりします。</dd></div>
+          <div><dt>猫じゃらし</dt><dd>「頬をなでる」で羽根にすり寄ります。「猫パンチ」を選んで追尾中にドラッグすると、羽根を動かせます。</dd></div>
+          <div><dt>棚・タワー</dt><dd>「壁の階段」や「猫タワー」を選ぶと、段を跳び移って一番上でお昼寝。寝場所を取り合って2匹とも落ちることも。<kbd>J</kbd> で家具に飛び乗ったり、床に降りたりできます。</dd></div>
+          <div><dt>本棚の小物</dt><dd>小物をタップすると猫パンチで落とします。壊れた鉢植えや写真立ては、数分待つと光に包まれて元に戻ります。</dd></div>
+          <div><dt>箱・ベッド</dt><dd>「箱に入る」か空の箱をタップすると、中でお昼寝。赤いベッドをタップするか <kbd>B</kbd> を押すと、縁をまたぎます。</dd></div>
+          <div><dt>くつろぐ</dt><dd>「聞き耳」では耳が顔より先に動きます。「ごろごろ」では寝返りの合間に前足を伸ばします。「ご機嫌な尾」では尾の先に注目。</dd></div>
+          <div><dt>お手入れ</dt><dd><kbd>G</kbd> で前足をなめ、<kbd>K</kbd> で背中をかきます。「毛づくろい」では近くの猫の毛をなめます。</dd></div>
+          <div><dt>猫同士の遊び</dt><dd>2匹以上で「威嚇」や「追いっこ」ができます。ごろごろ好きのすずとルナ、眠るのが好きなゆきとおもちは、休んでいるときに誘うと寝たまま前足で追い払います。</dd></div>
+        </dl>
+      </section>
+      <section role="tabpanel" id="watchGuide" aria-labelledby="watchTab" tabindex="0" hidden>
+        <dl>
+          <div><dt>動きを選ぶ</dt><dd>部屋の上にある「動きを見る」で、ジャンプやすれ違いをスロー再生。「しぐさ」では方向転換やお手入れも観察できます。</dd></div>
+          <div><dt>コマ送り</dt><dd>スライダーか <kbd>←</kbd> <kbd>→</kbd> で前後のコマへ。画面をタップするか <kbd>Space</kbd> で再生・一時停止します。</dd></div>
+          <div><dt>肩・腰と足跡</dt><dd>チェックで目印を切り替えます。「振り向く」「角を曲がる」では足跡も表示できます。緑は前足、赤は後ろ足です。</dd></div>
+          <div><dt>後ろ足の骨格</dt><dd>股関節から膝、飛節、足先までを線で結びます。黄色い点が膝、水色の点が飛節です。ドラッグで観察する角度を変えられます。</dd></div>
+          <div><dt>観察を終える</dt><dd>左上の「部屋に戻る」か <kbd>Esc</kbd> で、猫たちのいる部屋に戻ります。</dd></div>
+        </dl>
+      </section>
+      <footer class="guideFoot">
+        <div class="guideLinks">
+          <a class="notesLink" href="./notes/" target="_blank" rel="noopener noreferrer">研究ノートと比較動画</a>
+          <a href="https://github.com/espresso3389/nekomu" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+        <div id="buildInfo">
+          <b>nekomu v<!--VERSION--></b>
+          <svg viewBox="0 0 24 24" aria-label="コミット" role="img"><circle cx="12" cy="12" r="5"/><path d="M2 12h5m10 0h5"/></svg>
+          <!--REVISION-->
+        </div>
+        <button id="close">部屋に戻る</button>
+      </footer>
     </dialog>
     <div id="loading">こむぎのお部屋を準備中…</div>
     <script>

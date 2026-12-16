@@ -143,8 +143,18 @@ const corners = [
   [-1.63, 1, -1, 1],
   [2.13, 1.21, 1, 1],
 ];
+// Narrow passage to the wall behind the cat tree, past the corner at (2.13, 1.21).
+const inWallGap = (p) => p.x > 2.13 && p.z > 1.21;
 function within(p, c) {
-  p.x = cl(p.x, -2.357, 2.28);
+  // Leave the normal patrol area only to reach the rope or the gap
+  // between the tower and plant. Keep the way back open on interruption.
+  const clawGoal = c?.mode === 'clawWalk' && c.clawSite.kind;
+  if (p.x > 2.13 && ((clawGoal === 'wall' && p.z > 1.21) || (c && inWallGap(c.p)))) {
+    p.x = min(p.x, 3.04);
+    p.z = cl(p.z, 1.211, 1.53);
+    return p;
+  }
+  p.x = cl(p.x, -2.357, c?.p.x > 2.28 || clawGoal === 'post' ? 2.51 : 2.28);
   const atWindow = c && (c.mode === 'windowWalk' || c.p.z < -2.075);
   p.z = cl(p.z, atWindow ? -2.55 : -2.075, 1.895);
   for (let [x, z, a, b] of corners) {
@@ -161,6 +171,11 @@ function valid(p) {
   return p.distanceToSquared(within(p.clone())) < 0.00001;
 }
 function steer(p, q) {
+  if (inWallGap(q)) {
+    if (inWallGap(p) || (p.z > 1.22 && p.z < 1.48)) return q;
+    q = V(2.02, 0, 1.32);
+  }
+  if (inWallGap(p)) return V(2.02, 0, 1.32);
   for (let [x, z, a, b] of corners) {
     let u = (p.x - x) * a,
       v = (p.z - z) * b,
@@ -293,7 +308,7 @@ function act(c, mode, seconds = 0) {
   c.crowdWait = 0;
 }
 function go(c, p, m = 'walk') {
-  c.goal.copy(m === 'windowWalk' ? p : within(p.clone()));
+  c.goal.copy(m === 'windowWalk' || m === 'clawWalk' ? p : within(p.clone()));
   c.goal.y = 0;
   act(c, m);
 }
@@ -535,12 +550,10 @@ function finishJump(c) {
     if (style === 'stepDown') return act(c, 'descendStep', c.habit.linger ? rn(0.3, 0.68) : rn(0.08, 0.21));
     if (c.place.route) return act(c, 'climbStep', rn(0.16, 0.37));
     act(c, c.place === bedSpot ? 'bedrest' : 'perch', c.place.shelf ? rn(3.6, 7) : rn(1.5, 4.5));
-    if (c.place.shelf) {
-      if (onPerch) onPerch(c);
-      else if (c !== selected && rand() < (outside.darkMode ? 0.78 : 0.22)) {
-        const options = shelfProps.filter((p) => p.spot === c.place && p.state === 'ready');
-        if (options.length) startKnock(c, options[Math.floor(rand() * options.length)]);
-      }
+    if (onPerch) onPerch(c);
+    else if (c.place.shelf && c !== selected && rand() < (outside.darkMode ? 0.78 : 0.22)) {
+      const options = shelfProps.filter((p) => p.spot === c.place && p.state === 'ready');
+      if (options.length) startKnock(c, options[Math.floor(rand() * options.length)]);
     }
     return;
   }
@@ -578,7 +591,7 @@ function next(c) {
   }
   if (climateNext(c) || seekFavorite(c) || tryQuietNap(c)) return;
   if (waterPuddle.active && waterPuddle.amount > 0.1 && !c.place && rand() < 0.35 && drinkPuddle(c)) return;
-  if (chooseNeedAction(c, false)) return;
+  if (considerClaws(c) || chooseNeedAction(c, false)) return;
   if (rand() < (c.habit.linger ? 0.46 : 0.078)) {
     const routes = rand() < 0.5 ? [platforms, wallSteps] : [wallSteps, platforms];
     if (routes.some((route) => visitSteps(c, route))) return;
@@ -616,7 +629,7 @@ function settleDown(c, settled = false) {
 }
 function relax(c) {
   if (climateRelax(c) || seekFavorite(c) || tryQuietNap(c)) return;
-  if (chooseNeedAction(c, true)) return;
+  if (considerClaws(c) || chooseNeedAction(c, true)) return;
   if (rand() < c.habit.rest) return settleDown(c);
   let a = rand();
   if (a < 0.09) act(c, 'listen', 7.4);
@@ -1050,6 +1063,7 @@ function tick(c, dt) {
       'chase',
       'sprint',
       'climb',
+      'clawWalk',
       'bedwalk',
       'windowWalk',
       'boxwalk',
@@ -1077,7 +1091,7 @@ function tick(c, dt) {
           ? 0.818 * c.size
           : m === 'pursue'
             ? 0.54
-            : m === 'meet' || m === 'plushSearch' || m === 'boxwalk' || m === 'litterwalk' || m === 'windowWalk'
+            : m === 'meet' || m === 'plushSearch' || m === 'boxwalk' || m === 'litterwalk' || m === 'windowWalk' || m === 'clawWalk'
               ? 0
               : 0.025;
     almost = dist <= stop + (stop === 0 ? 0.014 : 0.023);
@@ -1176,7 +1190,8 @@ function tick(c, dt) {
       } else if (m === 'windowWalk') {
         c.heading = PI;
         if (abs(ang(c.dir - PI)) < 0.055 && c.speed < 0.05) arriveWindow(c);
-      } else if (m === 'litterwalk') arriveLitter(c);
+      } else if (m === 'clawWalk') faceClaws(c);
+      else if (m === 'litterwalk') arriveLitter(c);
       else if (m === 'scentwalk') arriveScent(c);
       else if (m === 'rubwalk') arriveRub(c);
       else if (m === 'interferewalk') arriveInterfere(c);
@@ -1210,6 +1225,10 @@ function tick(c, dt) {
     stepsTick(c, age);
   } else if (m === 'highNap') {
     if (age >= c.timer) drop(c);
+  } else if (m === 'clawTurn') {
+    faceClaws(c);
+  } else if (m === 'claw') {
+    clawTick(c, age);
   } else if (m === 'knock') {
     knockTick(c, age);
   } else if (m === 'perch' || m === 'bedrest') {
@@ -1378,6 +1397,7 @@ function update(dt) {
   windowStep();
   stepSocial(dt);
   stepProps(dt);
+  mendClaws();
   stepPlush(dt);
   litterStep(dt);
   nuisanceStep(dt);

@@ -79,6 +79,7 @@ const NEED_RELIEF = {
   windowWatch: { curiosity: -0.075 },
   flehmen: { curiosity: -0.09 },
   knock: { curiosity: -0.10, play: -0.05 },
+  claw: { play: -0.085, curiosity: -0.055 },
   peek: { curiosity: -0.07, perch: -0.025 },
   perch: { perch: -0.085, curiosity: -0.025 },
   climbStep: { perch: -0.030 },

@@ -42,11 +42,11 @@ function segment(out, a, b, A, B, width = 1) {
   out.makeRotationFromQuaternion(q).multiply(stretch);
   out.setPosition(A.clone().sub(a.clone().applyMatrix4(out)));
 }
-function joint(a, b, l1, l2, sign, s) {
+function joint(a, b, l1, l2, sign, s, down = 0) {
   let d = b.clone().sub(a),
     len = max(0.001, d.length());
   d.divideScalar(len);
-  let axis = V(s * 0.095, 0, sign);
+  let axis = V(s * 0.095, -down, sign);
   axis.addScaledVector(d, -axis.dot(d)).normalize();
   let u = cl((l1 * l1 + len * len - l2 * l2) / (2 * len), 0.19 * len, len * 0.82);
   let h = sqrt(max(0.00002, l1 * l1 - u * u));
@@ -207,6 +207,7 @@ function pose(c, dt) {
   const lounge = loungeFrame(c, age, dt);
   const st = stretchFrame(c, age, dt);
   const lt = litterFrame(c, age, dt);
+  const claws = clawFrame(c, age);
   const hd = handFrame(c, age, dt);
   const rb = rubFrame(c, age, dt);
   const stretch = st?.weight || 0,
@@ -346,6 +347,7 @@ function pose(c, dt) {
     chest.y += lt.chestY;
     chest.z += lt.chestZ;
   }
+  if (claws) clawBody(c, claws, rear, chest);
   rear.y += 0.014 * duel - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise;
   rear.y -= 0.046 * duck + 0.064 * cower + 0.028 * prowl;
   chest.y -= (0.062 + 0.022 * flinch) * duck + 0.064 * cower + 0.038 * prowl;
@@ -483,6 +485,7 @@ function pose(c, dt) {
   if (pw) goalYaw = mix(goalYaw, pw.yaw, pw.weight);
   if (gx.yawWeight > 0.001) goalYaw = mix(goalYaw, gx.yaw, gx.yawWeight);
   if (lt) goalYaw *= 1 - lt.headWeight;
+  if (claws) goalYaw = 0.07 * claws.rock;
   goalYaw += gx.yawOffset;
   if (c.plush || mode === 'tug' || mode === 'plushDrop') goalYaw = cl(ang(c.heading - c.dir), -0.48, 0.48);
   if (mode === 'plushSearch') goalYaw += 0.32 * sin(4.1 * age) * sm(0.35, 1.15, range(c.p, c.goal));
@@ -518,6 +521,7 @@ function pose(c, dt) {
   if (pw) goalPitch = mix(goalPitch, pw.pitch, pw.weight);
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
   if (lt) goalPitch = mix(goalPitch, lt.headPitch, lt.headWeight);
+  if (claws) goalPitch = (claws.upright ? mix(-0.29, 0.08, claws.weight) : 0.47) - 0.39 * claws.startle;
   goalPitch += gx.pitchOffset;
   if (mode === 'plushSearch') goalPitch = 0.32 + 0.07 * sin(age * 6);
   else if (mode === 'plushPick') {
@@ -652,6 +656,10 @@ function pose(c, dt) {
   if (lounge) loungeHead(lounge, chest, hp, headQ, look);
   if (rest) restHead(rest, chest, hp, headQ);
   if (hd) handHead(c, hd, hp, headQ);
+  if (claws) {
+    hp.z -= (claws.floor ? 0.004 : 0.05) * claws.weight;
+    hp.y += 0.024 * claws.weight + 0.012 * claws.startle;
+  }
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
   c.head.copy(hp);
   m[39].compose(hp, headQ, V(0.926, 0.937, 0.956));
@@ -953,6 +961,7 @@ function pose(c, dt) {
     else {
       if (lounge) loungeLeg(lounge, m, front, s, root, mid, ankle, toe, pawQ);
       if (hd && front) handLeg(hd, s, root, mid, ankle, toe, pawQ);
+      if (claws && front) clawLeg(c, claws, s, root, mid, ankle, toe, pawQ);
       if (front && mode === 'windowWatch' && c.windowKind === 'rain' && s === c.windowPaw)
         windowPaw(c, root, mid, ankle, toe, pawQ);
       segment(m[b], ref[0], ref[1], root, mid);
@@ -1015,6 +1024,10 @@ function pose(c, dt) {
     ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
     if (lt && lt.freeze > 0.001) ({ angle, yaw } = litterTail(lt, angle, yaw, f));
     if (rb) ({ angle, yaw } = rubTail(rb, angle, yaw, tm, f));
+    if (claws) {
+      angle = mix(angle, 0.18 + 0.65 * f, claws.weight);
+      yaw += 0.48 * sin(age * 5.8 - f * 3) * f * claws.weight;
+    }
     // Let the tail trail in a dash, hold it still when frozen, wrap it
     // close to the flank on the floor. Override social tail greetings.
     angle = mix(angle, -0.88 + 0.63 * f + 0.39 * motion, tuck);

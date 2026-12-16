@@ -295,6 +295,7 @@ function disconnect(c) {
   if (c === curious) curious = null;
   if (c.den) unbox(c);
   releaseLitter(c);
+  releaseNuisance(c);
   clearScent(c);
   c.leaveEarly = false;
   cancelPair(c);
@@ -338,6 +339,7 @@ function addCat(entering) {
   resetSocial(c);
   resetLitter(c);
   resetFurFx(c);
+  resetNuisance(c);
   c.exit = null;
   c.root.visible = true;
   if (entering) {
@@ -509,6 +511,8 @@ function next(c) {
   else if (v < 0.49 && ballOwner === null && c.p.distanceTo(ball.position) < 1.8) playBall(c, rand() < 0.42);
   else if (v < 0.52 && seekLitter(c)) return;
   else if (v < 0.57 && seekScent(c)) return;
+  else if (v < 0.61 && seekRub(c)) return;
+  else if (v < 0.64 && seekInterfere(c)) return;
   else go(c, choose(c, rn(1.04, 3.9), c.dir + rn(-2.9, 2.9)));
 }
 function settleDown(c) {
@@ -531,6 +535,8 @@ function relax(c) {
   else if (a < 0.85) startStare(c);
   else if (a < 0.89 && seekScent(c)) return;
   else if (a < 0.91 && seekLitter(c)) return;
+  else if (a < 0.94 && seekRub(c)) return;
+  else if (a < 0.96 && seekInterfere(c)) return;
   else act(c, 'wait', rn(0.64, 2.3));
 }
 // Approach the exposed paws. Never give the resting cat a new goal, heading
@@ -711,6 +717,14 @@ function tick(c, dt) {
     litterTick(c, dt);
     return;
   }
+  if (m === 'rub') {
+    rubTick(c, dt);
+    return;
+  }
+  if (m === 'interfere') {
+    interfereTick(c, dt);
+    return;
+  }
   if (m === 'inspect') {
     c.heading = yaw(c.p, visitor.position);
     if (abs(ang(c.heading - c.dir)) < 0.044 && c.curl < 0.08 && c.sit < 0.08 && c.stretch < 0.08)
@@ -749,6 +763,9 @@ function tick(c, dt) {
       'boxwalk',
       'litterwalk',
       'scentwalk',
+      'rubwalk',
+      'interferewalk',
+      'cutwalk',
       'meet',
       'pursue',
       'flee',
@@ -819,9 +836,12 @@ function tick(c, dt) {
         }
       } else if (m === 'litterwalk') arriveLitter(c);
       else if (m === 'scentwalk') arriveScent(c);
+      else if (m === 'rubwalk') arriveRub(c);
+      else if (m === 'interferewalk') arriveInterfere(c);
+      else if (m === 'cutwalk') arriveCut(c);
       else if (m === 'bedwalk') startBedWalk(c, false);
       else if (m === 'climb') launch(c, c.reserved.top, 'up');
-      else if (m === 'call') act(c, 'greet', 2.85);
+      else if (m === 'call') arriveCall(c);
       else if (m === 'flee') {
         cancelPair(c);
         act(c, 'sniff', 1.5);
@@ -945,6 +965,7 @@ function update(dt) {
   stepSocial(dt);
   stepProps(dt);
   litterStep(dt);
+  nuisanceStep(dt);
   if (wandCat) updateWand(wandCat, dt);
   if (handCat) updateHand(handCat, dt);
   tickFur(dt);

@@ -148,7 +148,11 @@ function pose(c, dt) {
   }
   let motion = fade('motion', max(moving, 0.59 * cl(abs(c.yawRate) / 3)), 12),
     curl = fade('curl', +sleep, 3.25),
-    sit = fade('sit', +['sit', 'wash', 'scratch', 'groom', 'groomed'].includes(mode), 5.3);
+    sit = fade(
+      'sit',
+      +(['sit', 'wash', 'scratch', 'groom', 'groomed'].includes(mode) || (mode === 'interfere' && c.interferePose === 'sit')),
+      5.3,
+    );
   const tailShow = fade('tailShow', +(mode === 'tail'), 5);
   let pet = fade('happy', +(mode === 'pet' || mode === 'groomed'), 6),
     eat = fade('bend', mode === 'eat' ? 1 : mode === 'sniff' ? 1.15 : 0);
@@ -161,6 +165,7 @@ function pose(c, dt) {
   const st = stretchFrame(c, age, dt);
   const lt = litterFrame(c, age, dt);
   const hd = handFrame(c, age, dt);
+  const rb = rubFrame(c, age, dt);
   const stretch = st?.weight || 0,
     stretchFront = st?.front || 0,
     stretchArch = st?.arch || 0,
@@ -345,6 +350,7 @@ function pose(c, dt) {
       (1 - curl) *
       (1 - (rest?.body ?? 0));
     if (lounge) ({ pitch: spinePitch, yaw, roll } = loungeSpine(lounge, i, p, spinePitch, yaw, roll));
+    if (rb) ({ pitch: spinePitch, yaw, roll } = rubSpine(rb, i, p, spinePitch, yaw, roll));
     if (rest) {
       reclineSpine(rest, i, p);
       roll = roll * (1 - rest.body) + rest.angle[i];
@@ -386,7 +392,7 @@ function pose(c, dt) {
     tailShow,
   });
   const pw = perchWatch(c, age, dt, { guard, rest, lounge, st, action, D, J, curl, gx });
-  let gaze = mode === 'greet' || mode === 'pet',
+  let gaze = mode === 'greet' || mode === 'pet' || mode === 'interfere',
     watch = stalking || mode === 'chase' || mode === 'bat' || mode === 'snack' || mode === 'descendStep';
   let goalYaw = gaze
     ? cl(ang(camAngle - c.dir) - 0.08, -1.18, 1.18)
@@ -541,6 +547,7 @@ function pose(c, dt) {
       0.24 * curl +
       gx.headRoll,
   );
+  if (rb) rubHead(rb, hp, headQ);
   if (lounge) loungeHead(lounge, chest, hp, headQ, look);
   if (rest) restHead(rest, chest, hp, headQ);
   if (hd) handHead(c, hd, hp, headQ, look, pitch);
@@ -570,6 +577,7 @@ function pose(c, dt) {
     rest?.closed || 0,
     lounge?.closed || 0,
     hd?.closed || 0,
+    rb?.closed || 0,
     gx.closed,
   );
   for (let i = 0; i < 2; i++) {
@@ -578,7 +586,7 @@ function pose(c, dt) {
     const quiet = 1 - max(rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
     const focus = guard ? -0.31 * wake : rest?.focus[i] || 0;
     const earQ = rot(
-      -duel * 0.77 - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0),
+      -duel * 0.77 - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
       -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * duel) + focus + gx.earY[i],
       -s *
         (0.085 +
@@ -590,7 +598,7 @@ function pose(c, dt) {
           quiet * 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
         0.14 * focus +
         gx.earZ[i] +
-        s * (lt?.earZ || 0),
+        s * ((lt?.earZ || 0) + (rb?.earZ || 0)),
     );
     if (rest) restEar(i, m[39], earQ);
     pivot(m[40 + i], p, p, earQ).premultiply(m[39]);
@@ -888,6 +896,7 @@ function pose(c, dt) {
     if (pw) ({ angle, yaw } = perchTail(pw, angle, yaw, tm, f));
     ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
     if (lt && lt.freeze > 0.001) ({ angle, yaw } = litterTail(lt, angle, yaw, f));
+    if (rb) ({ angle, yaw } = rubTail(rb, angle, yaw, tm, f));
     let q = rot(angle, -yaw, 0);
     if (k) base.add(V(0, 0, -0.35 / 16).applyQuaternion(q));
     let ground = J && !J.air ? ((J.bend ? j.from.y : j.to.y) - c.p.y) / c.size : 0;

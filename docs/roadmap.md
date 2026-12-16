@@ -24,8 +24,8 @@
 | R08 | 高さ・狭さを追い求める探索行動 | フェーズ2 | 高 | 完了 | `needs.js`, `behavior.js` |
 | R09 | 撫でる手に頭を押し付けてくる（自律すり寄り） | フェーズ3 | 中 | 完了 | `hand.js`, `pose.js`, `behavior.js`, `ui.js`, `replay.js` |
 | R10 | 前脚で人の手を掴む・押さえつける | フェーズ3 | 中 | 完了 | `hand.js`, `pose.js`, `behavior.js` |
-| R11 | 回転入りで身体を擦り付ける（8の字すりすり） | フェーズ3 | 中 | 未着手 | `behavior.js`, `travel.js`, `pose.js` |
-| R12 | 邪魔なところをわざわざ通る・作業を邪魔する | フェーズ3 | 中 | 未着手 | `room.js`, `behavior.js` |
+| R11 | 回転入りで身体を擦り付ける（8の字すりすり） | フェーズ3 | 中 | 完了 | `nuisance.js`, `behavior.js`, `pose.js`, `gaze.js` |
+| R12 | 邪魔なところをわざわざ通る・作業を邪魔する | フェーズ3 | 中 | 完了 | `nuisance.js`, `behavior.js`, `rest.js`, `replay.js` |
 | R13 | 臭さを探す（匂いスポット探索→フレーメン連動） | フェーズ4 | 高 | 完了 | `litter.js`, `behavior.js`, `gaze.js` |
 | R14 | キリッとした顔でトイレする（猫砂トイレ） | フェーズ4 | 中 | 完了 | `litter.js`, `pose.js`, `behavior.js`, `travel.js` |
 | R15 | 謎の声を突然放つ（Web Audio 合成＋口・喉連動） | フェーズ4 | 中 | 完了 | `audio.js`, `pose.js`, `behavior.js`, `gaze.js`, `index.html`, `ui.js` |

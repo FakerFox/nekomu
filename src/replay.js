@@ -207,6 +207,7 @@ function beginReview(kind) {
       mark,
       food,
       markers,
+      workArea.g,
     ].map((o) => [o, o.visible]);
     for (let [o] of saved) o.visible = false;
     review = {

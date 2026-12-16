@@ -130,6 +130,7 @@ function strideTick(c, dt, speed) {
       'sniff',
       'stalk',
       'litter',
+      'interfere',
     ].includes(c.mode);
   let moving = !special && (v > 0.036 || abs(w) > 0.32);
   let phaseLag = mix(0.222 - 0.032 * sm(0.28, 0.664, v), 0.438, trot),

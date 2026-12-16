@@ -29,6 +29,7 @@ const parts = [
   'pass',
   'objects',
   'litter',
+  'nuisance',
   'props',
   'wand',
   'hand',

@@ -188,6 +188,7 @@ function pose(c, dt) {
   const tailShow = fade('tailShow', +(mode === 'tail'), 5);
   let pet = fade('happy', +(mode === 'groomed'), 6),
     drink = fade('drinkPose', +(mode === 'drink'), 7),
+    bonk = fade('bonkPose', +(mode === 'bonk'), 14),
     eat = fade('bend', mode === 'eat' ? 1 : mode === 'drink' ? 1.06 : mode === 'sniff' ? 1.15 : 0);
   const visit = c.partner?.mode === 'tease' ? t - c.partner.since : -1;
   const guard = mode === 'highNap' && c.partner?.mode === 'reachBed' ? defendBed(c) : null;
@@ -313,6 +314,12 @@ function pose(c, dt) {
     chest.x += action.bumpSide * action.bumpPush * 0.068;
     rear.x += action.bumpSide * action.bumpPush * 0.036;
     tilt -= action.bumpSide * action.bumpPush * 0.24;
+  }
+  if (bonk > 0.005) {
+    const hop = hump(cl(age / 0.32)) * 0.048 * bonk;
+    const wince = sm(0.06, 0.26, age) * sm(1.35, 0.75, age) * bonk;
+    chest.y += hop - 0.034 * wince;
+    rear.y += hop * 0.75 - 0.022 * wince;
   }
   let plump = c.plump;
   if (j?.step && j.ready) {
@@ -597,14 +604,16 @@ function pose(c, dt) {
   hp.y += 0.009 * nuzzle;
   hp.add(gx.headOffset);
   look = look * (1 - 0.67 * cl(abs(turnArc) * 6)) + 0.43 * turnArc;
+  const bonkShake = bonk > 0.01 ? bonk * sm(0.22, 0.38, age) * sm(1.42, 1.02, age) * sin(age * 34) : 0;
   let headQ = rot(
     mix(
-      mix(pitch + 0.25 * tilt - 0.28 * scratch, washPitch - 0.109 * (1 - lick) + 0.075 * brush, wash),
+      mix(pitch + 0.25 * tilt - 0.28 * scratch + 0.26 * bonk * sm(1.25, 0.25, age), washPitch - 0.109 * (1 - lick) + 0.075 * brush, wash),
       0.31,
       curl,
     ),
-    mix(look + washYaw * wash - hand * 0.37 * scratch - 0.31 * receive, 2.79, curl),
+    mix(look + washYaw * wash - hand * 0.37 * scratch - 0.31 * receive + 0.34 * bonkShake, 2.79, curl),
     0.32 * (action?.tilt || 0) +
+      0.42 * bonkShake +
       0.04 * sin(1.6 * tm) * (1 - wash) * (1 - max(rigid, gx.stare, gx.flehmen, lt?.freeze || 0)) +
       0.22 * pet * sin(4.3 * tm) +
       0.08 * stretchYawn * (c.id % 2 ? -1 : 1) +
@@ -647,6 +656,7 @@ function pose(c, dt) {
     nuzzle * 0.96,
     sm(0.158, 0.024, abs(c.blink - t - 0.19)) * gx.blinkScale * (lt ? lt.blinkScale : 1) * (1 - rigid),
     flinch * 0.88,
+    bonk * sm(1.35, 0.35, age) * 0.95,
     pet * 0.96,
     curl * (1 - 0.86 * wake),
     eat * 0.56,

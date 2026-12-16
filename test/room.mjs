@@ -210,7 +210,7 @@ export function checkRoom() {
   disconnect(dropper);
   disconnect(watcher);
   watcher.place = null;
-  watcher.p.set(0.2, 0, 1.1);
+  watcher.p.set(0.0, 0, 0.4);
   act(watcher, 'wait', 5);
   dropper.place = vase.spot;
   dropper.p.copy(vase.spot.top);
@@ -219,13 +219,31 @@ export function checkRoom() {
   check(dropper.knockStyle === 'bump', 'expected bump knock style');
   for (let i = 0; i < 360 && !waterPuddle.active; i++) advance(1);
   check(waterPuddle.active && waterPuddle.group.visible, 'spilled water puddle did not appear');
+  check(vase.group.visible && !vase.water.visible, 'vase should remain intact and empty instead of shattering');
   const initialAmount = waterPuddle.amount;
   const lapper = cats.find((c) => c !== dropper && (c.mode === 'drinkwalk' || c.mode === 'drink') && c.drinkTarget === 'puddle');
   check(!!lapper, 'another cat did not approach the spilled water');
   for (let i = 0; i < 600 && waterPuddle.amount >= initialAmount - 0.05; i++) advance(1);
   check(waterPuddle.amount < initialAmount, 'spilled water was not lapped down');
   resetProps(vase);
-  check(!waterPuddle.active, 'resetProps did not clear puddle');
+  check(!waterPuddle.active && vase.water.visible && vase.bouquet.visible, 'resetProps did not restore vase');
+
+  // Dropping the vase onto a nearby cat makes it wince ('bonk').
+  const hitSpot = vase.world.localToWorld(V(vase.home.x, 0, vase.home.z + 0.72));
+  disconnect(watcher);
+  watcher.place = null;
+  watcher.p.copy(within(V(hitSpot.x, 0, hitSpot.z)));
+  act(watcher, 'wait', 5);
+  vase.state = 'falling';
+  vase.release = t;
+  vase.droppedBy = dropper;
+  let bonked = false;
+  for (let i = 0; i < 120; i++) {
+    advance(1);
+    if (watcher.mode === 'bonk') bonked = true;
+  }
+  check(bonked, 'nearby cat did not wince when hit by the falling vase');
+  resetProps(vase);
   disconnect(dropper);
   dropper.place = null;
   dropper.p.set(0, 0, 0);

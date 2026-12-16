@@ -205,7 +205,7 @@ try {
   await waitForState('鉢植えをちょいちょい');
   await waitForState('鉢植えが壊れた！');
   await extra('vase');
-  await waitForState('花瓶が割れて水がこぼれた！');
+  await waitForState('花瓶が倒れて水がこぼれた！');
   await extra('toy');
   await waitForState('転がるひよこをじーっ');
   await extra('frame');

@@ -124,18 +124,21 @@ function colorMat(id, furry) {
    if(catNo==0.)vColor.rgb=color;
   }`,
       );
-    // The fine whiskers on the lower cheek bend along the floor when the
-    // head rolls. The model origin is at paw level, in local metres.
-    if (!furry)
-      s.vertexShader = s.vertexShader.replace(
-        '#include <skinning_vertex>',
-        `#include <skinning_vertex>
-        if (skinIndex.x==39. && color.r<0. && abs(position.x)>.03 && transformed.y<.006) {
-          float bend = .006 - transformed.y;
-          transformed.y = .0006 + .0054 * exp(-bend/.0054);
-          transformed.z -= .54 * (bend + transformed.y - .006);
-        }`,
-      );
+    // restEar turns the pinna. Allow its soft edge and the hair on it to
+    // compress together at paw level. Whiskers bend back along the floor.
+    s.vertexShader = s.vertexShader.replace(
+      '#include <skinning_vertex>',
+      `#include <skinning_vertex>
+      if (transformed.y < .006) {
+        bool ear = skinIndex.x == 40. || skinIndex.x == 41.;
+        bool whisker = skinIndex.x == 39. && color.r < 0. && abs(position.x) > .03;
+        if (ear || whisker) {
+          float y = transformed.y;
+          transformed.y = .0006 + .0054 * exp((y - .006)/.0054);
+          if (whisker) transformed.z -= .54 * (transformed.y - y);
+        }
+      }`,
+    );
     if (furry)
       s.fragmentShader = s.fragmentShader.replace(
         '#include <normal_fragment_begin>',

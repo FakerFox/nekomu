@@ -83,7 +83,7 @@ function restFrame(c, age, dt) {
 }
 
 function reclineSpine(r, i, p) {
-  const { side, down, back, reach, hips, flank, plump } = r;
+  const { side, down, back, reach, flank, plump } = r;
   // Lower the pelvis first. Keep it low a little longer on getting up.
   const sink = sm(0.025 + 0.073 * i, 0.69 + 0.097 * i, down);
   const roll = abs(r.angle[i]);
@@ -100,7 +100,7 @@ function reclineSpine(r, i, p) {
 }
 
 function restHead(r, chest, hp, q) {
-  const { down, side, neck, lift, look, reach, flank } = r;
+  const { down, side, neck, lift, look, reach } = r;
   const settle = sm(0.24, 1, down);
   // The cheek, rather than the crown, bears the weight of the head.
   const rise = 0.055 * lift + 0.016 * sm(0.87, 0.56, down);
@@ -150,7 +150,7 @@ function restEar(i, headMatrix, q) {
 }
 
 function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ) {
-  const { down, side, flank, back, hips, reach, tuck, twist } = r;
+  const { down, side, back, hips, reach, tuck, twist } = r;
   const upper = s === side;
   const which = front ? 2 : 0;
   const center = r.centers[which];

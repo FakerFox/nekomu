@@ -85,6 +85,92 @@ function updatePetLabel(row = $('petList').querySelector('[aria-pressed="true"]'
   text.append(note);
   row.replaceChildren(catBadge(pet.coat, pet), text);
 }
+// The cat list, pending edits and portrait stay in place while reading.
+function setJournal(open) {
+  if (open) flushJournals();
+  household.classList.toggle('reading', open);
+  $('journalPage').hidden = !open;
+  $('petOptions').hidden = open;
+  $('houseTitle').textContent = open ? 'うちの子手帳' : 'うちの猫';
+  $('journalToggle').setAttribute('aria-expanded', open);
+  $('journalToggle').lastElementChild.textContent = open ? '編集に戻る' : 'うちの子手帳';
+  const changes = draft.count !== requested || draft.order.some((id, i) => id !== homeOrder[i]) ||
+    draft.pets.some((p) => ['name', 'coat', 'marking', 'temper', 'collar', 'bell'].some((k) => p[k] !== pets[p.id][k]));
+  $('savePets').hidden = open && !changes;
+  $('cancelPets').textContent = open && !changes ? '閉じる' : 'キャンセル';
+  $('saveNote').textContent = open
+    ? journalWarning || storageWarning || (changes ? '猫の編集はまだ保存されていません。' : 'このブラウザーに自動で記録します。')
+    : storageWarning || 'このブラウザーに保存します。';
+}
+$('journalToggle').onclick = () => {
+  setJournal($('journalPage').hidden);
+  showPet(draft.id);
+};
+household.addEventListener('cancel', (e) => {
+  if (!$('journalPage').hidden) {
+    e.preventDefault();
+    $('journalToggle').click();
+    $('journalToggle').focus();
+  }
+});
+
+function showJournal(pet) {
+  const { places, friends, recent } = journals[pet.id] ?? emptyJournal();
+  $('journalName').textContent = pet.name;
+  const placeList = $('journalPlaces'), friendList = $('journalFriends'), notes = $('journalRecent');
+  placeList.replaceChildren();
+  friendList.replaceChildren();
+  notes.replaceChildren();
+  function label(tag, value) {
+    const el = document.createElement(tag);
+    el.textContent = value;
+    return el;
+  }
+  function discoveries(parent, counts, total, empty, render) {
+    const rows = Object.entries(counts).filter(([, record]) => total(record) >= 2)
+      .sort((a, b) => total(b[1]) - total(a[1]));
+    if (!rows.length) return parent.append(label('p', empty));
+    let target = parent;
+    for (const [index, [key, record]] of rows.entries()) {
+      if (index === 2) {
+        target = document.createElement('details');
+        target.append(label('summary', 'ほかの記録も見る（' + (rows.length - 2) + '）'));
+        parent.append(target);
+      }
+      target.append(render(key, record));
+    }
+  }
+  discoveries(placeList, places, (n) => n, '同じ場所で2回くつろぐと、ここに残ります。', (key, n) => {
+    const row = document.createElement('div');
+    row.append(label('strong', placeNames[key]), label('small', n + '回'));
+    return row;
+  });
+  discoveries(friendList, friends, (n) => n.groom + n.snuggle,
+    '毛づくろいしたり、寄り添ったり。合計2回で、その子の名前が残ります。', (id, n) => {
+      const friend = draft.pets[id];
+      const row = document.createElement('div');
+      row.append(catBadge(friend.coat, friend), label('strong', friend.name));
+      row.append(label('small', [n.groom && '毛づくろい ' + n.groom + '回',
+        n.snuggle && '寄り添い ' + n.snuggle + '回'].filter(Boolean).join(' ・ ')));
+      return row;
+    });
+  const stamp = new Intl.DateTimeFormat('ja-JP', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  for (const { at, scene, buddy, toy } of recent) {
+    const item = document.createElement('li');
+    const date = new Date(at);
+    const when = label('time', stamp.format(date));
+    when.dateTime = date.toISOString();
+    const text = buddy != null ? draft.pets[buddy].name + friendScenes[scene]
+      : scene === 'hug' ? '「' + plushLabel(toy) + '」をぎゅっと抱いて眠りました。'
+      : journalScenes[scene][1];
+    item.append(when, label('span', text));
+    notes.append(item);
+  }
+  if (!recent.length) notes.append(label('li', '最初のひとこまは何かな。なでてみたり、窓辺に誘ったりしてみましょう。'));
+}
+
 function showPet(id) {
   draft.id = id;
   const pet = draft.pets[id];
@@ -97,6 +183,11 @@ function showPet(id) {
   const toy = pet.favorite;
   $('petInfo').textContent = pet.sex + '　' + ['左利き', '両利き', '右利き'][pet.pawBias + 1] +
     (toy ? '\n♥ ' + plushLabel(toy) : '');
+  if (!$('journalPage').hidden) {
+    showJournal(pet);
+    previewPet();
+    return;
+  }
   $('moveEarlier').disabled = index === 0;
   $('moveLater').disabled = index === draft.count - 1;
   $('sendOut').disabled = draft.count === 1;
@@ -181,7 +272,7 @@ $('editCats').onclick = () => {
   keys.clear();
   closeExtras();
   draft = { pets: pets.map((p) => ({ ...p, history: [] })), order: homeOrder.slice(), count: requested, side: 1 };
-  $('saveNote').textContent = storageWarning || 'このブラウザーに保存します。';
+  setJournal(false);
   household.showModal();
   renderRoster(rank[selected.id] < requested ? selected.id : homeOrder[0]);
 };

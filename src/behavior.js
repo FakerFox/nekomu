@@ -491,6 +491,7 @@ function disconnect(c) {
 function addCat(entering, id = homeOrder[cats.length]) {
   const slot = cats.length;
   const c = pool[id] ?? (pool[id] = newCat(id));
+  c.journalStay = c.journalPair = null;
   resetSlip(c);
   c.ground = null;
   c.lastDir = null;
@@ -1751,6 +1752,7 @@ function update(dt) {
   if (wandCat) updateWand(wandCat, dt);
   if (handCat) updateHand(handCat, dt);
   tickFur(dt);
+  observeJournals();
 }
 function stepGroup(dt) {
   planRoutes();

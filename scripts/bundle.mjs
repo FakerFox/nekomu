@@ -44,6 +44,7 @@ const parts = [
   'window',
   'replay',
   'household',
+  'journal',
   'portrait',
   'roster',
   'ui',

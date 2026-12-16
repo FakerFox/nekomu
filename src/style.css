@@ -1808,3 +1808,152 @@ body.dark-room:not(.review) #help:hover {
 body.dark-room:not(.review) #hour {
   accent-color: #7c9ce0;
 }
+
+/* The plan is scaled to the available space, preserving its world aspect. */
+#decorate {
+  position: fixed;
+  left: 26px;
+  top: 104px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  color: #754022;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 24px;
+}
+#decorate svg, #layoutEditor svg { width: 18px; height: 18px; flex-shrink: 0 }
+.review #decorate { display: none }
+#layoutEditor {
+  width: min(1010px, 96vw);
+  height: min(741px, 95dvh);
+  max-width: 100vw;
+  max-height: 100dvh;
+  color: #493526;
+  padding: 0;
+  border: none;
+  border-radius: 26px;
+  background: #fffdf8;
+  box-shadow: 0 18px 60px #321a0d40;
+}
+#layoutEditor[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+#layoutEditor::backdrop { background: #311c10a3; backdrop-filter: blur(8px) }
+.layoutTop, .layoutBottom, .layoutSelection, .layoutActions { display: flex; align-items: center; gap: 10px }
+.layoutTop { padding: 18px 24px; gap: 20px }
+#layoutTitle { margin: 0; font-size: 22px; letter-spacing: .05em; white-space: nowrap }
+#layoutGuide { margin: 0; font-size: 14px; color: #725a47 }
+.layoutBody { display: grid; grid-template-columns: minmax(0,1fr) 274px; min-height: 0 }
+.planFrame {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  background: #efe5d6;
+  padding: 17px;
+}
+#floorPlan {
+  width: min(100cqw, 117.85714cqh);
+  aspect-ratio: 33 / 28;
+  position: relative;
+  box-shadow: 0 0 0 5px #775035, 0 5px 20px #512b182b;
+  border-radius: 3px;
+}
+#floorPlan canvas { pointer-events: none }
+#planInput { position: absolute; inset: 0; touch-action: none; cursor: grab }
+#planInput:active { cursor: grabbing }
+#planInput > * { pointer-events: none; position: absolute }
+.planWindow { height: 6px; top: -5px; left: 11%; width: 48%; background: #8fbfc6; border-inline: 3px solid #fff9ef }
+.planFlap, .planDoor { background: #fef4d6; width: 6px; left: -5px; border-block: 2px solid #a16c41 }
+.planFlap { top: 11%; height: 9% }
+.planDoor { top: 65%; height: 16% }
+#pieceFrame {
+  border-radius: 10px;
+  outline: 3px solid #fff9ef;
+  box-shadow: inset 0 0 0 2px #216760, 0 3px 12px #49352645;
+  background: #4ce0cd21;
+  transform: translate(-50%, -50%);
+}
+#pieceFrame.invalid { outline-color: #fff9ef; box-shadow: inset 0 0 0 3px #bc361c; background: #ee462944 }
+#pieceFrame.round { border-radius: 50% }
+#planFeet { inset: 0 }
+#planFeet i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 5.6%;
+  aspect-ratio: 1;
+  background: #fff9ef45;
+  border-radius: 50%;
+  border: 2px dashed white;
+  box-shadow: 0 1px 4px #49210f66;
+}
+.layoutTools { padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 16px }
+#layoutEditor button, #pieceSelect {
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 650;
+  background: #f5e6d1;
+  color: #63351b;
+  white-space: nowrap;
+  font-size: 14px;
+  min-height: 40px;
+}
+#layoutEditor button:hover:enabled { background: #ebc199 }
+#layoutEditor button:disabled { opacity: .45; transform: none; cursor: default }
+#layoutEditor :focus-visible { outline: 3px solid #257e78; outline-offset: 2px }
+.layoutSelection { justify-content: space-between }
+#pieceTitle { font-size: 17px }
+#pieceSelect { display: none; font-family: inherit; border: 1px solid #e6d4c0; background: white }
+#pieceList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px }
+#pieceList button { flex-direction: column; font-size: 13px; padding: 8px 3px; background: #f9f2e9 }
+#pieceList button[aria-pressed=true], #pieceList button[aria-pressed=true]:hover { color: white; background: #39756c }
+#pieceList button svg { width: 23px; height: 23px }
+.layoutActions { justify-content: space-between; gap: 5px }
+.layoutActions button { flex: 1 0 auto }
+#layoutEditor .layoutActions button { font-size: 13px; padding: 6px 9px }
+.layoutTools small { color: #77563d; font-size: 12px; line-height: 1.8 }
+.layoutBottom { padding: 16px 23px; border-top: 1px solid #eaded1; justify-content: end }
+#layoutMessage { margin-right: auto; font-size: 14px; color: #31665c }
+#layoutMessage.invalid { color: #aa381b; font-weight: 600 }
+#layoutEditor #saveRoom { color: white; background: #a24823; padding-inline: 23px }
+#layoutEditor #saveRoom:hover:enabled { background: #843d1d }
+@media (max-width: 1120px) {
+  #decorate { left: 12px; top: 88px; font-size: 12px; padding: 7px 11px }
+}
+@media (max-width: 1000px) {
+  #decorate { top: 132px }
+}
+@media (max-width: 760px), (max-height: 635px) {
+  #layoutEditor { height: min(94dvh, 810px) }
+  .layoutTop { padding: 12px 16px; gap: 13px }
+  #layoutTitle { font-size: 18px }
+  #layoutGuide { font-size: 12px }
+  #pieceList, #pieceTitle, .layoutTools small { display: none }
+  #pieceSelect { display: block; flex: 1 0 auto; font-size: 14px }
+  .layoutTools { padding: 12px; gap: 8px }
+  .layoutBottom { padding: 12px; gap: 8px }
+  #layoutMessage { font-size: 13px }
+  .planFrame { padding: 10px }
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  #layoutEditor { height: min(95dvh, calc(83vw + 295px)) }
+  .layoutBody { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) auto }
+  .layoutTools { padding-bottom: 6px }
+  .layoutBottom { flex-wrap: wrap; justify-content: center; padding-bottom: max(12px, env(safe-area-inset-bottom)) }
+  .layoutBottom button { flex: 1 0 auto }
+  #layoutMessage { width: 100%; text-align: center; min-height: 2.9em; display: grid; place-items: center }
+}
+@media (max-height: 500px) {
+  #decorate { top: 66px; font-size: 11px; padding: 6px 9px }
+  #layoutEditor { border-radius: 15px; width: 97vw; height: 96dvh }
+  .layoutBody { grid-template-columns: minmax(0, 1fr) 235px }
+  .layoutTop, .layoutBottom { padding: 7px 14px }
+  .layoutTools { justify-content: center }
+  .layoutSelection { flex-wrap: wrap }
+  #layoutEditor button, #pieceSelect { padding: 7px 9px; font-size: 13px; min-height: 34px }
+}

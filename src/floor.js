@@ -1,6 +1,6 @@
 // Walkable patches overlap at the mouths of the passages. The limits describe
 // the cat's centre, including room to turn, not the edges of the floor mesh.
-const walkAreas = [], bends = [];
+let walkAreas = [], bends = [];
 function mapFloor() {
   const patch = (left, right, back, front, reach) => walkAreas.push({ left, right, back, front, reach });
   const turn = (x, z) => bends.push(V(x, 0, z));
@@ -124,11 +124,16 @@ function straightWalk(p, q) {
 
 // Only the two end points move. Precompute the shortest distances between
 // turns once, then skip the remaining turns as soon as the goal is visible.
-const bendDistances = bends.map((p) => bends.map((q) => straightWalk(p, q) ? range(p, q) : Infinity));
-for (let i = 0; i < bends.length; i++)
-  for (const row of bendDistances) {
-    for (let j = 0; j < row.length; j++) row[j] = min(row[j], row[i] + bendDistances[i][j]);
-  }
+function measureBends() {
+  const distances = bends.map((p) => bends.map((q) => straightWalk(p, q) ? range(p, q) : Infinity));
+  for (let i = 0; i < bends.length; i++)
+    for (const row of distances) {
+      for (let j = 0; j < row.length; j++) row[j] = min(row[j], row[i] + distances[i][j]);
+    }
+  return distances;
+}
+let bendDistances = measureBends();
+const originalFloor = { areas: walkAreas, turns: bends, distances: bendDistances };
 function floorRoute(p, q) {
   if (straightWalk(p, q)) return { next: q, distance: range(p, q) };
   let distance = Infinity, next = q;

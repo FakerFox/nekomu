@@ -83,7 +83,7 @@ function resetLitter(c) {
 
 function releaseLitter(c) {
   if (litterBox.owner === c) litterBox.owner = null;
-  const wasInside = c.mode === 'litter' || (c.litter && c.p.z > 1.92);
+  const wasInside = c.mode === 'litter';
   c.litter = null;
   if (wasInside) {
     c.p.copy(litterBox.base);

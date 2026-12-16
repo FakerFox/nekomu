@@ -255,7 +255,7 @@ function choose(c, d, a = c.dir, r = 0.35) {
         }
       }
     }
-  return best || V();
+  return best || within(V());
 }
 function newCat(id, profile = pets[id]) {
   const c = makeRig(id);
@@ -500,7 +500,7 @@ function addCat(entering, id = homeOrder[cats.length]) {
         if (clear(q, i < 38 ? 0.65 : i < 56 ? 0.48 : 0.34, c)) break;
       }
     }
-    c.p.copy(q);
+    c.p.copy(within(q));
     c.dir = c.heading = slot ? rn(-2.8, 2.8) : 0.83;
     if (slot === 0) act(c, 'greet', 3.65);
     else if (c.habit.linger) {

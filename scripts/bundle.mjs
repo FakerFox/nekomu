@@ -48,6 +48,8 @@ const parts = [
   'journal',
   'portrait',
   'roster',
+  'layout',
+  'decorate',
   'ui',
 ];
 export async function bundle(extraSource = '') {

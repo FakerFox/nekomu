@@ -146,12 +146,11 @@ function stepsTick(c, age) {
       // reservation below, takes precedence over this one chance to slip.
       const { route, base, top } = c.place;
       // No push-off. Land closer to the pad than on a deliberate jump.
-      const landing = base.clone();
-      landing.x += Math.sign(top.x) * 0.36;
-      if (c.partner || t < c.quietUntil || !route.slice(0, -1).every(available) || !clear(landing, 0.5, c)) {
+      const landing = ahead(base, yaw(base, top), 0.36);
+      if (c.partner || t < c.quietUntil || !valid(landing) || !route.slice(0, -1).every(available) || !clear(landing, 0.5, c)) {
         c.sleepPlan.slipAt = Infinity;
       } else if (age >= c.sleepPlan.slipAt) {
-        c.p.x -= Math.sign(top.x) * napRim;
+        c.p.copy(ahead(top, yaw(top, base), napRim));
         launch(c, landing, 'slip');
       }
     }
@@ -254,13 +253,13 @@ function bedPaw(c, guard, mid, ankle, toe, pawQ) {
 }
 
 function slipOff(c) {
-  const { base } = c.place;
+  const { base, top, route } = c.place;
   // Opposite sides of the landing area, even if both lose their footing.
-  const target = base.clone();
-  target.z += c.place === c.place.route.at(-1) ? -0.29 : 0.29;
+  const angle = route === platforms ? tower.rotation.y : 0;
+  const target = ahead(base, angle, c.place === route.at(-1) ? -0.29 : 0.29);
   for (let i = 0; i < 4 && !clear(target, 0.39, c); i++)
-    target.x -= Math.sign(base.x) * 0.16;
-  launch(c, target, 'slip');
+    target.copy(ahead(target, yaw(top, base), 0.16));
+  launch(c, valid(target) ? target : base.clone(), 'slip');
 }
 
 // Relative to loss of support. The first two flicks barely disturb the
@@ -281,7 +280,7 @@ function rimFrame(c, age, dt) {
     if (c.rim.weight < 0.001) c.rim = null;
     return c.rim;
   }
-  const side = Math.sign(air ? c.flight.from.x : c.place.top.x);
+  const side = (air ? c.flight.route : c.place.route) === platforms ? 1 : -1;
   const flick = restPulse(at, -2.05, -1.96, -1.91, -1.74) + 0.6 * restPulse(at, -1.62, -1.55, -1.51, -1.38);
   const jerk = restPulse(at, -1.14, -1.02, -0.97, -0.67);
   const down = restPulse(at, -1.02, -0.37, 0.06, 0.29);
@@ -305,8 +304,9 @@ function positionAtRim(c, rim, waist) {
   const weight = rim.down * rim.weight;
   const center = V(waist.x * weight, 0, 0);
   const shift = -rim.side * napRim * rim.shift * rim.weight / c.size;
-  const to = V(shift * cos(c.dir), 0, shift * sin(c.dir));
-  const turn = pivot(M(), center, to, rot(0, cl(-ang(c.dir), -1.3, 1.3) * weight));
+  const angle = c.dir - (rim.side === 1 ? tower.rotation.y : 0);
+  const to = V(shift * cos(angle), 0, shift * sin(angle));
+  const turn = pivot(M(), center, to, rot(0, cl(-ang(angle), -1.3, 1.3) * weight));
   for (const bone of c.m) bone.premultiply(turn);
   c.head.applyMatrix4(turn);
 }

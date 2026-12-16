@@ -391,8 +391,9 @@ function startBedWalk(c, out) {
 // for the approaching foreleg and for the later swing of the hind paw.
 function bedHeight(j, distance, side = 0) {
   const z = j.out ? distance : distance - j.distance;
-  const x = z * sin(j.dir) + side * cos(j.dir);
-  const y = z * cos(j.dir) - side * sin(j.dir);
+  const angle = j.dir - bed.rotation.y;
+  const x = z * sin(angle) + side * cos(angle);
+  const y = z * cos(angle) - side * sin(angle);
   const radius = hypot(x, y / 0.84);
   const seam = max(0, 1 - ((radius - 0.349) / 0.084) ** 2);
   const pillow = 0.146 * (1 - sm(0.325, 0.436, radius));

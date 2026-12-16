@@ -22,12 +22,21 @@ const clawSites = [
 
 function clawDestination(c, site) {
   const floor = site.kind === 'floor';
-  const q = ahead(site.center, floor ? PI : PI / 2, -(floor ? 0.235 : 0.316) * c.size);
+  const normal = site.kind === 'post' ? tower.rotation.y : site.kind === 'sofa' ? sofaGroup.rotation.y : 0;
+  const q = ahead(site.center, floor ? PI : PI / 2 + normal, -(floor ? 0.235 : 0.316) * c.size);
   q.y = 0;
   // Keep the toes clear of the tower's raised wooden base before rearing up.
-  if (site.kind === 'post') q.x = tower.position.x - 0.305 - 0.178 * c.size;
+  if (site.kind === 'post') {
+    const local = tower.worldToLocal(q);
+    local.x = -0.305 - 0.178 * c.size;
+    tower.localToWorld(local);
+  }
   // The smallest cats stand just outside the corner of the armrest.
-  if (site.kind === 'sofa') q.x = min(q.x, 0.407);
+  if (site.kind === 'sofa') {
+    const local = sofaGroup.worldToLocal(q);
+    local.x = min(local.x, -1.373);
+    sofaGroup.localToWorld(local);
+  }
   return q;
 }
 
@@ -42,6 +51,7 @@ function seekClaws(c, kind) {
   const choices = clawSites.filter((s) => {
     if (s.kind !== kind || (s.mendAt !== null && t >= s.mendAt)) return false;
     if (s.spot) return c.place ? c.place === s.spot : available(s.spot);
+    if (cameraFurniture && s.kind !== 'wall' && !valid(clawDestination(c, s))) return false;
     return !cats.some((o) => o !== c && usesClawSite(o, s)) && clear(clawDestination(c, s), 0.33, c);
   });
   const site = choices.find((s) => !s.torn) || choices[0];
@@ -99,7 +109,8 @@ function clawTick(c, age) {
   }
   if (age >= c.timer) {
     if (c.place) act(c, 'perch', 1.4);
-    else if (site.kind === 'post' || inWallGap(c.p)) go(c, V(1.79, 0, site.kind === 'wall' ? 1.16 : 0.22));
+    else if (site.kind === 'post') go(c, platforms[2].base);
+    else if (site.kind === 'wall') go(c, V(1.79, 0, 1.16));
     else act(c, 'wait', 1.2);
   }
 }

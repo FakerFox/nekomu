@@ -2,7 +2,7 @@ function focusMode(on) {
   overview = !on;
   if (on) {
     const route = selected.place?.route || selected.reserved?.route;
-    camAngle = route ? (route === wallSteps ? 1.32 : -1.32) : selected.dir - 0.69;
+    camAngle = route ? (route === wallSteps ? 1.32 : tower.rotation.y - 1.32) : selected.dir - 0.69;
     elev = 0.285;
     zoom = 1.33;
   } else {
@@ -110,7 +110,9 @@ function doAction(id, point) {
       }
       if (c === selected) {
         focusMode(true);
-        camAngle = point === 'floor' ? -2.13 : point === 'wall' ? -0.77 : point === 'cushion' ? 0 : -0.46;
+        camAngle = point === 'floor' ? -2.13 : point === 'wall' ? -0.77 :
+          point === 'cushion' ? sofaGroup.rotation.y :
+          (point === 'sofa' ? sofaGroup : tower).rotation.y - 0.46;
         elev = point === 'floor' ? 0.64 : point === 'cushion' ? 0.39 : 0.24;
       }
       return;
@@ -470,8 +472,8 @@ function view(dt) {
       const watching = c.mode === 'peek' || c.partner;
       const asleep = c.mode === 'highNap' && !watching;
       const roll = asleep && c.rim ? c.rim.down * c.rim.weight : 0;
-      if (roll) focus.x -= c.rim.side * napRim * c.rim.shift * c.rim.weight;
-      if (!asleep && !watching) focus.lerp(route === wallSteps ? V(-3, 0.96, -0.32) : V(2.82, 0.96, 0.35), 0.28);
+      if (roll) focus.copy(ahead(focus, yaw(c.place.top, c.place.base), napRim * c.rim.shift * c.rim.weight));
+      if (!asleep && !watching) focus.lerp(route === wallSteps ? V(-3, 0.96, -0.32) : tower.localToWorld(V(-0.04, 0.96, 0.03)), 0.28);
       dist = max(dist, (asleep ? 1.14 + 0.64 * roll : watching ? 1.72 : 2.85) * max(1, 1.08 / aspect));
     } else if (c.flight || c.mode === 'climb' || c.mode === 'perch') {
       let spot = c.reserved || c.place;
@@ -511,7 +513,12 @@ function view(dt) {
       rise = max(rise, 0.6 + 0.47 * c.curl);
       dist = max(dist, 1.07);
     }
-    let obstacles = [
+    let obstacles = cameraFurniture ? [
+      [-3.34, -2.66, -1.37, 0.81, route === wallSteps ? 0 : 1.63],
+      ...cameraFurniture.map(([l, r, b, h, y, id]) => [l, r, b, h,
+        id === 'tower' && route === platforms ? 0 : id === 'shelf' && c.place?.shelf ? 0.89 :
+        id === 'sofa' && (c.place || c.flight?.style === 'up') ? 0.58 : y]),
+    ] : [
       [-3.34, -2.66, -1.37, 0.81, route === wallSteps ? 0 : 1.63],
       [0.64, 2.92, -2.56, -1.55, c.place || c.flight?.style === 'up' ? 0.58 : 1.02],
       [-0.6, 1.4, 2.16, 2.8, c.place?.shelf ? 0.89 : 1.31],
@@ -560,6 +567,9 @@ function view(dt) {
       (x < -2.72 && camera.position.x < (bySteps ? -3.2 : -2.7));
     o.visible = !(near && camDist > 2.33);
   }
+  // The wall cutaway is based on the original room edges. A relocated bed
+  // or sofa near the camera must still be visible and tappable in overview.
+  if (cameraFurniture && overview) for (const f of roomPieces) f.group.visible = true;
   if (wallSteps.some((step) => !available(step))) wallShelves.visible = true;
   if ((overview && safeAngle > 0.6) || shelfSpots.some((spot) => !available(spot)) || shelfProps.some((p) => p.state === 'repair'))
     shelfSpots[0].shelf.visible = true;
@@ -601,6 +611,7 @@ function view(dt) {
   $('pin').hidden = !overview || abs(anchor.x) > 1 || abs(anchor.y) > 1;
 }
 function resize() {
+  if (layoutEditor.open) return sizePlan();
   renderer.setPixelRatio(min(1.55, devicePixelRatio, 2000 / innerWidth));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -709,6 +720,7 @@ $('full').onclick = async () => {
 };
 if (!document.fullscreenEnabled) $('full').hidden = true;
 addEventListener('keydown', (e) => {
+  if (layoutEditor.open) return;
   if (e.code === 'Escape') closeExtras();
   if (review) {
     if (e.code === 'Escape') endReview();
@@ -830,8 +842,11 @@ canvas.onpointerup = (e) => {
     new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
     camera,
   );
-  const furniture = ray.intersectObjects([sofaGroup, tower, wallShelves].filter((o) => o.visible), true)
-    .find((h) => h.object.castShadow);
+  // Once the furniture moves, the bookcase or a carton may be in front
+  // of a step or sofa seat. Resolve the nearest surface in a single pass.
+  const surfaces = [sofaGroup, tower, wallShelves, bookcaseGroup, bed, ...dens.map((d) => d.g)];
+  const furniture = ray.intersectObjects(surfaces.filter((o) => o.visible), true)
+    .find((h) => h.object.castShadow && h.object.visible);
   let hit = null,
     best = 1e6;
   for (let c of cats) {
@@ -861,25 +876,24 @@ canvas.onpointerup = (e) => {
   if (waterPuddle.active && ray.intersectObject(waterPuddle.group, true).length) return doAction('drinkPuddle');
   if (furniture) {
     let part = furniture.object;
-    while (part.parent !== room && !landingPads.has(part)) part = part.parent;
+    while (part.parent !== room && !landingPads.has(part)) {
+      const prop = part.userData.prop;
+      if (prop?.state === 'ready') return doAction('knock', prop);
+      part = part.parent;
+    }
     const pad = landingPads.get(part);
     if (pad) return doAction(pad.route === platforms ? 'tower' : 'wallSteps', pad);
-    if (part === sofaGroup) return doAction('sofa', furniture.point.x < sofaGroup.position.x ? spots[0] : spots[1]);
-    return doAction(part === tower ? 'tower' : 'wallSteps');
-  }
-  for (const prop of shelfProps) {
-    if (prop.state === 'ready' && prop.spot.shelf.visible && ray.intersectObject(prop.group, true).length)
-      return doAction('knock', prop);
-  }
-  const bookcase = shelfSpots[0].shelf;
-  if (bookcase.visible && ray.intersectObject(bookcase, true).some((h) => h.object.castShadow)) return doAction('shelf');
-  if (ray.intersectObject(bed, true).some((hit) => hit.object.castShadow)) return doAction('bed');
-  for (let d of dens)
-    if (ray.intersectObject(d.g, true).some((h) => h.object.castShadow)) {
+    if (part === sofaGroup) return doAction('sofa', sofaGroup.worldToLocal(furniture.point).x < 0 ? spots[0] : spots[1]);
+    if (part === bookcaseGroup) return doAction('shelf');
+    if (part === bed) return doAction('bed');
+    const d = dens.find((box) => box.g === part);
+    if (d) {
       if (d.owner && isResident(d.owner)) select(d.owner);
       else doAction('box', d);
       return;
     }
+    return doAction(part === tower ? 'tower' : 'wallSteps');
+  }
   if (ray.ray.distanceToPoint(ball.position) < 0.069) return doAction(mouseMode ? 'mouse' : 'ball');
   let h = ray.intersectObject(floor)[0];
   if (h) doAction('walk', h.point);
@@ -921,6 +935,10 @@ let last = 0;
 function loop(ms) {
   let dt = min(0.091, max(0.0001, (ms - last) / 1000));
   last = ms;
+  if (layoutEditor.open || planPreview) {
+    requestAnimationFrame(loop);
+    return;
+  }
   if (review) {
     skyTick(0, true);
     updateEyeGlow();
@@ -945,6 +963,7 @@ function loop(ms) {
   }
   requestAnimationFrame(loop);
 }
+loadLayout();
 seed = 352848;
 while (cats.length < requested) addCat(false);
 count(requested, false);

@@ -112,16 +112,31 @@ const page = (await read('src/notes/index.html'))
   .replace('<!--TOC-->', () => toc.join('\n'))
   .replace('<!--ARTICLE-->', () => notebook);
 
+// Keep the downloadable HTML self-contained. Only the website links to the
+// shared icons, relative to each page so it can live under /nekomu/.
+async function writePage(path, html) {
+  const prefix = '../'.repeat(path.split('/').length - 1) || './';
+  const icons = [
+    `<link rel="icon" type="image/png" sizes="32x32" href="${prefix}favicon.png">`,
+    `<link rel="icon" type="image/svg+xml" sizes="any" href="${prefix}favicon.svg">`,
+  ];
+  await writeFile(new URL(path, site), html.replace('</head>', icons.join('\n    ') + '\n  </head>'));
+}
+
 await mkdir(new URL('notes/media/', site), { recursive: true });
 await copyFile(new URL('LICENSE', root), new URL('LICENSE.txt', site));
-await copyFile(new URL('dist/nekomu.html', root), new URL('index.html', site));
-await writeFile(new URL('notes/index.html', site), page);
+for (const file of ['favicon.svg', 'favicon.png']) {
+  await copyFile(new URL('src/' + file, root), new URL(file, site));
+}
+await writePage('index.html', await read('dist/nekomu.html'));
+await writePage('notes/index.html', page);
+await writePage('notes/media/walk.html', await read('docs/media/walk.html'));
 for (const file of ['notes.css', 'notes.js']) {
   await copyFile(new URL('src/notes/' + file, root), new URL('notes/' + file, site));
 }
 // Only publish the edited media listed in the catalogue and the walking study.
 const media = films.flatMap(({ id }) => [id + '.mp4', id + '.jpg', id + '-thumb.jpg']);
-for (const file of [...media, 'walk.html', 'walk-frames.js']) {
+for (const file of [...media, 'walk-frames.js']) {
   await copyFile(new URL('docs/media/' + file, root), new URL('notes/media/' + file, site));
 }
 console.log(`Built dist/site with the research notes and ${films.length} films`);

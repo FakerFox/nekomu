@@ -11,13 +11,30 @@ const html = read(new URL('index.html', notes));
 const films = JSON.parse(read(new URL('docs/films.json', root)));
 
 test('Pages links the standalone simulator, notebook and source code license', () => {
-  assert.equal(room, read(new URL('dist/nekomu.html', root)));
+  const standalone = read(new URL('dist/nekomu.html', root));
+  assert.equal(room.replace(/<link rel="icon"[^>]*>\s*/g, ''), standalone);
   assert.match(room, /href="\.\/notes\/"/);
   assert.match(html, /href="\.\.\/LICENSE.txt"/);
   assert.equal(read(new URL('LICENSE.txt', site)), read(new URL('LICENSE', root)));
   assert.match(html, /<h2 id="notes">/);
   assert.match(html, /<table>/);
   assert.match(html, /https:\/\/github.com\/espresso3389\/nekomu\/blob\/main\/src\/travel.js/);
+});
+
+test('all three pages share the tab icon under the project path', () => {
+  for (const file of ['index.html', 'notes/index.html', 'notes/media/walk.html']) {
+    const page = new URL(file, site);
+    const head = read(page).split('</head>')[0];
+    const icons = [...head.matchAll(/<link rel="icon"[^>]*href="([^"]+)"/g)];
+    assert.deepEqual(
+      icons.map(([, href]) => new URL(href, page).href),
+      ['favicon.png', 'favicon.svg'].map((name) => new URL(name, site).href),
+      file,
+    );
+  }
+  for (const name of ['favicon.png', 'favicon.svg']) {
+    assert.deepEqual(readFileSync(new URL(name, site)), readFileSync(new URL('src/' + name, root)));
+  }
 });
 
 test('notebook links, section anchors, replay names and local media resolve under /nekomu/', () => {

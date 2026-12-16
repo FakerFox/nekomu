@@ -216,6 +216,7 @@ function chooseNeedAction(c, fromRelax = false) {
     return seekHighOrTight(c);
   }
   if (topKey === 'sleep') {
+    if (!fromRelax && seekSun(c, 1.2)) return true;
     if (!fromRelax && available(bedSpot) && rand() < 0.34) return visitBed(c);
     if (!fromRelax && c.needs.perch > 0.44 && seekHighOrTight(c)) return true;
     settleDown(c);

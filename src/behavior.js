@@ -493,6 +493,7 @@ function next(c) {
     drop(c);
     return;
   }
+  if (climateNext(c)) return;
   if (chooseNeedAction(c, false)) return;
   if (rand() < (c.habit.linger ? 0.46 : 0.078)) {
     const routes = rand() < 0.5 ? [platforms, wallSteps] : [wallSteps, platforms];
@@ -515,12 +516,14 @@ function next(c) {
   else if (v < 0.64 && seekInterfere(c)) return;
   else go(c, choose(c, rn(1.04, 3.9), c.dir + rn(-2.9, 2.9)));
 }
-function settleDown(c) {
-  if (rand() < c.habit.roll && clear(c.p, 0.52, c)) act(c, 'roll');
+function settleDown(c, settled = false) {
+  if (!settled && avoidChill(c)) return;
+  if (rand() < rollOdds(c) && clear(c.p, 0.52, c)) act(c, 'roll');
   else if (rand() < 0.24) act(c, 'loaf');
   else act(c, 'nap');
 }
 function relax(c) {
+  if (climateRelax(c)) return;
   if (chooseNeedAction(c, true)) return;
   if (rand() < c.habit.rest) return settleDown(c);
   let a = rand();
@@ -701,6 +704,7 @@ function tick(c, dt) {
   if (c === passenger) return crossDoor(c, dt);
   tickNeeds(c, dt);
   tickSocial(c, dt);
+  climateTick(c, dt);
   let age = t - c.since,
     p = c.p,
     o = c.partner,
@@ -844,12 +848,12 @@ function tick(c, dt) {
       else if (m === 'call') arriveCall(c);
       else if (m === 'flee') {
         cancelPair(c);
-        act(c, 'sniff', 1.5);
+        if (!thunderArrive(c)) act(c, 'sniff', 1.5);
       } else relax(c);
     } else {
       let pace =
         m === 'walk'
-          ? 0.466 * c.nature
+          ? 0.466 * c.nature * (c.creep ? 0.42 : 1)
           : m === 'bedwalk'
             ? 0.52
             : m === 'sprint'
@@ -860,7 +864,7 @@ function tick(c, dt) {
                   ? 1.65
                   : m === 'chase'
                     ? 1.13
-                    : 0.79;
+                    : c.scared ? 1.3 : 0.79;
       want = min(pace, max(0, dist - stop) * 5.9);
       drive = true;
     }

@@ -35,6 +35,7 @@ const parts = [
   'hand',
   'audio',
   'sky',
+  'climate',
   'replay',
   'ui',
 ];

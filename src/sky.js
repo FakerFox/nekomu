@@ -20,14 +20,18 @@ const outside = {
   thunderLoud: 0,
   clockMode: 'live',
   fixedHour: 12,
+  // Day of the year to use instead of today's date (for tests).
+  fixedDay: null,
   weatherMode: 'auto',
   weather: 'clear',
   weatherTimer: 0,
   // Seconds left of a quick change after the weather is picked by hand.
   rush: 0,
 };
-// Called with the loudness (0..1) when thunder reaches the room.
-const thunderHooks = [];
+// Called with the loudness (0..1) when thunder reaches the room, and when
+// lightning flashes.
+const thunderHooks = [],
+  lightningHooks = [];
 const weathers = {
   clear: { cloud: 0.18, rain: 0, storm: 0, label: '晴れ', stay: [240, 600] },
   cloudy: { cloud: 0.9, rain: 0, storm: 0, label: 'くもり', stay: [150, 360] },
@@ -368,6 +372,7 @@ function lightning(t) {
   // Light from high in the clouds, somewhere across the window.
   flashDir.set((Math.random() - 0.5) * 1.1, 0.8 + Math.random() * 0.4, -0.75).normalize().multiplyScalar(7.6);
   boltShown = Math.random() < (near ? 0.5 : 0.25);
+  for (const hook of lightningHooks) hook(near);
   if (boltShown) drawBolt();
   pendingThunder.push({ at: t + 0.25 + dist * 5, loud: cl(1.1 - dist * 0.9), near });
 }
@@ -594,7 +599,7 @@ let panelAt = -1;
 function skyTick(dt, neutral = false) {
   const o = outside,
     now = new Date();
-  o.day = dayOfYear(now);
+  o.day = o.fixedDay ?? dayOfYear(now);
   if (o.clockMode === 'live') o.hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
   else {
     // A whole day passes in four minutes when fast-forwarding.

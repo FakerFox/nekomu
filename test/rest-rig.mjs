@@ -3,6 +3,7 @@ import { bundle } from '../scripts/bundle.mjs';
 import { checkRoom, checkCrowdedPair } from './room.mjs';
 import { checkStepJumps } from './jump-steps.mjs';
 import { checkDescent, checkProfiles } from './cats.mjs';
+import { checkClimate } from './climate.mjs';
 
 // Exercise the real geometry in a separate browser page without exposing the
 // private rig, clock or these test functions in the downloadable simulator.
@@ -14,6 +15,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkStepJumps);
   await runScenario(browser, checkDescent);
   await runScenario(browser, checkProfiles);
+  await runScenario(browser, checkClimate);
 }
 
 function checkStartup() {
@@ -32,7 +34,7 @@ async function runScenario(browser, scenario) {
   const page = await browser.newPage({ offline: true, viewport: { width: 640, height: 420 } });
   try {
     await page.setContent(await readFile(new URL('../src/index.html', import.meta.url), 'utf8'));
-    await page.addScriptTag({ content: await bundle(`paused = true; window.runScenario = ${scenario.toString()};`) });
+    await page.addScriptTag({ content: await bundle(`paused = true; climate.off = true; window.runScenario = ${scenario.toString()};`) });
     await page.evaluate(() => window.runScenario());
     console.log(scenario.name + ' passed.');
   } finally {

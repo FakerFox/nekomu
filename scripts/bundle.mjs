@@ -11,6 +11,7 @@ const parts = [
   'scene',
   'face',
   'shape',
+  'cats',
   'skin',
   'travel',
   'room',

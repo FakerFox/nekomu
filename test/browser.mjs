@@ -18,6 +18,12 @@ try {
   await page.locator('#loading').waitFor({ state: 'detached' });
   assert.equal(await page.innerText('#number'), '5匹');
   await page.click('#pause');
+  assert.equal(await page.innerText('#sexMark'), '♂');
+  await page.click('#next');
+  assert.equal(await page.innerText('#name'), 'すず');
+  assert.equal(await page.innerText('#sexMark'), '♀');
+  assert.doesNotMatch(await page.innerText('header'), /利き|性格|おっとり|ごろごろ好き/);
+  await page.click('#prev');
   await page.click('#help');
   assert.ok(await page.isVisible('#basicGuide'));
   assert.match(await page.innerText('#buildInfo'), /nekomu v\d+\.\d+\.\d+/);

@@ -117,6 +117,8 @@ function recordPass(kind) {
       if (isCare(kind)) {
         walker(c, -0.64, -0.45, 0, 'wait');
         act(c, kind, kind === 'wash' ? 4.7 : 3.65);
+        // Keep the demonstration on the side facing the camera and its wrist trace.
+        c.careSide = 1;
       } else if (kind === 'gait') {
         walker(c, -2.36, -0.45, PI / 2);
         c.nature = 0.54 / 0.466;

@@ -1,4 +1,4 @@
-// Exercise the steep shelf jumps and the short transfer into the bed
+// Exercise the steep shelf jumps and the short transfer at the bed
 // without a visitor or an occupant changing the route.
 export function checkStepJumps() {
   const c = cats[0];
@@ -10,13 +10,15 @@ export function checkStepJumps() {
     c.size = size;
     c.root.scale.setScalar(size);
     for (const route of [wallSteps, platforms]) {
-      for (const [i, to] of route.entries()) {
-        const from = route[i - 1];
+      const ascent = route.map((to, i) => [route[i - 1], to, 'up']);
+      const descent = route.slice(1).map((from, i) => [from, route[i], 'stepDown']);
+      for (const [from, to, style] of [...ascent, ...descent]) {
         const start = from?.top ?? to.base;
-        const boards = route.slice(i, i + 2);
-        const bed = to === route.at(-1);
+        const boards = route.slice(to.level, to.level + 2);
+        const lowStep = to === route.at(-1) || from === route.at(-1);
         const check = (ok, reason) => {
-          if (!ok) throw Error((route === wallSteps ? 'wall' : 'tower') + ' ' + i + ' × ' + size + ' ' + reason);
+          const name = route === wallSteps ? 'wall' : 'tower';
+          if (!ok) throw Error(name + ' ' + style + ' to ' + to.level + ' × ' + size + ' ' + reason);
         };
         c.p.copy(start);
         c.place = from;
@@ -26,30 +28,38 @@ export function checkStepJumps() {
         resetSlip(c);
         act(c, 'wait', 1);
         pose(c, 1);
-        launch(c, to.top, 'up');
+        launch(c, to.top, style);
         let airborne = false, supported = false, split = false;
+        let forepawsFirst = false;
         for (let frame = 0; frame < 180; frame++) {
           t += dt;
+          const previousY = c.p.y;
           jumpTick(c, dt);
           if (!c.flight) break;
           strideTick(c, dt, 0);
           pose(c, dt);
+          check(c.m.every((m) => m.elements.every(Number.isFinite)), 'invalid rig at frame ' + frame);
           airborne ||= c.mode === 'air';
-          if (bed) {
+          if (style === 'stepDown' && c.mode === 'air') check(c.p.y < previousY, 'bounced up on descent');
+          if (lowStep || style === 'stepDown') {
             const poseFrame = leapFrame(c);
             const heights = [0, 1, 2, 3].map((l) => c.p.y + leapLeg(c, l, poseFrame).toe.y * size);
-            const above = heights.map((y) => Math.abs(y - to.top.y) < 0.002);
-            const below = heights.map((y) => Math.abs(y - start.y) < 0.002);
-            supported ||= above[0] && above[1] && below[2] && below[3];
-            split ||= supported && above[2] !== above[3];
-            check(above.some(Boolean) || below.some(Boolean), 'lost all support on the low step');
+            const arrived = heights.map((y) => Math.abs(y - to.top.y) < 0.002);
+            const stayed = heights.map((y) => Math.abs(y - start.y) < 0.002);
+            forepawsFirst ||= arrived[0] && arrived[1] && !arrived[2] && !arrived[3];
+            if (lowStep) {
+              supported ||= arrived[0] && arrived[1] && stayed[2] && stayed[3];
+              split ||= supported && arrived[2] !== arrived[3];
+              check(arrived.some(Boolean) || stayed.some(Boolean), 'lost all support on the low step');
+            }
           }
           // Sample the skinned surface, including ears, face, wrists and
           // toes. Checking the root trajectory alone misses lip strikes.
           for (let k = frame % 13; k < vertices; k += 13) {
             c.model.getVertexPosition(k, p).multiplyScalar(size).applyQuaternion(c.root.quaternion);
             p.add(c.p);
-            // The nose can hit the *next* pad when the shoulders sink.
+            // Check the higher pad too. Watch the nose on the way up
+            // and the hind paws and tail on the way down.
             for (const board of boards) {
               const dy = p.y - board.top.y;
               const cap = board === route.at(-1);
@@ -63,7 +73,8 @@ export function checkStepJumps() {
           }
         }
         check(!c.flight && c.place === to && c.p.equals(to.top), 'did not settle on target');
-        check(bed ? !airborne && supported && split : airborne, 'wrong transfer sequence');
+        check(lowStep ? !airborne && supported && split : airborne, 'wrong transfer sequence');
+        if (style === 'stepDown') check(forepawsFirst, 'missed forepaw landing');
       }
     }
   }

@@ -97,9 +97,17 @@ function visitSteps(c, route, user = false) {
   }
   return jumpUp(c, route[0]);
 }
+// Choose once for the whole trip. A visitor coming up from below
+// needs the same narrow pads, so take the open side in that case.
+function leaveSteps(c, bySteps = false) {
+  const { route, level } = c.place;
+  if (!level || !route.slice(0, level).every(available) || (!bySteps && rand() >= c.habit.steps))
+    return drop(c);
+  act(c, 'descendStep', rn(0.28, 0.5));
+}
 function stepsTick(c, age) {
   if (c.mode === 'highNap') {
-    if (!c.partner && age >= c.timer) drop(c);
+    if (!c.partner && age >= c.timer) leaveSteps(c);
     return;
   }
   if (c.mode === 'offBalance') {
@@ -111,6 +119,16 @@ function stepsTick(c, age) {
     return;
   }
   const { route, level } = c.place;
+  if (c.mode === 'descendStep') {
+    const lower = route[level - 1];
+    c.heading = yaw(c.p, lower ? lower.top : c.place.base);
+    // When recalled during an ascent, turn toward the room, clear of the wall.
+    if (route === wallSteps && cos(c.dir) < 0) c.heading = PI / 2;
+    if (age < c.timer || c.curl > 0.08 || abs(ang(c.heading - c.dir)) > 0.1) return;
+    if (!lower || !available(lower)) return drop(c);
+    c.reserved = lower;
+    return launch(c, lower.top, 'stepDown');
+  }
   const nextStep = route[level + 1];
   c.heading = nextStep ? yaw(c.p, nextStep.top) : napHeading(route);
   // Turn through the open side of the pad so the nose clears the wall.
@@ -125,7 +143,7 @@ function stepsTick(c, age) {
   } else if (owner.mode === 'highNap' && owner.id < residents()) {
     // A look from below doesn't interrupt the nap or even pair the cats.
     if (c.mode !== 'peek') return act(c, 'peek', rn(0.8, 1.75));
-    if (rand() < (c.habit === lively ? 0.15 : 0.38)) return drop(c);
+    if (rand() < (c.habit === lively ? 0.15 : 0.38)) return leaveSteps(c);
     c.partner = owner;
     owner.partner = c;
     c.sparPaw = choosePaw(c, 0);
@@ -147,7 +165,7 @@ function endVisit(c) {
     if (outcome < 0.18) act(owner, 'offBalance', 0.54);
     else drop(owner);
   } else if (outcome > (c.persistent ? 0.67 : 0.92)) slipOff(c);
-  else drop(c);
+  else leaveSteps(c);
 }
 
 // The cat below leads each exchange. The paw crosses the lip at 0.4 s.

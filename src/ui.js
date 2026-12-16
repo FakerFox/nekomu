@@ -62,7 +62,7 @@ function doAction(id, point) {
       return;
     }
     if (id === 'shelf' && c.place?.shelf) return drop(c);
-    if (route && c.place?.route === route) return drop(c);
+    if (route && c.place?.route === route) return leaveSteps(c, true);
     if (c.place) {
       drop(c);
       if (id !== 'jump' && !(id === 'bed' && c.place === bedSpot)) c.queue = command;
@@ -172,6 +172,7 @@ function status() {
     msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
   if (c.mode === 'climbStep' && c.place === c.place.route.at(-1)) msg = '寝る向きを決めています';
+  if (c.mode === 'descendStep' && !c.place.level) msg = '床を見下ろしています';
   if (c.mode === 'knock') {
     const prop = c.knockProp;
     msg =
@@ -191,7 +192,8 @@ function status() {
           ? '飛び降り！'
           : 'ジャンプ！';
   if (c.flight?.slip) msg = c.mode === 'air' ? '足を滑らせた！' : 'くるっと着地';
-  if (c.flight?.bridge) msg = '最後の段によじ登っています';
+  if (c.flight?.style === 'stepDown') msg = '一段ずつ降りています';
+  else if (c.flight?.bridge) msg = '最後の段によじ登っています';
   if (c.mode === 'highNap' && c.partner) {
     const guard = defendBed(c);
     if (guard.swat > 0) msg = '寝たまま前足でお断り';
@@ -201,10 +203,10 @@ function status() {
   } else if (c.partner && guardsRest(c)) {
     if (c.partner.mode === 'tease') msg = '寝たまま前足でお断り';
   } else if (c.partner && c.social === 'tease') {
-    msg = coats[c.partner.id][0] + (c.mode === 'meet' ? 'のそばへ' : 'にちょっかい');
+    msg = c.partner.name + (c.mode === 'meet' ? 'のそばへ' : 'にちょっかい');
   } else if (c.partner)
     msg =
-      coats[c.partner.id][0] +
+      c.partner.name +
       'と' +
       ({
         meet: '合流中',

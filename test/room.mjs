@@ -35,7 +35,7 @@ export function checkRoom() {
     seed = trial;
     stepsTick(visitor, visitor.timer);
     if (visitor.mode !== 'reachBed') {
-      check(visitor.flight?.down && !owner.partner, 'visitor did not leave quietly');
+      check((visitor.flight?.down || visitor.mode === 'descendStep') && !owner.partner, 'visitor did not leave quietly');
       return staysAsleep;
     }
     check(visitor.partner === owner && owner.partner === visitor, 'wrong challenger');
@@ -52,6 +52,7 @@ export function checkRoom() {
     return staysAsleep;
   }
   const [cat, second] = cats;
+  const { sex, pawBias, habit } = second;
   check(requested === 5 && residents() === 5, 'initial count');
   check(cats[4].place === lookout && cats[4].mode === 'highNap', 'empty lookout');
   check(new Set(shelfSpots.map((spot) => spot.shelf)).size === 1, 'extra bookcase');
@@ -91,6 +92,7 @@ export function checkRoom() {
   count(2);
   until(() => residents() === 2, 5, 'missing second cat');
   check(cats[1] === second && !second.model.material.clippingPlanes, 'bad re-entry');
+  check(second.sex === sex && second.pawBias === pawBias && second.habit === habit, 'changed profile on return');
   select(second);
   doAction('wallSteps');
   visit(second, cat, 1350);
@@ -104,7 +106,7 @@ export function checkRoom() {
   select(cat);
   doAction('wallSteps');
   const keptBed = visit(cat, second, 2150);
-  until(() => !cat.flight, 5, 'visitor still descending');
+  until(() => !cat.flight && !cat.place, 9, 'visitor still descending');
   keptBed();
   doAction('wallSteps');
   visit(cat, second, 1100);

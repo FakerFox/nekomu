@@ -271,7 +271,7 @@ function pose(c, dt) {
     );
   }
   let gaze = mode === 'greet' || mode === 'pet',
-    watch = stalking || mode === 'chase' || mode === 'bat' || mode === 'snack';
+    watch = stalking || mode === 'chase' || mode === 'bat' || mode === 'snack' || mode === 'descendStep';
   let goalYaw = gaze
     ? cl(ang(camAngle - c.dir) - 0.08, -1.18, 1.18)
     : watch || mode === 'pursue' || mode === 'meet'
@@ -475,7 +475,7 @@ function pose(c, dt) {
     let lift = run ? hump(run.u) * stride : 0,
       step = run ? run.p.z - ref[3].z : 0;
     let striking = front && action && s === action.paw,
-      hit = striking ? slap : front && s === 1 ? bat : 0;
+      hit = striking ? slap : front && s === c.batPaw ? bat : 0;
     let g = c.ground[l],
       foot = g.p.clone();
     if (run) foot.lerp(run.p, sprint);
@@ -661,7 +661,7 @@ function pose(c, dt) {
     if (J && j.bridge) {
       // Each planted paw casts its shadow on its own board.
       const h = (c.p.y - j.from.y) / c.size;
-      const floor = (jumpLeg.toe.y + h > j.height / 2 ? j.height : 0) - h;
+      const floor = ((jumpLeg.toe.y + h) / j.height > 0.5 ? j.height : 0) - h;
       sh.position.y += floor;
       sh.material.opacity = 0.65 * sm(0.01, 0, abs(jumpLeg.toe.y - floor));
     } else sh.material.opacity = 0.75 * cl(1 - (toe.y - 0.019 - (g.floor ?? 0)) / 0.047);
@@ -671,6 +671,7 @@ function pose(c, dt) {
     low = cl(curl + sit + aim + 0.6 * stretch);
   let tailLift = fade('tailLift', c.warnTail || 0, 9) * sideWeight * motion * (1 - sprint);
   const pleased = max(pet, nuzzle, tailShow) * (1 - cl(motion + jump + curl + sit + aim));
+  const ledgeTail = (j?.route && j.down && !j.slip) || (c.place?.route && !j) ? descendingTail(c, j) : null;
   for (let k = 0; k <= 16; k++) {
     let f = k / 16,
       angle =
@@ -680,7 +681,7 @@ function pose(c, dt) {
         0.082 * sin(tm * 1.64) +
         0.12 * pet;
     let yaw = 0.46 * sin(tm * 1.82 - 3.6 * f) + 0.83 * trail * f + 0.7 * f * f * sin(tm * 0.85) - 0.15;
-    if (J)
+    if (J && !j.bridge)
       angle = mix(
         angle,
         -0.045 - 0.54 * J.push + 0.38 * J.fly + 0.17 * sin(f * 5 - J.fly * 4),
@@ -693,6 +694,10 @@ function pose(c, dt) {
     yaw -= turnArc * (0.84 - 0.56 * f);
     yaw += curiousPose * 0.66 * sin(tm * 6 - 4 * f) * f + duel * 0.55 * sin(tm * 5 - f * 2);
     yaw = mix(yaw, 1.6 + 2.93 * f, curl);
+    if (ledgeTail) {
+      angle = mix(angle, ledgeTail.lift + 0.93 * sm(0, 0.64, f), ledgeTail.weight);
+      yaw = mix(yaw, 0.08 * sin(t * 4 - f * 3), ledgeTail.weight);
+    }
     if (j?.slip) yaw += Math.sign(j.turn) * 1.17 * leap * (1 - 0.55 * f);
     if (c === passenger) angle = mix(angle, -0.36 + 0.28 * f, sm(-2.3, -2.93, c.p.x));
     if (rest || pleased > 0.001) {

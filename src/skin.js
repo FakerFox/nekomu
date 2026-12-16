@@ -65,30 +65,8 @@ const nearBody = bodyMesh(0.004),
 const modelHigh = mergeGeometries([nearBody, collectFace(false, false), tailShape]),
   modelLow = mergeGeometries([farBody, collectFace(true, false), tailShape]);
 const fuzz = mergeGeometries([hairMesh(nearBody, 62500), collectFace(false, true)]);
-const coats = [
-  ['こむぎ', 0xe39447, 0x8e411e, 1],
-  ['すず', 0x99948d, 0x373634, 1],
-  ['くろ', 0x322f30, 0x1f2021, 0],
-  ['ゆき', 0xfff7ea, 0xf4e9ce, 0],
-  ['あずき', 0x653c2c, 0x302321, 2],
-  ['むぎ', 0xe9bd7d, 0xb97d42, 1],
-  ['ハチ', 0x383439, 0x252526, 1],
-  ['そら', 0xacbdcc, 0x59636d, 0],
-  ['もも', 0xdba56d, 0x9e552c, 2],
-  ['まめ', 0x9c7956, 0x3c2a20, 0],
-  ['りん', 0xedcda5, 0x846041, 3],
-  ['しお', 0xece5d5, 0xcfbd9d, 1],
-  ['ルナ', 0x515159, 0x21212a, 0],
-  ['ラテ', 0xba8253, 0x734026, 1],
-  ['こてつ', 0x897969, 0x44352a, 1],
-  ['みけ', 0xb46b34, 0x603a1c, 2],
-  ['おもち', 0xfffbf3, 0xede8de, 0],
-  ['ごま', 0x7d8383, 0x303737, 1],
-  ['きなこ', 0xf5ae66, 0xb46834, 0],
-  ['モカ', 0xe1c9b0, 0x432f24, 3],
-];
 function colorMat(id, furry) {
-  let [name, b, d, pattern] = coats[id],
+  let { base: b, dark: d, pattern } = profiles[id],
     m = new T.MeshLambertMaterial({ vertexColors: true, side: furry ? T.DoubleSide : T.FrontSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.baseCoat = { value: C(b) };

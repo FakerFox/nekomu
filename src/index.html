@@ -25,7 +25,7 @@
           stroke-width="1.8"
         />
       </svg>
-      <section><strong id="name">こむぎ</strong><span id="state"></span></section>
+      <section><strong id="name">こむぎ</strong><span id="sexMark" role="img"></span><span id="state"></span></section>
       <button id="next" aria-label="次の猫">›</button>
     </header>
     <section class="glass bar">
@@ -213,7 +213,7 @@
           /></svg
         >おやつ
       </button>
-      <button id="jump" data-mode="climb air land coil perch">
+      <button id="jump" data-mode="climb climbStep descendStep air land coil perch">
         <svg viewBox="0 0 24 24"><path d="M3 20h5m7-7h6v7h-6zM3 15Q8-3 20 7M15 7h5V2" /></svg
         ><span id="jumpText">ジャンプ</span></button
       ><button id="sprint" data-mode="sprint">
@@ -313,14 +313,14 @@
       </section>
       <section role="tabpanel" id="playGuide" aria-labelledby="playTab" tabindex="0" hidden>
         <dl>
-          <div><dt>おもちゃ</dt><dd>「ボール」や「ネズミ」を追って飛びかかります。「猫パンチ」では揺れるおもちゃをつついたり、横から払ったりします。</dd></div>
+          <div><dt>おもちゃ</dt><dd>「ボール」や「ネズミ」を追って飛びかかります。「猫パンチ」では、正面のおもちゃに最初に出す前足を見比べてみてください。</dd></div>
           <div><dt>猫じゃらし</dt><dd>「頬をなでる」で羽根にすり寄ります。「猫パンチ」を選んで追尾中にドラッグすると、羽根を動かせます。</dd></div>
-          <div><dt>棚・タワー</dt><dd>「壁の階段」や「猫タワー」を登って一番上でお昼寝。先客の寝床に手を掛けると、寝たまま猫パンチで追い払われることも。<kbd>J</kbd> で家具に飛び乗ったり、床に降りたりできます。</dd></div>
+          <div><dt>棚・タワー</dt><dd>「壁の階段」や「猫タワー」で一番上へ。先客に寝たまま猫パンチで追い払われることも。もう一度同じ棚やタワーを選ぶと、空いていれば一段ずつ降ります。<kbd>J</kbd> で床へ直接ジャンプ。</dd></div>
           <div><dt>本棚の小物</dt><dd>小物をタップすると猫パンチで落とします。壊れた鉢植えや写真立ては、数分待つと光に包まれて元に戻ります。</dd></div>
           <div><dt>箱・ベッド</dt><dd>「箱に入る」か空の箱をタップすると、中でお昼寝。赤いベッドをタップするか <kbd>B</kbd> を押すと、縁をまたぎます。</dd></div>
           <div><dt>くつろぐ</dt><dd>「聞き耳」では耳が顔より先に動きます。「ごろごろ」では寝返りの合間に前足を伸ばします。「ご機嫌な尾」では尾の先に注目。</dd></div>
           <div><dt>お手入れ</dt><dd><kbd>G</kbd> で前足をなめ、<kbd>K</kbd> で背中をかきます。「毛づくろい」では近くの猫の毛をなめます。</dd></div>
-          <div><dt>猫同士の遊び</dt><dd>2匹以上で「威嚇」や「追いっこ」ができます。ごろごろ好きのすずとルナ、眠るのが好きなゆきとおもちは、休んでいるときに誘うと寝たまま前足で追い払います。</dd></div>
+          <div><dt>猫同士の遊び</dt><dd>2匹以上で「威嚇」や「追いっこ」ができます。休んでいる猫を誘うと、そのまま寝転んで前足で追い払うこともあります。</dd></div>
         </dl>
       </section>
       <section role="tabpanel" id="watchGuide" aria-labelledby="watchTab" tabindex="0" hidden>

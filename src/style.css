@@ -482,6 +482,7 @@ header svg {
   width: 40px;
   height: 40px;
 }
+#sexMark { margin-left: 4px; font: bold 0.97em "Segoe UI Symbol", sans-serif; color: #835031 }
 header section {
   min-width: 94px;
 }
@@ -552,6 +553,7 @@ nav button svg {
     width: 31px;
     height: 31px;
   }
+  #sexMark { font-size: 13px }
   header section {
     min-width: 81px;
   }

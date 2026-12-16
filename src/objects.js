@@ -28,11 +28,14 @@ let curious = null,
   spinX = 0,
   spinZ = 0;
 const taps = [1.12, 2.39, 2.68, 2.99, 3.38, 4.41, 4.68, 4.94, 5.21, 5.57];
-// Keep a paw through a burst, then reassess after a pause. The bias is
-// an animation choice, not a measured distribution of handedness.
+// Pick once per stroke or burst. The rig's +X is the cat's left,
+// while a positive profile bias means right-pawed. As the target
+// leaves the space between the shoulders, favour the nearer paw.
 function choosePaw(c, lateral) {
-  const bias = [-0.29, 0.28, 0, 0.15, -0.12][c.id % 5];
-  return rand() < cl(0.5 + bias + lateral * 4, 0.06, 0.94) ? 1 : -1;
+  const reach = sm(0, 0.08, abs(lateral));
+  if (reach === 1) return Math.sign(lateral);
+  const left = mix(0.5 - 0.29 * c.pawBias, lateral > 0 ? 1 : 0, reach);
+  return rand() < left ? 1 : -1;
 }
 function toyStroke(c, i) {
   if (i === 0) return { paw: c.probePaw, kind: 'probe', forward: 1.05, side: 0.19 };
@@ -98,7 +101,7 @@ function interaction(c, age) {
     const lift = sm(0.09, 0.34, age) * sm(1.01, 0.77, age);
     const reach = sm(0.29, 0.51, age) * sm(0.88, 0.67, age);
     const flinch = sm(0.75, 0.89, age) * sm(1.38, 1.03, age);
-    return { paw: 1, kind: 'probe', lift, reach, curl: lift - reach, flinch, pitch: 0.55 - 0.33 * flinch };
+    return { paw: c.sparPaw, kind: 'probe', lift, reach, curl: lift - reach, flinch, pitch: 0.55 - 0.33 * flinch };
   }
   let toy = c.mode === 'punch',
     fight = c.mode === 'spar';
@@ -153,8 +156,8 @@ function strikingPaw(c, action, foot) {
     return;
   }
   if (c.mode === 'tease') {
-    foot.lerp(V(0.065, 0.141, 0.187), lift);
-    foot.lerp(V(0.012, 0.082, 0.329), reach);
+    foot.lerp(V(s * 0.065, 0.141, 0.187), lift);
+    foot.lerp(V(s * 0.012, 0.082, 0.329), reach);
     return;
   }
   const y = toy ? 0.126 * cos(tipX) * cos(tipZ)

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { bundle } from '../scripts/bundle.mjs';
 import { checkRoom } from './room.mjs';
 import { checkStepJumps } from './jump-steps.mjs';
+import { checkDescent, checkProfiles } from './cats.mjs';
 
 // Exercise the real geometry in a separate browser page without exposing the
 // private rig, clock or these test functions in the downloadable simulator.
@@ -9,6 +10,8 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkRest);
   await runScenario(browser, checkRoom);
   await runScenario(browser, checkStepJumps);
+  await runScenario(browser, checkDescent);
+  await runScenario(browser, checkProfiles);
 }
 
 async function runScenario(browser, scenario) {

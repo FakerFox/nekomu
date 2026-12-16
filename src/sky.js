@@ -31,6 +31,10 @@ const outside = {
   weatherTimer: 0,
   // Seconds left of a quick change after the weather is picked by hand.
   rush: 0,
+  // Lights-out mode: near-pitch-black room where silhouettes barely show,
+  // lightning still reveals the room, eyes catch light, and cats prowl.
+  darkMode: false,
+  darkLevel: 0,
 };
 // Called with the loudness (0..1) when thunder reaches the room, and when
 // lightning flashes.
@@ -502,7 +506,7 @@ const lightBase = {
   hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity],
   sun: [sun.color.clone(), sun.position.clone(), sun.intensity],
   key: [key.color.clone(), key.intensity],
-  rim: rim.intensity,
+  rim: [rim.color.clone(), rim.intensity],
   bg: scene.background.clone(),
 };
 const nightSky = C(0x7884b0),
@@ -514,10 +518,25 @@ const nightSky = C(0x7884b0),
   moonLight = C(0x8ea6d8),
   nightBg = C(0x403c4a),
   greyBg = C(0xe4ddd2),
+  darkHemiSky = C(0x1e2846),
+  darkHemiGround = C(0x141219),
+  darkKeyColor = C(0x46547a),
+  darkRimColor = C(0x7c94cc),
+  darkBg = C(0x05060b),
+  markerLightCol = C(0xfffaf0),
+  markerDarkCol = C(0x8ea4d0),
   sunDir = V(),
   moonDir = V(),
   tint = C(0),
   grey = C(0);
+function setDarkMode(on) {
+  outside.darkMode = !!on;
+  document.body.classList.toggle('dark-room', outside.darkMode);
+  if (outside.darkMode) wakeForDarkProwl();
+  skyTick(0);
+  skyPanel();
+  still = 0;
+}
 function skyLights(neutral) {
   if (neutral) {
     hemi.color.copy(lightBase.hemi[0]);
@@ -528,10 +547,18 @@ function skyLights(neutral) {
     sun.intensity = lightBase.sun[2];
     key.color.copy(lightBase.key[0]);
     key.intensity = lightBase.key[1];
-    rim.intensity = lightBase.rim;
+    rim.color.copy(lightBase.rim[0]);
+    rim.intensity = lightBase.rim[1];
+    scene.background.copy(lightBase.bg);
+    for (const arc of markers.children) {
+      arc.material.opacity = 0.92;
+      arc.material.color.copy(markerLightCol);
+    }
+    for (const m of aoMats) m.color.setHex(0xffffff);
     return;
   }
   const o = outside,
+    dark = o.darkLevel,
     [el, az] = solar(o.hour, o.day),
     [mel, maz] = lunar(o.hour, o.utc);
   o.sunEl = el;
@@ -548,8 +575,8 @@ function skyLights(neutral) {
     flash = o.flash;
   o.daylight = dl;
   // Sunlight by day; the moon takes over once the sun is well down.
-  const sunI = 2.11 * sunUp * clear * (1 - 0.3 * o.rain),
-    moonI = 0.32 * moonUp * clear * o.moonLit;
+  const sunI = 2.11 * sunUp * clear * (1 - 0.3 * o.rain) * (1 - dark * 0.99),
+    moonI = 0.32 * moonUp * clear * o.moonLit * mix(1, 0.16, dark);
   if (sunI >= moonI) {
     sun.position.copy(sunDir).setY(max(sunDir.y, 0.05)).normalize().multiplyScalar(7.6);
     sun.color.copy(lightBase.sun[0]).lerp(lowSun, low * 0.85);
@@ -559,7 +586,7 @@ function skyLights(neutral) {
     sun.color.copy(moonLight);
     sun.intensity = moonI;
   }
-  o.patchLight = sunI / 2.11;
+  o.patchLight = (sunI / 2.11) * (1 - dark);
   const flashI = min(flash, 1) * 7.5;
   if (flashI > sun.intensity) {
     sun.position.copy(flashDir);
@@ -570,45 +597,66 @@ function skyLights(neutral) {
     const s = max(sunDir.y, 0.05);
     o.patch.set(-1 - (sunDir.x * 1.2) / s, 0, -2.84 - (sunDir.z * 1.2) / s);
   }
-  hemi.color.copy(nightSky).lerp(lightBase.hemi[0], dl).lerp(overcastSky, o.cloud * 0.45 * dl).lerp(flashColor, min(1, flash));
-  hemi.groundColor.copy(nightGround).lerp(lightBase.hemi[1], dl);
-  hemi.intensity = mix(0.52, 1.29, dl) * (1 - 0.14 * o.cloud - 0.1 * o.rain) + flash * 1.8;
-  // The room lamp warms the fill light as evening comes.
-  key.color.copy(lampColor).lerp(lightBase.key[0], dl);
-  key.intensity = mix(1.2, 1.26 * (1 - 0.18 * o.cloud - 0.12 * o.rain), dl);
-  rim.intensity = mix(0.32, 1.01, dl) * (1 - 0.3 * o.cloud);
-  scene.background.copy(lightBase.bg).lerp(greyBg, o.cloud * 0.4 * dl).lerp(nightBg, (1 - dl) * 0.78);
+  hemi.color
+    .copy(nightSky)
+    .lerp(lightBase.hemi[0], dl)
+    .lerp(overcastSky, o.cloud * 0.45 * dl)
+    .lerp(darkHemiSky, dark)
+    .lerp(flashColor, min(1, flash));
+  hemi.groundColor.copy(nightGround).lerp(lightBase.hemi[1], dl).lerp(darkHemiGround, dark);
+  const normalHemi = mix(0.52, 1.29, dl) * (1 - 0.14 * o.cloud - 0.1 * o.rain);
+  hemi.intensity = mix(normalHemi, 0.048, dark) + flash * 1.85;
+  // The room lamp warms the fill light as evening comes, unless lights are off.
+  key.color.copy(lampColor).lerp(lightBase.key[0], dl).lerp(darkKeyColor, dark);
+  const normalKey = mix(1.2, 1.26 * (1 - 0.18 * o.cloud - 0.12 * o.rain), dl);
+  key.intensity = mix(normalKey, 0.036, dark);
+  rim.color.copy(lightBase.rim[0]).lerp(darkRimColor, dark);
+  const normalRim = mix(0.32, 1.01, dl) * (1 - 0.3 * o.cloud);
+  rim.intensity = mix(normalRim, 0.15, dark);
+  scene.background
+    .copy(lightBase.bg)
+    .lerp(greyBg, o.cloud * 0.4 * dl)
+    .lerp(nightBg, (1 - dl) * 0.78)
+    .lerp(darkBg, dark)
+    .lerp(flashColor, min(0.55, flash * 0.38) * dark);
+  for (const arc of markers.children) {
+    arc.material.opacity = mix(0.92, 0.16, dark);
+    arc.material.color.copy(markerLightCol).lerp(markerDarkCol, dark);
+  }
+  const aoShade = mix(1, cl(0.05 + flash * 0.95), dark);
+  for (const m of aoMats) m.color.setRGB(aoShade, aoShade, aoShade);
 
   // Sky and garden.
   const u = skyUniforms,
-    deg = (el * 180) / PI;
+    skyDl = dl * (1 - dark * 0.92),
+    deg = mix((el * 180) / PI, -18, dark * 0.92);
   skyAt(deg, u.zenith.value, u.horizon.value);
-  const bright = mix(0.05, 1, dl) * (1 - 0.35 * o.rain);
+  const bright = mix(0.05, 1, skyDl) * (1 - 0.35 * o.rain);
   grey.setRGB(0.62, 0.65, 0.7).multiplyScalar(bright);
   const overcast = pow(o.cloud, 1.5) * 0.85;
   u.zenith.value.lerp(grey, overcast);
   u.horizon.value.lerp(grey, overcast);
-  u.cloudLit.value.setRGB(0.04, 0.045, 0.07).lerp(tint.setRGB(1, 0.97, 0.95).lerp(u.horizon.value, low * 0.6), dl);
-  u.cloudLit.value.multiplyScalar((1 - 0.25 * o.cloud) * (1 - 0.35 * o.rain));
+  u.cloudLit.value.setRGB(0.04, 0.045, 0.07).lerp(tint.setRGB(1, 0.97, 0.95).lerp(u.horizon.value, low * 0.6), skyDl);
+  u.cloudLit.value.multiplyScalar((1 - 0.25 * o.cloud) * (1 - 0.35 * o.rain) * mix(1, 0.35, dark));
   u.cloudDark.value.copy(u.cloudLit.value).multiplyScalar(0.55);
-  u.sunCol.value.copy(sun.color).multiplyScalar(sunUp);
-  u.sunGlow.value = clear * (0.4 + 0.6 * low);
+  u.sunCol.value.copy(sun.color).multiplyScalar(sunUp * (1 - dark));
+  u.sunGlow.value = clear * (0.4 + 0.6 * low) * (1 - dark);
   // Project the sun into the moon's local right/up/toward-viewer axes.
   u.moonLightDir.value.set(
     cos(el) * sin(az - maz),
     sin(el) * cos(mel) - cos(el) * sin(mel) * cos(az - maz),
     -sunDir.dot(moonDir),
   );
-  u.moonVis.value = sm(-0.05, 0.1, sin(mel)) * (1 - dl) * clear * sm(0.001, 0.02, o.moonLit);
-  u.stars.value = (1 - sm(-0.2, -0.04, sin(el))) * (1 - o.cloud * 0.95);
+  u.moonVis.value = sm(-0.05, 0.1, sin(mel)) * (1 - skyDl) * clear * sm(0.001, 0.02, o.moonLit);
+  u.stars.value = max(1 - sm(-0.2, -0.04, sin(el)), dark * 0.85) * (1 - o.cloud * 0.95);
   const toUv = (e, a, v) => v.set(0.5 + (cl(a, -2, 2) / (PI / 2)) * 0.2, 0.47 + (e / (PI / 2)) * 0.9);
   toUv(el, az, u.sunUv.value);
   // Compress the moon's arc into the upper panes, including high winter moons.
   u.moonUv.value.set(0.5 + maz * 0.106, 0.47 + 0.266 * (1 - Math.exp(-4.5 * max(0, mel))));
   u.landLight.value
     .setRGB(0.05, 0.06, 0.1)
-    .lerp(tint.setRGB(1, 1, 1).lerp(sun.color, low * 0.5 * sunUp), pow(dl, 1.6))
-    .multiplyScalar((1 - 0.4 * o.cloud * dl) * (1 - 0.3 * o.rain))
+    .lerp(tint.setRGB(1, 1, 1).lerp(sun.color, low * 0.5 * sunUp), pow(skyDl, 1.6))
+    .multiplyScalar((1 - 0.4 * o.cloud * skyDl) * (1 - 0.3 * o.rain) * mix(1, 0.3, dark))
     .addScalar(flash * 0.6);
   u.streak.value.copy(u.cloudLit.value).multiplyScalar(0.3 + flash);
   u.cloud.value = o.cloud;
@@ -620,7 +668,7 @@ function skyLights(neutral) {
   const g = glassUniforms;
   g.skyC.value.copy(u.horizon.value).lerp(u.cloudLit.value, o.cloud * 0.6).addScalar(flash * 0.8);
   g.groundC.value.setRGB(0.12, 0.17, 0.07).multiply(u.landLight.value);
-  g.glint.value.copy(key.color).multiplyScalar(0.25 + 0.6 * dl + flash);
+  g.glint.value.copy(key.color).multiplyScalar((0.25 + 0.6 * dl) * (1 - dark * 0.88) + flash);
   g.wet.value = o.wet;
   g.density.value = o.wet * 0.85;
   g.rain.value = o.rain;
@@ -640,6 +688,9 @@ function skyPanel() {
   $('clockFast').setAttribute('aria-pressed', o.clockMode === 'fast');
   for (const b of document.querySelectorAll('[data-weather]'))
     b.setAttribute('aria-pressed', b.dataset.weather === o.weatherMode);
+  $('roomLightText').textContent = o.darkMode ? '消灯' : '点灯';
+  $('roomLightOn').setAttribute('aria-pressed', !o.darkMode);
+  $('roomLightOff').setAttribute('aria-pressed', o.darkMode);
 }
 let panelAt = -1;
 function skyTick(dt, neutral = false) {
@@ -674,6 +725,8 @@ function skyTick(dt, neutral = false) {
     o.rain = damp(o.rain, w.rain, (o.rain < w.rain && o.cloud < 0.9 ? 0.04 : 0.22) * pace, dt);
     o.storm = damp(o.storm, w.storm, 0.3 * pace, dt);
     o.wet = o.rain > 0.05 ? damp(o.wet, 1, 0.5, dt) : damp(o.wet, 0, 0.012, dt);
+    o.darkLevel = damp(o.darkLevel, o.darkMode ? 1 : 0, 12, dt);
+    if (abs(o.darkLevel - (o.darkMode ? 1 : 0)) > 0.002) still = 0;
     glassUniforms.dropTime.value += dt * sm(0.02, 0.3, o.rain);
     glassUniforms.dripTime.value += dt * sm(0.1, 0.4, o.rain);
     if (o.storm > 0.6 && (nextStrike -= dt) <= 0) {
@@ -687,6 +740,8 @@ function skyTick(dt, neutral = false) {
         thunderSound(t.loud, t.near);
         for (const hook of thunderHooks) hook(t.loud);
       } else pendingThunder.push(t);
+  } else {
+    o.darkLevel = o.darkMode ? 1 : 0;
   }
   o.flash = flashAt(o.time);
   if (o.flash > 0.01) still = 0;
@@ -715,6 +770,9 @@ $('outside').addEventListener('click', (e) => {
   else if (b.id === 'clockFast') {
     o.fixedHour = o.hour;
     o.clockMode = o.clockMode === 'fast' ? 'manual' : 'fast';
+  } else if (b.id === 'roomLightOn' || b.id === 'roomLightOff') {
+    setDarkMode(b.id === 'roomLightOff');
+    return;
   } else if (b.dataset.weather) {
     const w = b.dataset.weather;
     o.weatherMode = w;

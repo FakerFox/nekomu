@@ -297,6 +297,7 @@ function free(c) {
 function disconnect(c) {
   c.thunder = null;
   c.creep = false;
+  c.prowl = false;
   endWand(c);
   endHand(c);
   c.onPerch = null;
@@ -490,7 +491,7 @@ function finishJump(c) {
     act(c, c.place === bedSpot ? 'bedrest' : 'perch', c.place.shelf ? rn(3.6, 7) : rn(1.5, 4.5));
     if (c.place.shelf) {
       if (onPerch) onPerch(c);
-      else if (c !== selected && rand() < 0.22) {
+      else if (c !== selected && rand() < (outside.darkMode ? 0.78 : 0.22)) {
         const options = shelfProps.filter((p) => p.spot === c.place && p.state === 'ready');
         if (options.length) startKnock(c, options[Math.floor(rand() * options.length)]);
       }
@@ -934,7 +935,7 @@ function tick(c, dt) {
     } else {
       let pace =
         m === 'walk'
-          ? 0.466 * c.nature * (c.creep ? 0.42 : 1)
+          ? 0.466 * c.nature * (c.creep ? 0.42 : c.prowl ? 0.64 : 1)
           : m === 'bedwalk'
             ? 0.52
             : m === 'sprint'

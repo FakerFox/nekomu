@@ -572,6 +572,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyB' && !e.repeat) doAction('bed');
   if (e.code === 'KeyG' && !e.repeat) doAction('wash');
   if (e.code === 'KeyK' && !e.repeat) doAction('scratch');
+  if (e.code === 'KeyL' && !e.repeat) setDarkMode(!outside.darkMode);
   if (/^(Arrow|Key[WASD]|Shift)/.test(e.code)) {
     e.preventDefault();
     if (paused) pause(false);
@@ -719,12 +720,41 @@ $('rate').onclick = () => {
   playback = playback === 1 ? 0.5 : playback === 0.5 ? 0.25 : 1;
   $('rate').textContent = playback + '×';
 };
+// Tapetum lucidum eyeshine: catches light when the room is dark, the cat's
+// eyes are open, and its gaze aligns closely with the viewer's camera.
+const _eyeHeadPos = V(),
+  _eyeFwd = V(),
+  _eyeToCam = V();
+function updateEyeGlow() {
+  const dark = review ? 0 : outside.darkLevel * (1 - sm(0.18, 0.85, outside.flash));
+  for (const c of cats) {
+    if (!c.eyeUniforms) continue;
+    if (dark < 0.005 || !c.root.visible) {
+      c.eyeUniforms.eyeGlow.value = 0;
+      continue;
+    }
+    const open = sm(0.14, 0.72, c.eyeOpen ?? 1);
+    if (open < 0.005) {
+      c.eyeUniforms.eyeGlow.value = 0;
+      continue;
+    }
+    _eyeHeadPos.copy(c.head).multiplyScalar(c.size).applyQuaternion(c.root.quaternion).add(c.p);
+    const e = c.m[39].elements;
+    _eyeFwd.set(e[8], e[9], e[10]).normalize().applyQuaternion(c.root.quaternion);
+    _eyeToCam.subVectors(camera.position, _eyeHeadPos).normalize();
+    const align = _eyeFwd.dot(_eyeToCam);
+    const direct = sm(0.32, 0.85, align);
+    const pupilFactor = sm(0.35, 1.25, c.pupilWidth ?? 1);
+    c.eyeUniforms.eyeGlow.value = dark * open * direct * (0.45 + 0.55 * pupilFactor) * 1.75;
+  }
+}
 let last = 0;
 function loop(ms) {
   let dt = min(0.091, max(0.0001, (ms - last) / 1000));
   last = ms;
   if (review) {
     skyTick(0, true);
+    updateEyeGlow();
     showReview(dt);
     requestAnimationFrame(loop);
     return;
@@ -738,6 +768,7 @@ function loop(ms) {
   }
   if (still < 1.62) {
     view(dt);
+    updateEyeGlow();
     status();
     renderer.render(scene, camera);
     still += dt;

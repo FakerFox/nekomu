@@ -10,11 +10,14 @@ const aoMap = texture(128, (g, n) => {
   g.fillStyle = grad;
   g.fillRect(0, 0, n, n);
 });
+const aoMats = [];
 function ao(p, x, z, w, d, a = 0.5, y = 0.002) {
+  let m = new T.MeshBasicMaterial({ map: aoMap, transparent: true, opacity: a, depthWrite: false });
+  aoMats.push(m);
   let o = mesh(
     p,
     new T.PlaneGeometry(w, d),
-    new T.MeshBasicMaterial({ map: aoMap, transparent: true, opacity: a, depthWrite: false }),
+    m,
     x,
     y,
     z,

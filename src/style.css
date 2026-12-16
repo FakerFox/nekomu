@@ -859,7 +859,8 @@ aside {
 .options button[aria-pressed='true'] { background: #914623; color: white }
 .sky { width: min(352px, 95vw) }
 .sky output { margin-left: 4px; font-weight: 600; color: #8a5a36; font-variant-numeric: tabular-nums }
-.sky > div:first-of-type { display: grid; grid-template-columns: 1fr 1fr }
+.sky > div:first-of-type,
+.sky .roomLightRow { display: grid; grid-template-columns: 1fr 1fr }
 .sky button { min-width: 0; flex: 1 0 auto; padding: 9px 11px }
 #watchWindow { width: 100%; margin-top: 10px }
 #hour { display: block; width: 100%; margin: 0 0 10px; accent-color: #914623 }
@@ -1350,4 +1351,83 @@ aside {
 /* Four extras menus fill a phone's width, so the notes link keeps only its icon. */
 @media (max-width: 600px) {
   .glass.notesLink { font-size: 0; gap: 0; padding: 8px; }
+}
+/* Dimmed UI chrome in lights-out mode so bright panels do not wash out the dark room. */
+body.dark-room:not(.review) {
+  background: #05060b;
+  color: #dce3f2;
+}
+body.dark-room:not(.review) .glass {
+  background: rgba(16, 20, 32, 0.78);
+  border-color: rgba(132, 152, 204, 0.22);
+  box-shadow:
+    0 4px 26px rgba(0, 0, 0, 0.55),
+    0 1px 4px rgba(0, 0, 0, 0.35);
+}
+body.dark-room:not(.review) .options {
+  background: rgba(16, 20, 32, 0.92);
+}
+body.dark-room:not(.review) #state,
+body.dark-room:not(.review) .options small,
+body.dark-room:not(.review) .sky output {
+  color: #9ba8c7;
+}
+body.dark-room:not(.review) #extras,
+body.dark-room:not(.review) .notesLink {
+  color: #cdd7ee;
+}
+body.dark-room:not(.review) nav svg {
+  color: #a8b7d9;
+}
+body.dark-room:not(.review) button:hover,
+body.dark-room:not(.review) .notesLink:hover {
+  background: rgba(46, 56, 86, 0.85);
+  color: #f0f5ff;
+}
+body.dark-room:not(.review) #extras summary:hover {
+  background: rgba(46, 56, 86, 0.72);
+}
+body.dark-room:not(.review) .options button {
+  background: rgba(34, 42, 64, 0.88);
+  color: #dce4f7;
+}
+body.dark-room:not(.review) .options button:hover {
+  background: rgba(54, 66, 98, 0.95);
+  color: #fff;
+}
+body.dark-room:not(.review) .options button[aria-pressed='true'],
+body.dark-room:not(.review) #extras [open] summary,
+body.dark-room:not(.review) nav button.on,
+body.dark-room:not(.review) nav button.on svg,
+body.dark-room:not(.review) #sound.on {
+  background: #476099;
+  color: #fff;
+}
+body.dark-room:not(.review) #demo {
+  background: rgba(42, 52, 78, 0.9);
+  color: #dce4f7;
+}
+body.dark-room:not(.review) #demo:hover {
+  background: rgba(62, 76, 112, 0.95);
+}
+body.dark-room:not(.review) .toggle button.active {
+  background: #476099;
+  color: #fff;
+}
+body.dark-room:not(.review) #tidy {
+  background: transparent;
+  color: #b4c2e0;
+}
+body.dark-room:not(.review) #tidy:hover {
+  background: rgba(46, 56, 86, 0.72);
+}
+body.dark-room:not(.review) #help {
+  background: #3d5284;
+  color: #fff;
+}
+body.dark-room:not(.review) #help:hover {
+  background: #4f69a8;
+}
+body.dark-room:not(.review) #hour {
+  accent-color: #7c9ce0;
 }

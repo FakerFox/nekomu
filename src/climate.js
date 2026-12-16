@@ -6,10 +6,12 @@ const climate = { off: false };
 const pane = { left: -2.58, right: 0.58, bottom: 0.134, top: 2.46, z: -2.84 };
 const sunRay = V();
 
-// A soft bias at both crossings of the horizon. Keep the existing need
-// levels: a hungry or sleepy cat can still choose food or rest.
+// A soft bias at both crossings of the horizon, and full nocturnal drive
+// when the room lights are switched off.
 function twilightActivity() {
-  return climate.off ? 0 : 1 - sm(0, 0.29, abs(outside.sunEl));
+  if (climate.off) return 0;
+  if (outside.darkMode) return 1;
+  return 1 - sm(0, 0.29, abs(outside.sunEl));
 }
 
 // How cold the room feels, from 0 (a warm summer day) to 1 (a winter night
@@ -136,6 +138,20 @@ function climateRelax(c) {
       return true;
     }
   }
+  if (c.prowl) {
+    c.prowl = false;
+    // Pause after a stealthy prowl: often glance straight toward the viewer
+    // so the eyes catch the light, or freeze and listen in the dark.
+    if (rand() < 0.52) {
+      c.heading = yaw(c.p, camera.position);
+      act(c, 'greet', rn(2.4, 4.4));
+    } else if (rand() < 0.55) {
+      act(c, 'listen', rn(3.2, 5.4));
+    } else {
+      act(c, 'sniff', rn(1.5, 2.8));
+    }
+    return true;
+  }
   if (c.creep) {
     c.creep = false;
     hear(c, windowPoint, 2);
@@ -151,9 +167,52 @@ function climateRelax(c) {
   }
   return false;
 }
+function darkProwlNext(c) {
+  if (!outside.darkMode || !canChoose(c) || c.thunder) return false;
+  // In the dark, cats stay mostly awake and sneak, sprint, climb, or knock things off shelves.
+  const r = rand();
+  if (r < 0.17) {
+    const readyProps = shelfProps.filter((p) => p.state === 'ready' && available(p.spot));
+    if (readyProps.length) {
+      const prop = readyProps[Math.floor(rand() * readyProps.length)];
+      if (jumpUp(c, prop.spot, (cat) => startKnock(cat, prop))) return true;
+    }
+  }
+  if (r < 0.34) {
+    beam(c);
+    return true;
+  }
+  if (r < 0.48) {
+    const routes = rand() < 0.5 ? [wallSteps, platforms] : [platforms, wallSteps];
+    if (routes.some((route) => visitSteps(c, route))) return true;
+  }
+  if (r < 0.68) {
+    const q = choose(c, rn(1.1, 2.9), c.dir + rn(-2.4, 2.4));
+    go(c, q, 'walk');
+    c.prowl = true;
+    return true;
+  }
+  if (r < 0.78 && ballOwner === null) {
+    playBall(c, rand() < 0.72);
+    return true;
+  }
+  if (r < 0.87 && !isAloof(c) && pair(c, rand() < 0.65 ? 'pursue' : 'spar', false)) return true;
+  if (r < 0.93 && dens.some((d) => !d.owner) && seekBox(c)) return true;
+  return false;
+}
+function wakeForDarkProwl() {
+  if (climate.off || !outside.darkMode) return;
+  for (const c of cats) {
+    if (c.id >= residents() || !canChoose(c)) continue;
+    if (['wait', 'sit', 'loaf', 'sideSit', 'nap'].includes(c.mode) && rand() < 0.68) {
+      c.timer = min(c.timer || 0, t - c.since + rn(0.35, 2.4));
+    }
+  }
+}
 function climateNext(c) {
   if (climate.off) return false;
   if (thunderNext(c)) return true;
+  if (darkProwlNext(c)) return true;
   if (c.followSun) {
     c.followSun = false;
     if (seekSun(c, 4)) return true;
@@ -164,7 +223,8 @@ function climateTick(c, dt) {
   if (climate.off) return;
   thunderTick(c, dt);
   // A command from the player overrides any plan made for the weather.
-  if (!autonomousAllowed(c)) c.toSun = c.warmSeek = c.basking = false;
+  if (!autonomousAllowed(c)) c.toSun = c.warmSeek = c.basking = c.prowl = false;
+  if (c.prowl && (c.mode !== 'walk' || !outside.darkMode)) c.prowl = false;
   const resting = c.mode === 'nap' || c.mode === 'roll' || c.mode === 'loaf';
   if (c.toSun && c.mode !== 'walk') c.toSun = false;
   if (c.warmSeek && c.mode !== 'walk') c.warmSeek = false;
@@ -186,6 +246,17 @@ function climateLabel(c) {
   if (m === 'windowWalk') return '窓辺へ向かっています';
   if (m === 'windowWatch') return windowLabel(c);
   if (m === 'walk' && c.creep) return 'そろりそろり';
+  if (outside.darkMode) {
+    if (m === 'walk' && c.prowl) return '暗闇を忍び足で偵察中';
+    if (m === 'greet') return '暗闇からじっと見つめています';
+    if (m === 'sprint') return '暗闇で大運動会！';
+    if (m === 'knock') return '暗闇でこっそりいたずら中';
+    if (m === 'stalk') return '暗闇で獲物を狙っています';
+    if (m === 'climb' && c.reserved?.shelf) return '暗闇で本棚を狙っています';
+    if (m === 'perch' || m === 'climbStep') return '暗闇の高みから監視中';
+    if (m === 'boxin' || m === 'boxsleep') return '暗闇の箱に潜んでいます';
+    if (m === 'pursue' || (m === 'flee' && !c.thunder)) return '暗闇で追いかけっこ';
+  }
   if (m === 'walk' && c.toSun) return '日なたへ向かっています';
   if (m === 'walk' && c.warmSeek) return '窓際は寒いみたい';
   if (c.basking) return m === 'roll' ? '日なたでごろごろ' : m === 'loaf' ? '日なたで香箱座り' : '日なたでお昼寝';

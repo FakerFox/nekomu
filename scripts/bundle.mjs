@@ -18,6 +18,7 @@ const parts = [
   'rest',
   'gaze',
   'pose',
+  'needs',
   'behavior',
   'door',
   'tower',

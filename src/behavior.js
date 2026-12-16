@@ -210,6 +210,7 @@ function newCat(id) {
   c.root.scale.setScalar(c.size);
   c.shadow = ao(c.root, 0, 0, 0.5, 0.83, 0.44, 0.0037);
   c.paws = Array.from({ length: 4 }, () => ao(c.root, 0, 0, 0.105, 0.122, 0.6, 0.004));
+  resetNeeds(c);
   return c;
 }
 function hear(c, source, duration) {
@@ -326,6 +327,7 @@ function addCat(entering) {
   c.nuzzle = 0;
   resetGaze(c);
   resetVoice(c);
+  resetNeeds(c);
   c.exit = null;
   c.root.visible = true;
   if (entering) {
@@ -474,6 +476,7 @@ function next(c) {
     drop(c);
     return;
   }
+  if (chooseNeedAction(c, false)) return;
   if (rand() < (c.habit.linger ? 0.46 : 0.078)) {
     const routes = rand() < 0.5 ? [platforms, wallSteps] : [wallSteps, platforms];
     if (routes.some((route) => visitSteps(c, route))) return;
@@ -497,6 +500,7 @@ function settleDown(c) {
   else act(c, 'nap');
 }
 function relax(c) {
+  if (chooseNeedAction(c, true)) return;
   if (rand() < c.habit.rest) return settleDown(c);
   let a = rand();
   if (a < 0.09) act(c, 'listen', 7.4);
@@ -670,6 +674,7 @@ function throwStep(dt) {
 }
 function tick(c, dt) {
   if (c === passenger) return crossDoor(c, dt);
+  tickNeeds(c, dt);
   let age = t - c.since,
     p = c.p,
     o = c.partner,

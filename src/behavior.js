@@ -337,6 +337,7 @@ function addCat(entering) {
   resetNeeds(c);
   resetSocial(c);
   resetLitter(c);
+  resetFurFx(c);
   c.exit = null;
   c.root.visible = true;
   if (entering) {

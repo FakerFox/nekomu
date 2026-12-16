@@ -905,4 +905,5 @@ function pose(c, dt) {
   }
   c.shadow.position.x = rest ? waist.x * rest.down : 0;
   c.shadow.material.opacity = 0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0) + 0.14 * (lounge?.weight || 0);
+  tickFurFx(c, dt);
 }

@@ -65,7 +65,7 @@ const nearBody = bodyMesh(0.004),
 const modelHigh = mergeGeometries([nearBody, collectFace(false, false), tailShape]),
   modelLow = mergeGeometries([farBody, collectFace(true, false), tailShape]);
 const fuzz = mergeGeometries([hairMesh(nearBody, 62500), collectFace(false, true)]);
-function colorMat(id, furry) {
+function colorMat(id, furry, furUniforms) {
   let { base: b, dark: d, pattern } = profiles[id],
     m = new T.MeshLambertMaterial({ vertexColors: true, side: furry ? T.DoubleSide : T.FrontSide });
   m.onBeforeCompile = (s) => {
@@ -117,11 +117,13 @@ function colorMat(id, furry) {
         }
       }`,
     );
-    if (furry)
+    if (furry) {
+      if (furUniforms) patchFurShader(s, furUniforms);
       s.fragmentShader = s.fragmentShader.replace(
         '#include <normal_fragment_begin>',
         T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''),
       );
+    }
   };
   m.customProgramCacheKey = () => (furry ? 'coat-hair' : 'coat-base');
   return m;
@@ -130,9 +132,10 @@ const rigCount = 48;
 function makeRig(id) {
   let root = group(),
     bones = Array.from({ length: rigCount }, () => new T.Bone()),
-    skel = new T.Skeleton(bones);
+    skel = new T.Skeleton(bones),
+    furUniforms = makeFurUniforms();
   function make(g, hair = false) {
-    let o = new T.SkinnedMesh(g, colorMat(id, hair));
+    let o = new T.SkinnedMesh(g, colorMat(id, hair, hair ? furUniforms : null));
     o.bindMode = T.DetachedBindMode;
     o.bind(skel, new T.Matrix4());
     root.add(o);
@@ -144,5 +147,5 @@ function makeRig(id) {
   let model = make(modelLow),
     hair = make(fuzz, true);
   hair.visible = false;
-  return { root, model, hair, m: bones.map((b) => b.matrixWorld) };
+  return { root, model, hair, furUniforms, m: bones.map((b) => b.matrixWorld) };
 }

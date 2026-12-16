@@ -13,6 +13,7 @@ const parts = [
   'shape',
   'cats',
   'skin',
+  'furfx',
   'travel',
   'room',
   'shed',

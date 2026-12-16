@@ -118,6 +118,9 @@ let labels = {
   peek: '一段下から様子見',
   reachBed: '寝場所に前足を伸ばしています',
   offBalance: 'おっと、足元が…',
+  litterwalk: 'トイレへ向かっています',
+  litter: 'キリッとトイレ中',
+  scentwalk: '匂いをたどっています',
 };
 const ahead = (p, a, d) => p.clone().add(V(sin(a) * d, 0, cos(a) * d)),
   yaw = (p, q) => atan2(q.x - p.x, q.z - p.z),
@@ -277,6 +280,7 @@ function free(c) {
     !c.flight &&
     !c.place &&
     !c.reserved &&
+    !c.litter &&
     c !== ballOwner &&
     c !== foodOwner &&
     ['wait', 'sit', 'loaf', 'sideSit', 'sniff', 'walk', 'sprint', 'greet', 'nap', 'stretch', 'wash', 'scratch'].includes(c.mode)
@@ -288,6 +292,8 @@ function disconnect(c) {
   c.knockProp = null;
   if (c === curious) curious = null;
   if (c.den) unbox(c);
+  releaseLitter(c);
+  clearScent(c);
   c.leaveEarly = false;
   cancelPair(c);
   if (c === ballOwner) {
@@ -326,6 +332,7 @@ function addCat(entering) {
   resetVoice(c);
   resetNeeds(c);
   resetSocial(c);
+  resetLitter(c);
   c.exit = null;
   c.root.visible = true;
   if (entering) {
@@ -494,6 +501,8 @@ function next(c) {
   else if (v < 0.317 && !curious) investigate(c);
   else if (v < 0.422 && pair(c, rand() < 0.44 ? 'pursue' : rand() < 0.48 ? 'spar' : 'groom', false)) return;
   else if (v < 0.49 && ballOwner === null && c.p.distanceTo(ball.position) < 1.8) playBall(c, rand() < 0.42);
+  else if (v < 0.52 && seekLitter(c)) return;
+  else if (v < 0.57 && seekScent(c)) return;
   else go(c, choose(c, rn(1.04, 3.9), c.dir + rn(-2.9, 2.9)));
 }
 function settleDown(c) {
@@ -514,6 +523,8 @@ function relax(c) {
   else if (a < 0.63) act(c, 'sniff', rn(1.4, 2.9));
   else if (a < 0.78) act(c, 'stretch', rn(4.4, 5.1));
   else if (a < 0.85) startStare(c);
+  else if (a < 0.89 && seekScent(c)) return;
+  else if (a < 0.91 && seekLitter(c)) return;
   else act(c, 'wait', rn(0.64, 2.3));
 }
 // Approach the exposed paws. Never give the resting cat a new goal, heading
@@ -539,7 +550,7 @@ function visitRestingCat(c, o) {
 function pair(c, style, user = false) {
   let near = cats
     .filter((o) => {
-      if (o === c || o === curious || o.den || o.id >= residents() || (!user && o === selected && t <= latest + 7)) return false;
+      if (o === c || o === curious || o.den || o.litter || o.id >= residents() || (!user && o === selected && t <= latest + 7)) return false;
       if (guardsRest(o)) return !o.partner && (user || t >= o.quietUntil) && o.since + o.timer - t > 4;
       if (style === 'tease') return false;
       return free(o) || (user && !o.flight && !o.place && !o.reserved && o !== foodOwner && o !== ballOwner);
@@ -547,7 +558,7 @@ function pair(c, style, user = false) {
     .sort((a, b) => range(a.p, c.p) - range(b.p, c.p));
   if (!near.length && user) {
     let waiting = cats.find(
-      (o) => o !== c && o.id < residents() && o !== curious && !o.den && !o.partner && !o.flight && !o.place && !guardsRest(o),
+      (o) => o !== c && o.id < residents() && o !== curious && !o.den && !o.litter && !o.partner && !o.flight && !o.place && !guardsRest(o),
     );
     if (waiting) {
       disconnect(waiting);
@@ -690,6 +701,10 @@ function tick(c, dt) {
     denTick(c);
     return;
   }
+  if (m === 'litter') {
+    litterTick(c, dt);
+    return;
+  }
   if (m === 'inspect') {
     c.heading = yaw(c.p, visitor.position);
     if (abs(ang(c.heading - c.dir)) < 0.044 && c.curl < 0.08 && c.sit < 0.08 && c.stretch < 0.08)
@@ -726,6 +741,8 @@ function tick(c, dt) {
       'climb',
       'bedwalk',
       'boxwalk',
+      'litterwalk',
+      'scentwalk',
       'meet',
       'pursue',
       'flee',
@@ -745,10 +762,10 @@ function tick(c, dt) {
           ? 0.818 * c.size
           : m === 'pursue'
             ? 0.54
-            : m === 'meet' || m === 'boxwalk'
+            : m === 'meet' || m === 'boxwalk' || m === 'litterwalk'
               ? 0
               : 0.025;
-    let almost = dist <= stop + (m === 'meet' || m === 'boxwalk' ? 0.014 : 0.023);
+    let almost = dist <= stop + (m === 'meet' || m === 'boxwalk' || m === 'litterwalk' ? 0.014 : 0.023);
     c.heading = courseYaw(c, dest);
     if (age > 14 || c.stuck > 1.6) {
       disconnect(c);
@@ -794,7 +811,9 @@ function tick(c, dt) {
           c.denStart = range(c.p, d.center);
           act(c, 'boxin', 2.13);
         }
-      } else if (m === 'bedwalk') startBedWalk(c, false);
+      } else if (m === 'litterwalk') arriveLitter(c);
+      else if (m === 'scentwalk') arriveScent(c);
+      else if (m === 'bedwalk') startBedWalk(c, false);
       else if (m === 'climb') launch(c, c.reserved.top, 'up');
       else if (m === 'call') act(c, 'greet', 2.85);
       else if (m === 'flee') {
@@ -858,7 +877,10 @@ function tick(c, dt) {
       act(c, 'wash', 3.28);
     } else if (m === 'nap') act(c, 'stretch', rn(4.6, 5.2));
     else if (m === 'pet') act(c, 'sit', 2.56);
-    else if (m === 'sniff' && rand() < 0.35) startFlehmen(c);
+    else if (m === 'sniff') {
+      if (rand() < scentFlehmenChance(c)) startFlehmen(c);
+      else next(c);
+    }
     else if (m === 'wait' && !c.place && rand() < 0.08) startStare(c);
     else next(c);
   }
@@ -916,6 +938,7 @@ function update(dt) {
   stepGroup(dt);
   stepSocial(dt);
   stepProps(dt);
+  litterStep(dt);
   if (wandCat) updateWand(wandCat, dt);
   tickFur(dt);
 }

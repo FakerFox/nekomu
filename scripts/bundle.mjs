@@ -27,6 +27,7 @@ const parts = [
   'tower',
   'pass',
   'objects',
+  'litter',
   'props',
   'wand',
   'audio',

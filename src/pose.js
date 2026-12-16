@@ -159,6 +159,7 @@ function pose(c, dt) {
   const rest = restFrame(c, age, dt, wake);
   const lounge = loungeFrame(c, age, dt);
   const st = stretchFrame(c, age, dt);
+  const lt = litterFrame(c, age, dt);
   const stretch = st?.weight || 0,
     stretchFront = st?.front || 0,
     stretchArch = st?.arch || 0,
@@ -268,6 +269,12 @@ function pose(c, dt) {
     chest.y += 0.023 * hump(D.v / 0.37) - 0.068 * boxTilt;
     chest.z -= 0.012 * boxTilt;
   }
+  if (lt) {
+    rear.y += lt.rearY;
+    rear.z += lt.rearZ;
+    chest.y += lt.chestY;
+    chest.z += lt.chestZ;
+  }
   rear.y += 0.014 * duel - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise;
   chest.y += 0.013 * duel - 0.034 * curiousPose + 0.012 * raise;
   chest.z += -0.026 * duel - 0.03 * recoil + 0.043 * slap - 0.013 * raise;
@@ -306,6 +313,7 @@ function pose(c, dt) {
     0.025 * spineRun;
   waist.x -= (c.hipX + c.shoulderX) * 0.39 * sideWeight;
   waist.x -= 0.056 * bend + 0.01 * hand * scratch;
+  if (lt) waist.y += lt.waistY;
   if (J) waist.y = mix(waist.y, (rear.y + chest.y) * 0.5 + J.arch, jump);
   for (let [i, z, y, p] of [
     [0, -0.129, 0.221, rear],
@@ -392,6 +400,7 @@ function pose(c, dt) {
   goalYaw = mix(goalYaw, 0.12 + 0.29 * sm(1.35, 2.63, age) * sm(4.7, 3.5, age), tailShow);
   if (pw) goalYaw = mix(goalYaw, pw.yaw, pw.weight);
   if (gx.yawWeight > 0.001) goalYaw = mix(goalYaw, gx.yaw, gx.yawWeight);
+  if (lt) goalYaw *= 1 - lt.headWeight;
   goalYaw += gx.yawOffset;
   let look = fade(
     'look',
@@ -414,6 +423,7 @@ function pose(c, dt) {
     0.45 * recoil;
   if (pw) goalPitch = mix(goalPitch, pw.pitch, pw.weight);
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
+  if (lt) goalPitch = mix(goalPitch, lt.headPitch, lt.headWeight);
   goalPitch += gx.pitchOffset;
   const vf =
     !sleep && wash < 0.02 && groom < 0.02 && eat < 0.05 && (st?.yawn || 0) < 0.001 && gx.flehmen < 0.02
@@ -521,7 +531,7 @@ function pose(c, dt) {
     ),
     mix(look + washYaw * wash - hand * 0.37 * scratch - 0.31 * receive, 2.79, curl),
     0.32 * (action?.tilt || 0) +
-      0.04 * sin(1.6 * tm) * (1 - wash) * (1 - max(gx.stare, gx.flehmen)) +
+      0.04 * sin(1.6 * tm) * (1 - wash) * (1 - max(gx.stare, gx.flehmen, lt?.freeze || 0)) +
       0.22 * pet * sin(4.3 * tm) +
       0.08 * stretchYawn * (c.id % 2 ? -1 : 1) +
       washRoll * wash +
@@ -548,7 +558,7 @@ function pose(c, dt) {
   let closed = max(
     tailShow * 0.87 * sm(1, 1.46, age) * sm(2.19, 1.72, age),
     nuzzle * 0.96,
-    sm(0.158, 0.024, abs(c.blink - t - 0.19)) * gx.blinkScale,
+    sm(0.158, 0.024, abs(c.blink - t - 0.19)) * gx.blinkScale * (lt ? lt.blinkScale : 1),
     pet * 0.96,
     curl * (1 - 0.86 * wake),
     eat * 0.56,
@@ -562,10 +572,10 @@ function pose(c, dt) {
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
       p = ears[i].position;
-    const quiet = 1 - max(rest?.body || 0, 0.8 * tailShow, gx.earQuiet);
+    const quiet = 1 - max(rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
     const focus = guard ? -0.31 * wake : rest?.focus[i] || 0;
     const earQ = rot(
-      -duel * 0.77 - 0.23 * nuzzle - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX,
+      -duel * 0.77 - 0.23 * nuzzle - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0),
       -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * duel) + focus + gx.earY[i],
       -s *
         (0.085 +
@@ -575,7 +585,8 @@ function pose(c, dt) {
           (st?.earOut || 0) +
           quiet * 0.29 * pow(max(0, sin(tm * 3.2 + i)), 28)) +
         0.14 * focus +
-        gx.earZ[i],
+        gx.earZ[i] +
+        s * (lt?.earZ || 0),
     );
     if (rest) restEar(i, m[39], earQ);
     pivot(m[40 + i], p, p, earQ).premultiply(m[39]);
@@ -655,6 +666,7 @@ function pose(c, dt) {
     }
     let ledge = D ? denLeg(c, l) : null;
     if (ledge) foot.copy(ledge.p);
+    if (lt) litterLeg(c, l, lt, foot);
     if (action?.toy && c.backoff > 0 && age > 1.15 && age < 2.29) {
       let off = front ? (s < 0 ? 0.016 : 0.085) : s > 0 ? 0.088 : 0;
       let early = cl((age - 1.178 - off) / 0.152),
@@ -775,7 +787,7 @@ function pose(c, dt) {
       1 -
       cl(
         sprint + curl + sit + aim + stretchBody + eat + duel + bat + curiousPose +
-          (action?.kind === 'edge' && striking ? raise : 0) + ((j && !j.step) || D ? 1 : 0),
+          (action?.kind === 'edge' && striking ? raise : 0) + ((j && !j.step) || D || lt ? 1 : 0),
       );
     root.lerp(walkRoot, procedural);
     if (front) {
@@ -870,6 +882,7 @@ function pose(c, dt) {
     }
     if (pw) ({ angle, yaw } = perchTail(pw, angle, yaw, tm, f));
     ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
+    if (lt && lt.freeze > 0.001) ({ angle, yaw } = litterTail(lt, angle, yaw, f));
     let q = rot(angle, -yaw, 0);
     if (k) base.add(V(0, 0, -0.35 / 16).applyQuaternion(q));
     let ground = J && !J.air ? ((J.bend ? j.from.y : j.to.y) - c.p.y) / c.size : 0;

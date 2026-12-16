@@ -157,6 +157,7 @@ const GAZE_EXCLUSIVE_MODES = new Set([
   'eat',
   'stretch',
   'tail',
+  'litter',
 ]);
 
 const GAZE_NOVEL_MODES = new Set([
@@ -177,6 +178,7 @@ const GAZE_NOVEL_MODES = new Set([
   'knock',
   'stare',
   'flehmen',
+  'litter',
 ]);
 
 function gazeFrame(c, age, dt, ctx) {

@@ -79,7 +79,7 @@ function furRand(a, b) {
 }
 
 function pickFurColor(c) {
-  const [, baseHex, darkHex] = coats[c.id % coats.length];
+  const { base: baseHex, dark: darkHex } = profiles[c.id % profiles.length];
   const r = Math.random();
   if (r < 0.35) {
     furColor.setHex(baseHex).lerp(furUndercoat, furRand(0.65, 0.92));

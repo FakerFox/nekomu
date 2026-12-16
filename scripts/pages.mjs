@@ -20,6 +20,7 @@ const topics = {
   T01: ['方向転換', 'turn'],
   G01: ['前足をなめる', 'wash'],
   G02: ['背中をかく', 'scratch'],
+  R01: ['聞き耳と寝返り'],
 };
 const toc = [];
 function shortcuts(id) {
@@ -84,10 +85,11 @@ const players = films
           `<button data-start="${seconds}"><time>0:${String(Math.floor(seconds)).padStart(2, '0')}</time>${escape(name)}</button>`,
       )
       .join('');
+    const [license, licenseUrl] = film.license ?? ['Pexels', 'https://www.pexels.com/license/'];
     const credits = film.sources
       ? '実写　' +
         film.sources.map(([name, link]) => `<a href="${escape(link)}">${escape(name)}</a>`).join(' ／ ') +
-        '　提供 <a href="https://www.pexels.com/license/">Pexels</a>'
+        `　<a href="${escape(licenseUrl)}">${escape(license)}</a>`
       : '動画内の変更前・変更後は収録時点のものです。';
     return `<section id="film-${film.id}" class="film" aria-label="${escape(film.title)}">
     <div class="screen">

@@ -10,6 +10,7 @@
 
 - [方向転換と踏み替え](https://espresso3389.github.io/nekomu/notes/#film-turn)で、前足が向きを変える間にどの後ろ足が床に残るかを追えます。
 - [歩行と背中かき](https://espresso3389.github.io/nekomu/notes/#film-hind)で、膝と飛節の曲がり方を見比べられます。
+- [聞き耳と寝返り](https://espresso3389.github.io/nekomu/notes/#film-rest)で、前足を畳むタイミングや耳の輪郭の修正前後を見比べられます。
 
 動画下の場面名から途中再生できます。ノートの各項目から関連する映像に移動でき、対応する動きはシミュレーターでも再生できます。
 
@@ -86,4 +87,4 @@ JavaScript ファイルはシーン、時刻、猫の状態を共有します。
 
 nekomu のソースコードは [MIT License](LICENSE) で公開しています。配布用 HTML には nekomu と Three.js の著作権表示とライセンス全文を収録しています。
 
-研究ノート本文、動画、画像、歩行比較用のフレームデータは MIT ライセンスの対象外です。実写の撮影者と元映像へのリンクは[各動画の下](https://espresso3389.github.io/nekomu/notes/#videos)に掲載しています。実写素材の利用条件は [Pexels License](https://www.pexels.com/license/) をご確認ください。
+研究ノート本文、動画、画像、歩行比較用のフレームデータは MIT ライセンスの対象外です。実写の撮影者と元映像へのリンクは[各動画の下](https://espresso3389.github.io/nekomu/notes/#videos)に掲載しています。「聞き耳と寝返り」の実写と表紙には [Nesnad の映像](https://commons.wikimedia.org/wiki/File:Tonkinese_cat_rolling_around_-_Japan_-_2025_mar_22.webm)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を抜粋・縮小・消音し、モデルと並べて使用しています。ほかの実写素材は [Pexels License](https://www.pexels.com/license/) に従います。

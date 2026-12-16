@@ -22,6 +22,15 @@
     ]
   },
   {
+    "id": "rest",
+    "title": "聞き耳と寝返り",
+    "duration": "0:13",
+    "chapters": [[0, "実写と寝返り", "R01"], [5.5, "耳の輪郭", "R01"], [9, "聞き耳の調整前後", "R01"]],
+    "caption": "最初の5.5秒は実写とモデルの等速比較。片方の前足を胸に寄せる間、もう片方はどこにあるでしょうか。続いて耳の毛だけを直した静止画と、聞き耳の調整前後を並べます。実写は原作の25.85〜31.35秒を抜粋し、縮小・消音しました。",
+    "sources": [["Nesnad（Wikimedia Commons）", "https://commons.wikimedia.org/wiki/File:Tonkinese_cat_rolling_around_-_Japan_-_2025_mar_22.webm"]],
+    "license": ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"]
+  },
+  {
     "id": "jump",
     "title": "ジャンプの踏み切り",
     "duration": "0:12",

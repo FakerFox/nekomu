@@ -42,6 +42,11 @@ test('each film lists its credits and links to and from the matching notes', () 
     const player = html.split(`<section id="film-${film.id}"`)[1]?.split('</section>')[0];
     assert.ok(player?.includes(`src="media/${film.id}.mp4"`), film.id);
     assert.ok(player.includes('preload="none"'));
+    if (film.license) {
+      const [name, url] = film.license;
+      assert.ok(player.includes(`<a href="${url}">${name}</a>`));
+      assert.ok(!player.includes('pexels.com/license/'));
+    }
     for (const [name, link] of film.sources ?? []) {
       assert.ok(player.includes(name) && player.includes(link), name);
     }

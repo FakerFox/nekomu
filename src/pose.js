@@ -74,7 +74,8 @@ function pose(c, dt) {
   let motion = fade('motion', max(moving, 0.59 * cl(abs(c.yawRate) / 3)), 12),
     curl = fade('curl', +sleep, 3.25),
     sit = fade('sit', +['sit', 'wash', 'scratch', 'groom', 'groomed'].includes(mode), 5.3);
-  let pet = fade('happy', +(mode === 'pet' || mode === 'tail' || mode === 'groomed'), 6),
+  const tailShow = fade('tailShow', +(mode === 'tail'), 5);
+  let pet = fade('happy', +(mode === 'pet' || mode === 'groomed'), 6),
     eat = fade('bend', mode === 'eat' ? 1 : mode === 'sniff' ? 1.15 : 0);
   const rest = restFrame(c, age, dt);
   let stretch = fade(
@@ -272,6 +273,7 @@ function pose(c, dt) {
   const lead = sm(0.035, 0.32, abs(c.turnError)) * sideWeight;
   goalYaw = mix(goalYaw, cl(c.turnError, -1.22, 1.22), lead);
   if (action || D) goalYaw = action?.gaze ?? 0;
+  goalYaw = mix(goalYaw, 0.12 + 0.29 * sm(1.35, 2.63, age) * sm(4.7, 3.5, age), tailShow);
   let look = fade(
     'look',
     goalYaw * (1 - cl(curl + aim + duel + stretch + wash + scratch + groom + receive + eat * 0.75)),
@@ -401,6 +403,7 @@ function pose(c, dt) {
   pivot(m[3], V(0, 0.257, 0.159), neckMid, nq, V(0.92, 0.947, cl(chest.distanceTo(hp) / 0.112, 0.81, 1.42)));
   if (t > c.blink) c.blink = t + rn(2.3, 6.9);
   let closed = max(
+    tailShow * 0.87 * sm(1, 1.46, age) * sm(2.19, 1.72, age),
     nuzzle * 0.96,
     sm(0.158, 0.024, abs(c.blink - t - 0.19)),
     pet * 0.96,
@@ -414,7 +417,7 @@ function pose(c, dt) {
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
       p = ears[i].position;
-    const quiet = 1 - (rest?.body || 0);
+    const quiet = 1 - max(rest?.body || 0, 0.8 * tailShow);
     const focus = rest?.focus[i] || 0;
     const earQ = rot(
       -duel * 0.77 - 0.23 * nuzzle - 0.17 * abs(focus),
@@ -635,7 +638,7 @@ function pose(c, dt) {
     trail = fade('trail', tor, 3.7),
     low = cl(curl + sit + aim + 0.6 * stretch);
   let tailLift = fade('tailLift', c.warnTail || 0, 9) * sideWeight * motion * (1 - sprint);
-  const pleased = max(pet, nuzzle) * (1 - cl(motion + jump + curl + sit + aim));
+  const pleased = max(pet, nuzzle, tailShow) * (1 - cl(motion + jump + curl + sit + aim));
   for (let k = 0; k <= 16; k++) {
     let f = k / 16,
       angle =

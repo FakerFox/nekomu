@@ -238,18 +238,23 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ) {
 }
 
 function relaxedTail(rest, pleased, angle, yaw, tm, f) {
-  // A slow sweep propagates from the base. The tip curls after a short pause.
-  const phase = tm * 2.44 - 1.35 * f;
-  const swing = 0.52 * sin(phase) + 0.15 * sin(phase * 1.64);
-  const tip = sm(0.57, 1, f) * (0.5 + 0.5 * sin(3.08 * tm - 2.3 * f));
-  const beat = sm(-0.34, 0.9, sin(tm * 1.89 - 2.25 * f));
-  angle = mix(angle, 0.58 + 1.02 * sm(0, 0.6, f) - 0.92 * tip, pleased);
-  yaw = mix(yaw, (0.21 + 0.91 * f) * swing - 0.6 * tip, pleased);
+  // One drifting curve and an occasional hook at the very tip, with a hold
+  // between gestures. Offset the phase down the tail, not across the whole cat.
+  const at = tm - 0.42 * f;
+  const beat = sin(2.21 * at);
+  const drift = sm(-0.71, 0.61, beat);
+  const tip = sm(0.61, 1, f);
+  const hook = tip * sm(-0.11, 0.92, sin(2.9 * at + 0.42));
+  angle = mix(angle, 0.55 + 0.87 * sm(0, 0.62, f) - 0.64 * tip + 0.32 * hook, pleased);
+  yaw = mix(yaw, 0.15 + (0.09 + 0.72 * sm(0.26, 0.97, f)) * (drift - 0.43) - 0.65 * hook, pleased);
   if (rest) {
-    const { down, side } = rest;
-    const restYaw = side * (0.14 + 1.9 * sm(0.04, 0.9, f) + 0.59 * swing * f + 1.12 * tip * beat);
-    angle = mix(angle, -0.73 * sm(0.36, 0.02, f) + 0.34 * tip * beat, down);
-    yaw = mix(yaw, restYaw, down);
+    const { down, side, hips } = rest;
+    const swing = sm(0.21, 1, f);
+    const turn =
+      side * (0.08 + 1.65 * sm(0.03, 0.94, f) + 0.31 * hips * swing + 0.38 * drift * swing + 0.59 * hook);
+    const floor = sm(0.08, 0.79, down);
+    angle = mix(angle, -0.75 * sm(0.36, 0.016, f) + 0.19 * hook, floor);
+    yaw = mix(yaw, turn, floor);
   }
   return { angle, yaw };
 }

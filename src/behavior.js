@@ -285,7 +285,7 @@ function count(n) {
     c.place = c.flight = c.partner = c.queue = c.reserved = null;
     c.speed = c.actual = c.curl = c.sit = c.stretch = 0;
     c.scratch = c.wash = c.careTime = 0;
-    c.rolling = c.rollAge = c.recline = 0;
+    c.rolling = c.rollAge = c.recline = c.tailShow = 0;
     c.alertUntil = 0;
     c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
     c.nuzzle = 0;

@@ -1,37 +1,34 @@
-// A gentle translucent human hand for petting: the cat presses its head and
-// cheek into the palm (R09) and periodically reaches up with a forepaw to
-// hold or press the hand (R10).
+// Petting (R09–10). Aim the finger pads, not the centre of the palm.
+// All targets are in the cat's local space, in metres.
 const handRig = group();
 const handMesh = group(handRig);
 const handMat = mat(0xf6d4b8, {
   roughness: 0.72,
   transparent: true,
-  opacity: 0.56,
+  opacity: 0,
   depthWrite: false,
 });
 handRig.visible = false;
 
 // Soft silhouette palm, wrist, thumb, and four slightly curved fingers.
-oval(handMesh, handMat, 0, 0, 0, 0.043, 0.014, 0.049, false);
-oval(handMesh, handMat, 0, 0.005, 0.061, 0.031, 0.013, 0.041, false);
+box(handMesh, handMat, 0, 0, 0, 0.078, 0.026, 0.088, 0.013, false);
+oval(handMesh, handMat, 0, 0.004, 0.059, 0.032, 0.016, 0.051, false);
+const fingers = [];
 for (let i = 0; i < 4; i++) {
-  const x = (i - 1.5) * 0.0185;
-  const len = [0.032, 0.037, 0.035, 0.027][i];
-  const finger = group(handMesh, x, -0.002, -0.04);
-  finger.rotation.x = 0.24 + 0.04 * abs(i - 1.5);
-  finger.rotation.z = -(i - 1.5) * 0.04;
-  oval(finger, handMat, 0, 0, -len * 0.5, 0.0082, 0.0076, len * 0.56, false);
-  const tip = group(finger, 0, -0.002, -len * 0.92);
-  tip.rotation.x = 0.34;
-  oval(tip, handMat, 0, 0, -0.011, 0.0072, 0.0066, 0.013, false);
+  const len = [0.032, 0.038, 0.035, 0.026][i];
+  const finger = group(handMesh, (i - 1.5) * 0.018, 0, -0.037);
+  finger.rotation.y = (1.5 - i) * 0.04;
+  box(finger, handMat, 0, 0, -len / 2, 0.016, 0.016, len + 0.01, 0.008, false);
+  const tip = group(finger, 0, 0, -len);
+  box(tip, handMat, 0, 0, -0.011, 0.015, 0.014, 0.032, 0.007, false);
+  fingers.push({ finger, tip });
 }
-const thumb = group(handMesh, -0.041, -0.005, -0.008);
-thumb.rotation.set(0.28, 0.58, 0.36, 'YXZ');
-oval(thumb, handMat, 0, 0, -0.019, 0.0092, 0.0082, 0.022, false);
-oval(thumb, handMat, 0, -0.005, -0.039, 0.0076, 0.007, 0.013, false);
+const thumb = group(handMesh, -0.029, -0.004, 0.02);
+thumb.rotation.set(-0.28, 0.72, 0, 'YXZ');
+oval(thumb, handMat, 0, 0, -0.019, 0.014, 0.012, 0.032, false);
+oval(thumb, handMat, 0.005, -0.003, -0.052, 0.01, 0.009, 0.023, false).rotation.y = -0.48;
 
-const handInv = new T.Matrix4();
-const handHeadBase = V(0, 0.305, 0.215);
+const handHeadBase = V(0, 0.29, 0.213);
 let handCat = null;
 
 function endHand(c) {
@@ -48,19 +45,14 @@ function startHand(c) {
   handCat = c;
   c.heading = c.dir;
   c.speed = 0;
-  const side = choosePaw(c, 0);
-  const startLocal = V(0.055 * side, 0.355, 0.268);
-  c.root.updateMatrixWorld();
   c.petHand = {
-    local: startLocal.clone(),
-    world: startLocal.clone().applyMatrix4(c.root.matrixWorld),
+    side: choosePaw(c, 0),
+    local: V(),
+    pad: V(),
     drag: null,
-    last: startLocal.clone(),
-    release: -1,
-    side,
-    grab: null,
-    nextGrab: rn(2.4, 3.6),
-    furAt: 0.45,
+    release: -Infinity,
+    nextGrab: 0.7,
+    tempo: rn(0.94, 1.07),
   };
   act(c, 'pet', 7.2);
   handRig.visible = true;
@@ -76,12 +68,10 @@ function moveHand(event) {
     camera,
   );
   handCat.root.updateMatrixWorld();
-  handInv.copy(handCat.root.matrixWorld).invert();
-  ray.ray.applyMatrix4(handInv);
+  ray.ray.applyMatrix4(handCat.root.matrixWorld.clone().invert());
   const pos = ray.ray.intersectPlane(new T.Plane(V(0, 0, 1), -0.258), V());
   if (pos) {
     pos.clamp(V(-0.24, 0.145, 0.258), V(0.24, 0.485, 0.258));
-    pos.z += 0.042 * sm(0.3, 0.47, pos.y) + 0.025 * abs(pos.x);
     h.drag = pos;
     handCat.timer = max(handCat.timer, t - handCat.since + 2.8);
   }
@@ -91,180 +81,128 @@ function releaseHand() {
   const h = handCat?.petHand;
   if (!h?.drag) return;
   h.release = t;
-  h.last.copy(h.drag);
+  h.last = h.local.clone();
   h.drag = null;
 }
 
-function handLocalPos(c, out = V()) {
-  c.root.updateMatrixWorld();
-  handInv.copy(c.root.matrixWorld).invert();
-  return out.copy(c.petHand.world).applyMatrix4(handInv);
-}
+// Time, angle down the side of the face, forward offset, distance from
+// the resting head centre. Lift for the return, then offer a still hand.
+const petStrokes = [
+  [0, 0.67, 0.092, 0.168],
+  [0.49, 0.51, 0.043, 0.094],
+  [0.82, 0.38, 0.046, 0.078],
+  [1.67, 1.28, 0.032, 0.075],
+  [1.93, 1.34, 0.036, 0.087],
+  [2.35, 0.63, 0.044, 0.08],
+  [3.26, 1.52, 0.029, 0.075],
+  [3.62, 1.32, 0.043, 0.098],
+  [4.18, 1.32, 0.043, 0.098],
+  [4.61, 1.24, 0.042, 0.079],
+  [5.26, 1.54, 0.028, 0.074],
+  [5.63, 0.5, 0.045, 0.088],
+  [6.25, 0.95, 0.035, 0.076],
+  [6.82, 1.34, 0.032, 0.078],
+];
 
 function updateHand(c, dt) {
-  if (typeof review !== 'undefined' && review) {
-    handRig.visible = false;
-    return;
-  }
   const h = c.petHand;
-  if (!h || c.mode !== 'pet') {
-    endHand(c);
-    return;
-  }
   const age = t - c.since;
-  const target = handHeadBase.clone().add(
-    V(
-      0.068 * sin(age * 1.45) + 0.022 * h.side * cos(age * 2.7),
-      0.052 + 0.024 * cos(age * 2.2) - 0.014 * abs(sin(age * 1.45)),
-      0.056 + 0.026 * sin(age * 2.2),
-    ),
-  );
+  const [angle, z, radius] = spline(age * h.tempo, petStrokes);
+  const r = sqrt(radius * radius - z * z);
+  const target = V(h.side * sin(angle) * r, cos(angle) * r, z).add(handHeadBase);
   if (h.drag) {
     target.copy(h.drag);
     c.timer = max(c.timer, age + 2.8);
-  } else if (h.release >= 0) {
-    target.lerp(h.last, sm(0.55, 0, t - h.release));
+  } else if (t - h.release < 0.65) {
+    target.lerp(h.last, sm(0.65, 0, t - h.release));
   }
-  target.y += 0.085 * sm(c.timer - 0.55, c.timer, age);
+  const away = sm(c.timer - 0.75, c.timer - 0.07, age);
+  target.addScaledVector(V(0.055 * h.side, 0.106, 0.07), away);
+  h.local.lerp(target, dt ? damp(0, 1, h.drag ? 16 : 20, dt) : 1);
+  // A drag across the face (including release) goes around the muzzle.
+  const p = h.local;
+  const across = hypot(p.x, p.y - handHeadBase.y);
+  p.z = max(p.z, 0.245 + 0.078 * sm(0.067, 0.029, across));
 
-  const rate = h.drag ? 12 : 7.5;
-  if (dt > 0) {
-    h.local.x = damp(h.local.x, target.x, rate, dt);
-    h.local.y = damp(h.local.y, target.y, rate, dt);
-    h.local.z = damp(h.local.z, target.z, rate, dt);
-  } else {
-    h.local.copy(target);
+  // Only a low, reachable hand invites a paw. Keep the same paw and
+  // landing point during withdrawal, even if the pointer crosses the face.
+  const low = h.drag && p.y < 0.212 && abs(p.x) < 0.133 && abs(c.yawRate) < 0.25;
+  if (!h.grab && low && age > h.nextGrab && c.handGrab < 0.01) {
+    h.grab = { start: age, paw: abs(p.x) > 0.035 ? Math.sign(p.x) : choosePaw(c, p.x), goal: p.clone() };
+    h.nextGrab = age + rn(2.3, 3.7);
   }
-
-  c.root.updateMatrixWorld();
-  h.world.copy(h.local).applyMatrix4(c.root.matrixWorld);
-
-  const local = handLocalPos(c, V());
-  const dist = local.distanceTo(handHeadBase);
-
-  // R10: Reach out with a front paw periodically or when the hand pulls slightly away.
-  if (!h.grab && age > 0.7 && age < c.timer - 0.55) {
-    const pulled = h.drag && dist > 0.145 && age > h.nextGrab - 1.6;
-    if (pulled || age >= h.nextGrab) {
-      const dur = rn(1.05, 1.5);
-      const paw = choosePaw(c, local.x);
-      const both = abs(local.x) < 0.065 && rand() < 0.36;
-      const style = local.y < 0.285 ? 'press' : 'grab';
-      h.grab = { start: age, dur, paw, both, style };
-      h.nextGrab = age + dur + rn(2.5, 4.5);
-    }
+  if (h.grab) {
+    const g = h.grab;
+    if (!low || p.x * g.paw < -0.035 || p.distanceTo(g.goal) > 0.055 || age - g.start > 0.54) g.drop ??= age;
+    if (g.drop == null) g.goal.lerp(p, damp(0, 1, 13, dt));
+    else if (age - g.drop > 0.35) h.grab = null;
   }
-  if (h.grab && age - h.grab.start > h.grab.dur) {
-    h.grab = null;
-  }
-
-  if ((c.handPress || 0) > 0.45 && age >= h.furAt) {
-    emitFur(c, 2 + Math.floor(Math.random() * 2), 0.14, 0.2);
-    h.furAt = age + rn(0.55, 1.05);
-  }
-
-  handRig.visible = true;
-  handRig.position.copy(h.world);
-  handRig.quaternion.copy(c.root.quaternion);
-  handRig.scale.setScalar(c.size);
-
-  const dx = local.x - handHeadBase.x;
-  const dy = local.y - handHeadBase.y;
-  handMesh.rotation.set(
-    cl(-0.18 + dy * 1.8, -0.42, 0.34) + 0.06 * sin(age * 3.1),
-    cl(-dx * 1.4, -0.35, 0.35),
-    cl(-dx * 3.2, -0.58, 0.58) + 0.05 * cos(age * 2.4),
-    'YXZ',
-  );
-  const alpha = sm(0, 0.32, age) * sm(c.timer, c.timer - 0.4, age);
-  handMat.opacity = 0.56 * alpha;
+  handMat.opacity = 0.66 * sm(0, 0.32, age) * (1 - away);
 }
 
 function handFrame(c, age, dt) {
-  const active = c.mode === 'pet' && !!c.petHand;
-  const weight = (c.handWeight = damp(c.handWeight || 0, active ? 1 : 0, active ? 6.5 : 8, dt));
-  if (!active && weight < 0.001) {
+  const h = c.petHand;
+  const weight = (c.handWeight = damp(c.handWeight || 0, h ? 1 : 0, 10, dt));
+  if (!h && weight < 0.001) {
     c.handWeight = c.handPress = c.handGrab = 0;
+    c.lastHand = null;
     return null;
   }
-  const local = active ? handLocalPos(c, V()) : (c.lastHandLocal || handHeadBase).clone();
-  c.lastHandLocal = local.clone();
-  const dist = local.distanceTo(handHeadBase);
-  const wantPress = active ? sm(0.28, 0.075, dist) * (0.78 + 0.22 * sin(age * 2.9)) : 0;
-  const press = (c.handPress = damp(c.handPress || 0, wantPress, 7, dt));
-
-  const g = active ? c.petHand.grab : null;
-  const grabU = g ? (age - g.start) / g.dur : -1;
-  const wantGrab = g ? sm(0, 0.24, grabU) * sm(1, 0.74, grabU) : 0;
-  const grab = (c.handGrab = damp(c.handGrab || 0, wantGrab, 10, dt));
-
-  return {
-    weight,
-    press,
-    grab,
-    local,
-    paw: g ? g.paw : c.petHand?.side || 1,
-    both: !!g?.both,
-    style: g?.style || 'grab',
-    closed: cl(weight * (0.78 + 0.2 * press)),
-    age,
-  };
+  const hd = h || c.lastHand;
+  if (!hd) return null;
+  c.lastHand = hd;
+  const reach = hd.local.distanceTo(handHeadBase);
+  const contact = h ? sm(0.102, 0.078, reach) * sm(0.32, 0.65, age) * (1 - max(c.curl, c.recline, c.loaf)) : 0;
+  const press = (c.handPress = damp(c.handPress, contact, contact > c.handPress ? 9 : 16, dt));
+  const g = h?.grab;
+  const lift = g ? sm(0.06, 0.33, age - g.start) * sm(0.29, 0, age - (g.drop ?? age)) : 0;
+  const grab = (c.handGrab = damp(c.handGrab, lift, 24, dt));
+  return { weight, press, grab, local: hd.local, paw: hd.grab?.paw, goal: hd.grab?.goal };
 }
 
-// R09: Actively press the forehead and cheek into the petting hand's local position.
-function handHead(c, hd, hp, headQ, look, pitch) {
-  const toHand = hd.local.clone().sub(hp);
-  const d = toHand.length();
-  const push = hd.weight * hd.press;
-  if (d > 0.001) {
-    const pushDist = max(0, min(0.056, d - 0.045));
-    hp.addScaledVector(toHand, (pushDist * push * 0.92) / d);
-  }
-  hp.y += 0.015 * push * sm(0.28, 0.39, hd.local.y);
+function handHead(c, hd, hp, headQ) {
+  const offset = hd.local.clone().sub(handHeadBase);
+  const side = cl(offset.x / 0.061, -1, 1);
+  const high = sm(-0.03, 0.076, offset.y);
+  // Turn to inspect an approaching hand, then present the cheek. The neck
+  // takes up the last centimetres while the fingers travel toward the ear.
+  const push = hd.press;
+  const tilt = cl(atan2(offset.x, max(0.022, abs(offset.y))), -1.32, 1.32);
+  const yaw = side * mix(0.42, -0.21, push);
+  const pitch = cl(-3.1 * offset.y, -0.29, 0.38) - 0.21 * push;
+  const lean = offset.clone().setLength(0.019 * push);
+  lean.y += 0.006 * push;
+  lean.z += 0.01 * push * (1 - high);
+  hp.lerp(handHeadBase.clone().add(lean), hd.weight * (1 - max(c.curl, c.recline, c.loaf)));
+  headQ.slerp(rot(pitch, yaw, -0.31 * side * push), hd.weight);
 
-  const targetYaw = cl(atan2(toHand.x, max(0.06, toHand.z)) * 0.72, -0.78, 0.78);
-  const targetPitch = cl(
-    -atan2(toHand.y - 0.012, max(0.07, hypot(toHand.x, toHand.z))) * 0.65 - 0.14 * hd.press,
-    -0.58,
-    0.34,
-  );
-  const targetRoll = cl(-toHand.x * 3.8, -0.46, 0.46) + 0.08 * sin(t * 3.4 + c.offset) * hd.press;
-  const blend = hd.weight * (0.52 + 0.4 * hd.press);
-  headQ.slerp(rot(mix(pitch, targetPitch, 0.85), mix(look, targetYaw, 0.85), targetRoll), blend);
+  const h = c.petHand;
+  if (!h) return;
+  const radial = h.local.clone().sub(hp);
+  const clearance = 0.059 + 0.016 * sm(0.035, 0.068, radial.z);
+  h.pad.copy(hp).add(radial.clampLength(clearance, 1));
+  for (const [i, { finger, tip }] of fingers.entries()) {
+    finger.rotation.x = -0.18 + 0.1 * push - 0.032 * abs(i - 1);
+    tip.rotation.x = -0.41 + 0.21 * push;
+  }
+  // Offset the wrist from the contact, keeping the pads against the coat.
+  handMesh.rotation.set(-0.43 - 0.24 * high, side * 0.68, -tilt, 'YXZ');
+  handMesh.position.set(0, 0.027 - 0.007 * push, 0.087).applyQuaternion(handMesh.quaternion);
+  handRig.position.copy(h.pad).multiplyScalar(c.size).applyQuaternion(c.root.quaternion).add(c.p);
+  handRig.quaternion.copy(c.root.quaternion);
+  handRig.scale.setScalar(c.size);
 }
 
-// R10: Reach one (or both) forepaws toward the hand to gently hold or press it down.
-function handLeg(c, hd, s, root, mid, ankle, toe, pawQ) {
-  const g = (hd.both || s === hd.paw ? hd.grab : 0) * hd.weight;
-  if (g < 0.001) return;
-
-  const pressing = hd.style === 'press';
-  const goal = hd.local.clone();
-  if (pressing) {
-    goal.x += hd.both ? s * 0.028 : 0;
-    goal.y += 0.018 - 0.01 * sin(hd.age * 5.2);
-    goal.z -= 0.01;
-  } else {
-    goal.x += hd.both ? s * 0.036 : s * 0.016;
-    goal.y -= 0.014;
-    goal.z -= 0.012 + 0.014 * sm(0.25, 0.75, g);
-  }
-
-  const offset = goal.sub(root);
-  const len = offset.length();
-  if (len > 0.205) offset.multiplyScalar(0.205 / len);
-  goal.copy(root).add(offset);
-  goal.y = max(0.04, goal.y);
-
-  toe.lerp(goal, g);
-  toe.y += 0.024 * hump(g);
-  pawQ.slerp(
-    pressing ? rot(0.18, -s * 0.15, s * 0.08) : rot(0.72, -s * 0.34, -s * 0.26),
-    g,
-  );
-
-  const grabAnkle = toe.clone().add(V(s * 0.008, pressing ? 0.026 : -0.006, -0.032));
-  ankle.lerp(grabAnkle, g);
-  const grabMid = joint(root, ankle, 0.102, 0.091, -1, s);
-  mid.lerp(grabMid, g);
+// Fold the wrist on the way up. The opposite paw carries the chest.
+function handLeg(hd, s, root, mid, ankle, toe, pawQ) {
+  if (hd.paw !== s || hd.grab < 0.001) return;
+  const g = hd.grab;
+  const target = hd.goal.clone().add(V(0, -0.012, -0.014));
+  // Rotate the wrist relative to the moving toe without stretching it.
+  ankle.sub(toe).lerp(V(s * 0.005, 0.014, -0.035), g).setLength(0.039);
+  toe.lerp(target, g);
+  toe.z += 0.025 * hump(g);
+  pawQ.slerp(rot(-0.36 + 0.84 * hump(g), -s * 0.18, -s * 0.14), g);
+  ankle.add(toe);
+  mid.lerp(limbPoint(root, ankle, 0.097, 0.093, V(s * 0.18, -1, -0.64)), sm(0, 0.48, g));
 }

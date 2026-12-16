@@ -123,15 +123,16 @@ function emitFur(c, count = 3, spread = 0.16, lift = 0.22) {
     }
 
     const p = furPool[slot];
-    const along = furRand(-0.14, 0.12) * S;
-    const across = furRand(-0.065, 0.065) * S;
+    const pad = c.petHand?.pad;
+    const along = (pad ? pad.z : furRand(-0.14, 0.12)) * S;
+    const across = (pad ? pad.x : furRand(-0.065, 0.065)) * S;
     const angle = Math.random() * TAU;
     const hSpeed = furRand(0.35, 1) * spread;
 
     p.active = true;
     p.landed = false;
     p.x = c.p.x + fwdX * along + rightX * across;
-    p.y = c.p.y + (low ? furRand(0.055, 0.125) : furRand(0.11, 0.23)) * S;
+    p.y = c.p.y + (pad ? pad.y : low ? furRand(0.055, 0.125) : furRand(0.11, 0.23)) * S;
     p.z = c.p.z + fwdZ * along + rightZ * across;
     p.vx = cos(angle) * hSpeed + fwdX * carry;
     p.vy = furRand(0.45, 1.05) * lift;
@@ -169,6 +170,7 @@ function shedCat(c, dt) {
   if (c.shedAt > 0) return;
 
   if (m === 'pet') {
+    if (c.handPress < 0.5) return;
     emitFur(c, 2 + Math.floor(Math.random() * 3), 0.16, 0.24);
     c.shedAt = furRand(0.36, 0.62);
   } else if (m === 'scratch') {

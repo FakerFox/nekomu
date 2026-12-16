@@ -214,6 +214,7 @@ function pose(c, dt) {
   let raise = action?.lift || 0;
   let stalking = mode === 'stalk',
     aim = fade('aim', +stalking, 9),
+    prowl = fade('prowlPose', +(mode === 'walk' && c.prowl), 6),
     wiggle = aim * sin(age * 21);
   const duck = fear * (1 - 0.7 * rigid) * (1 - 0.48 * sprint) * (1 - cl(curl + sit + stretch + aim + eat));
   let J = leapFrame(c),
@@ -292,8 +293,8 @@ function pose(c, dt) {
     chest.z += lt.chestZ;
   }
   rear.y += 0.014 * duel - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise;
-  rear.y -= 0.046 * duck + 0.064 * cower;
-  chest.y -= (0.062 + 0.022 * flinch) * duck + 0.064 * cower;
+  rear.y -= 0.046 * duck + 0.064 * cower + 0.028 * prowl;
+  chest.y -= (0.062 + 0.022 * flinch) * duck + 0.064 * cower + 0.038 * prowl;
   chest.z -= 0.018 * cower + 0.012 * flinch * fear;
   chest.y += 0.013 * duel - 0.034 * curiousPose + 0.012 * raise;
   chest.z += -0.026 * duel - 0.03 * recoil + 0.043 * slap - 0.013 * raise;
@@ -497,7 +498,7 @@ function pose(c, dt) {
           0.044 * recoil,
       ),
     );
-  hp.y -= 0.024 * duck + 0.066 * cower;
+  hp.y -= 0.024 * duck + 0.066 * cower + 0.024 * prowl;
   hp.z += 0.015 * cower - 0.023 * flinch * fear;
   hp.y = max(
     0.068,
@@ -594,7 +595,10 @@ function pose(c, dt) {
   const neutralEyes = climate.off || review || actors?.includes(c),
     sinceFlash = t - (c.dazzleAt ?? -1e9),
     dazzle = neutralEyes ? 0 : sm(0.06, 0.22, sinceFlash) * sm(0.94, 0.28, sinceFlash),
-    width = neutralEyes ? 1 : mix(mix(1.28 - 0.5 * outside.daylight, 1.58, fear), 0.32, dazzle);
+    effectiveDay = outside.daylight * (1 - outside.darkLevel),
+    width = neutralEyes
+      ? 1
+      : mix(mix(1.28 + 0.18 * outside.darkLevel - 0.5 * effectiveDay, 1.58, fear), 0.32, dazzle);
   c.pupilWidth = damp(c.pupilWidth ?? width, width, dazzle > 0 || fear > 0.5 ? 13 : 3, dt);
   let closed = max(
     neutralEyes ? 0 : sm(0.025, 0.095, sinceFlash) * sm(0.245, 0.13, sinceFlash),
@@ -614,6 +618,7 @@ function pose(c, dt) {
     rb?.closed || 0,
     gx.closed,
   );
+  c.eyeOpen = cl(1 - closed);
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
       p = ears[i].position;
@@ -905,7 +910,7 @@ function pose(c, dt) {
   let tailLift = fade('tailLift', c.warnTail || 0, 9) * sideWeight * motion * (1 - sprint);
   const pleased = max(pet, hd?.press || 0, nuzzle, tailShow) * (1 - cl(motion + jump + curl + sit + aim));
   const ledgeTail = (j?.route && j.down && !j.slip) || (c.place?.route && !j) ? descendingTail(c, j) : null;
-  const tuck = cl(fear * 1.12 + cower + rigid) * (1 - low) * (1 - jump);
+  const tuck = cl(fear * 1.12 + cower + rigid + 0.45 * prowl) * (1 - low) * (1 - jump);
   for (let k = 0; k <= 16; k++) {
     let f = k / 16,
       angle =

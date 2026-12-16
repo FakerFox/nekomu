@@ -69,7 +69,9 @@ const bodyHair = hairMesh(nearBody, 62500), hairSeed = seed;
 const fuzz = mergeGeometries([bodyHair, collectFace(false, true), hairMesh(tailShape, 6400, true)]);
 seed = hairSeed; // Additional guard hairs must not change the room layout.
 const eyeInverse = eyes.map((eye) => eye.matrix.clone().invert());
-function colorMat(id, furry, furUniforms) {
+// Tapetum lucidum reflection colours (yellow-green to warm gold / pale teal).
+const tapetumPalette = [0xc2ff6b, 0xffdc5e, 0xa2ff88, 0xffe878, 0x8ef5c4];
+function colorMat(id, furry, furUniforms, eyeUniforms) {
   let { base: b, dark: d, pattern } = profiles[id],
     m = new T.MeshLambertMaterial({ vertexColors: true, side: furry ? T.DoubleSide : T.FrontSide });
   m.onBeforeCompile = (s) => {
@@ -77,8 +79,10 @@ function colorMat(id, furry, furUniforms) {
     s.uniforms.darkCoat = { value: C(d) };
     s.uniforms.pattern = { value: pattern };
     s.uniforms.catNo = { value: id };
+    if (eyeUniforms) Object.assign(s.uniforms, eyeUniforms);
     s.vertexShader =
       'uniform vec3 baseCoat,darkCoat; uniform float pattern,catNo;\n' +
+      (eyeUniforms ? 'varying float vEyeGlow;\n' : '') +
       s.vertexShader.replace(
         '#include <color_vertex>',
         `
@@ -104,7 +108,16 @@ function colorMat(id, furry, furUniforms) {
    if(pattern==1.||pattern==2.) tint=mix(tint,vec3(1.,.927,.824),white);
    vColor.rgb=tint*tone;
    if(catNo==0.)vColor.rgb=color;
-  }`,
+  }` +
+          (eyeUniforms
+            ? `
+  {
+   bool isPupil = skinIndex.x == 48.0 || skinIndex.x == 49.0;
+   bool isEye = skinIndex.x == 42.0 || skinIndex.x == 43.0;
+   float irisBright = isEye ? smoothstep(0.18, 0.55, max(vColor.r, max(vColor.g, vColor.b))) : 0.0;
+   vEyeGlow = isPupil ? 1.0 : irisBright * 0.28;
+  }`
+            : ''),
       );
     // restEar turns the pinna. Allow its soft edge and the hair on it to
     // compress together at paw level. Whiskers bend back along the floor.
@@ -121,6 +134,14 @@ function colorMat(id, furry, furUniforms) {
         }
       }`,
     );
+    if (eyeUniforms) {
+      s.fragmentShader =
+        'uniform float eyeGlow; uniform vec3 eyeGlowCol; varying float vEyeGlow;\n' +
+        s.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\n  totalEmissiveRadiance += eyeGlowCol * (vEyeGlow * eyeGlow);',
+        );
+    }
     if (furry) {
       if (furUniforms) patchFurShader(s, furUniforms);
       s.fragmentShader = s.fragmentShader.replace(
@@ -137,9 +158,13 @@ function makeRig(id) {
   let root = group(),
     bones = Array.from({ length: rigCount }, () => new T.Bone()),
     skel = new T.Skeleton(bones),
-    furUniforms = makeFurUniforms();
+    furUniforms = makeFurUniforms(),
+    eyeUniforms = {
+      eyeGlow: { value: 0 },
+      eyeGlowCol: { value: C(tapetumPalette[id % tapetumPalette.length]) },
+    };
   function make(g, hair = false) {
-    let o = new T.SkinnedMesh(g, colorMat(id, hair, hair ? furUniforms : null));
+    let o = new T.SkinnedMesh(g, colorMat(id, hair, hair ? furUniforms : null, hair ? null : eyeUniforms));
     o.bindMode = T.DetachedBindMode;
     o.bind(skel, new T.Matrix4());
     root.add(o);
@@ -151,5 +176,5 @@ function makeRig(id) {
   let model = make(modelLow),
     hair = make(fuzz, true);
   hair.visible = false;
-  return { root, model, hair, furUniforms, m: bones.map((b) => b.matrixWorld) };
+  return { root, model, hair, furUniforms, eyeUniforms, m: bones.map((b) => b.matrixWorld) };
 }

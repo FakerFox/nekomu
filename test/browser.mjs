@@ -170,6 +170,19 @@ try {
     page.waitForFunction((expected) => document.querySelector('#state').textContent === expected, text, {
       timeout: 30000,
     });
+  // A room setting should leave playback paused. A direct sleep command
+  // still starts the bedtime routine and can be interrupted by a new order.
+  const restMenu = page.locator('#extras details:has(#listen) summary');
+  await restMenu.click();
+  await page.click('[data-activity="quiet"]');
+  assert.equal(await page.getAttribute('[data-activity="quiet"]', 'aria-pressed'), 'true');
+  assert.equal(await page.innerText('#state'), '一時停止中');
+  await page.keyboard.press('Escape');
+  await page.click('#sleep');
+  await waitForState('丸まってお昼寝');
+  await restMenu.click();
+  await page.click('[data-activity="normal"]');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('b');
   await waitForState('縁をまたいでいます');
   await waitForState('ベッドでひと休み');

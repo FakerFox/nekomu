@@ -453,7 +453,8 @@ function pose(c, dt) {
   });
   const pw = perchWatch(c, age, dt, { guard, rest, lounge, st, action, D, J, curl, gx });
   let gaze = mode === 'greet' || mode === 'pet' || mode === 'interfere',
-    watch = stalking || mode === 'chase' || mode === 'bat' || mode === 'snack' || mode === 'descendStep';
+    watch =
+      stalking || mode === 'chase' || mode === 'bat' || mode === 'snack' || mode === 'descendStep' || mode === 'napCircle';
   let goalYaw = gaze
     ? cl(ang(camAngle - c.dir) - 0.08, -1.18, 1.18)
     : watch || mode === 'pursue' || mode === 'meet'

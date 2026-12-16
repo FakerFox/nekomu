@@ -1,5 +1,30 @@
 // Rest is a sequence of supported poses in the cat's local coordinates.
 // The timings are animation choices. See the observations in motion-notes.md.
+function circleForNap(c) {
+  if (c.mode === 'napCircle') return;
+  if (c.mode === 'nap') {
+    c.since = t;
+    return;
+  }
+  // Try both sides before shortening the steps. In a tight spot the
+  // existing turn gait still lets the cat change feet in place.
+  let side = choosePaw(c, 0);
+  c.napRadius = 0;
+  for (const offset of [0.135, -0.135, 0.07, -0.07]) {
+    const radius = abs(offset) * c.size;
+    const center = ahead(c.p, c.dir + side * PI / 2, offset * c.size);
+    if (!clear(center, radius + 0.39, c)) continue;
+    if ([0, PI / 2, PI, -PI / 2].some((a) => !valid(ahead(center, a, radius)))) continue;
+    side *= Math.sign(offset);
+    c.napRadius = radius;
+    break;
+  }
+  c.napTurnEnd = c.dir + side * TAU * rn(1.02, 1.17);
+  c.heading = c.dir;
+  c.speed = 0;
+  act(c, 'napCircle', 8);
+}
+
 function restingPaw(c) {
   return c.mode === 'nap' || c.id % 2 === 0 ? 1 : -1;
 }

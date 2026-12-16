@@ -38,6 +38,7 @@ for (let i = 0; i < 4; i++) {
 }
 let t = 0,
   paused = false,
+  roomActivity = 'normal',
   keys = new Set(),
   cats = [],
   pool = [],
@@ -81,6 +82,7 @@ let labels = {
   sit: 'ひとやすみ',
   loaf: '香箱座り',
   sideSit: '片寄せでくつろぎ',
+  napCircle: '寝る位置を決めています',
   nap: '丸まってお昼寝',
   listen: '寝転んで聞き耳',
   roll: '仰向けでごろごろ',
@@ -282,6 +284,7 @@ function act(c, mode, seconds = 0) {
     c.speed = 0;
   }
   c.mode = mode;
+  c.quietNap = false;
   c.since = t;
   c.timer = seconds;
   c.stuck = 0;
@@ -304,7 +307,7 @@ function cancelPair(c) {
   }
 }
 function guardsRest(c) {
-  return c.habit.linger && (c.mode === 'nap' || c.mode === 'roll');
+  return c.quietNap || (c.habit.linger && (c.mode === 'nap' || c.mode === 'roll'));
 }
 function free(c) {
   return (
@@ -552,12 +555,25 @@ function beam(c) {
   let q = choose(c, 3.76, c.dir + rn(-1.36, 1.36));
   go(c, q, 'sprint');
 }
+// Offer extra naps only at a natural break. Keep the chosen nap intact
+// if the room setting changes while another cat is teasing the sleeper.
+function tryQuietNap(c) {
+  if (roomActivity === 'normal' || !autonomousAllowed(c) || c.exit || c.flock || c.partner || c.mode === 'stretch')
+    return false;
+  const quiet = roomActivity === 'quiet';
+  const chance = (quiet ? 0.55 : 0.22) + 0.2 * c.habit.rest;
+  if (rand() >= chance || !clear(c.p, 0.34, c)) return false;
+  if (avoidChill(c)) return true;
+  act(c, 'nap', c.habit.linger ? 0 : quiet ? rn(60, 105) : rn(24, 45));
+  c.quietNap = true;
+  return true;
+}
 function next(c) {
   if (c.place) {
     drop(c);
     return;
   }
-  if (climateNext(c)) return;
+  if (climateNext(c) || tryQuietNap(c)) return;
   if (waterPuddle.active && waterPuddle.amount > 0.1 && !c.place && rand() < 0.35 && drinkPuddle(c)) return;
   if (chooseNeedAction(c, false)) return;
   if (rand() < (c.habit.linger ? 0.46 : 0.078)) {
@@ -596,7 +612,7 @@ function settleDown(c, settled = false) {
   else act(c, 'nap');
 }
 function relax(c) {
-  if (climateRelax(c)) return;
+  if (climateRelax(c) || tryQuietNap(c)) return;
   if (chooseNeedAction(c, true)) return;
   if (rand() < c.habit.rest) return settleDown(c);
   let a = rand();
@@ -980,7 +996,13 @@ function tick(c, dt) {
     interfereTick(c, dt);
     return;
   }
-  if (m === 'inspect') {
+  if (m === 'napCircle') {
+    // Keep the remaining angle unwrapped, but only steer a few steps ahead.
+    const left = c.napTurnEnd - c.dir;
+    const lead = 0.24 + 0.18 * sm(0.2, 1.6, abs(left));
+    c.heading = c.dir + cl(left, -lead, lead);
+    if ((abs(left) < 0.02 && !c.ground?.some((g) => g.air)) || age > c.timer) act(c, 'nap');
+  } else if (m === 'inspect') {
     c.heading = yaw(c.p, visitor.position);
     if (abs(ang(c.heading - c.dir)) < 0.044 && c.curl < 0.08 && c.sit < 0.08 && c.stretch < 0.08)
       act(c, 'punch', 6.45);
@@ -1168,6 +1190,8 @@ function tick(c, dt) {
     }
   } else if (c.place?.route) {
     stepsTick(c, age);
+  } else if (m === 'highNap') {
+    if (age >= c.timer) drop(c);
   } else if (m === 'knock') {
     knockTick(c, age);
   } else if (m === 'perch' || m === 'bedrest') {
@@ -1285,7 +1309,8 @@ function tick(c, dt) {
     want *= c.give * (1 - 0.68 * sm(0.034, 0.145, crowd));
   }
   want = steerBody(c, dt, want, drive, dist);
-  c.speed = damp(c.speed, want, want > c.speed ? 6 : 16, dt);
+  // Couple the arc to the actual turn, including pauses for a supporting paw.
+  c.speed = c.mode === 'napCircle' ? c.napRadius * abs(c.yawRate) : damp(c.speed, want, want > c.speed ? 6 : 16, dt);
   let lateral = roomStep(c, dt, drive, dist);
   if (!c.flight && !c.place && c.speed > 0.001) {
     let q = ahead(p, c.dir, c.speed * dt);

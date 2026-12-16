@@ -24,6 +24,7 @@ function pause(v) {
   status();
 }
 function markGoal(position) {
+  if (uiHidden) return;
   markTime = t;
   mark.visible = true;
   mark.position.copy(position);
@@ -364,7 +365,7 @@ function status() {
     if (favorite) b.setAttribute('aria-label', plushNames[b.dataset.plush] + '（お気に入り）');
     else b.removeAttribute('aria-label');
   }
-  for (let b of document.querySelectorAll('nav button')) {
+  for (let b of actionButtons) {
     b.classList.toggle(
       'on',
       b.dataset.mode.split(' ').includes(c.mode) || (c.mode === 'meet' && b.id === c.social),
@@ -491,7 +492,8 @@ function view(dt) {
       // Leave both subjects in the strip between the controls, even on a
       // landscape phone where the bars take up over half the screen.
       const top = document.querySelector('.bar').getBoundingClientRect().bottom;
-      const bottom = $('extras').getBoundingClientRect().top;
+      const bottom = $('extras').getBoundingClientRect().top ||
+        document.querySelector('nav').getBoundingClientRect().top || innerHeight;
       const roomHeight = max(0.34, (bottom - top) / innerHeight);
       if (c.mode !== 'windowWatch') {
         const high = c.clawSite.center.y - p.y > 0.3;
@@ -594,7 +596,7 @@ function view(dt) {
       if (!bridge) paw.position.y = 0.004 - h + (a.ground?.[l].floor ?? 0);
     }
   }
-  markers.visible = overview;
+  markers.visible = overview && !uiHidden;
   markers.position.copy(p);
   markers.scale.setScalar(c.size);
   let anchor = c.head
@@ -627,7 +629,8 @@ $('sound').onclick = () => {
   setSound(!soundOn);
   if (soundOn && selected && !paused && !review) speak(selected, 'trill', true);
 };
-for (let b of document.querySelectorAll('nav button')) b.onclick = () => doAction(b.id);
+const actionButtons = document.querySelectorAll('nav [data-mode]');
+for (let b of actionButtons) b.onclick = () => doAction(b.id);
 function watchShelf(c, spot) {
   if (c !== selected) return;
   focusMode(true);
@@ -637,9 +640,104 @@ function watchShelf(c, spot) {
 function closeExtras() {
   for (const menu of document.querySelectorAll('#extras details[open]')) menu.open = false;
 }
+// Keep native keyboard clicks, but suppress the pointer click following a hold.
+function bindPress(button, tap, hold, interval = 0) {
+  let timer, held = false;
+  const stop = () => clearTimeout(timer);
+  function fire() {
+    if (button.disabled || !button.getClientRects().length || document.hidden || document.querySelector('dialog[open]')) return;
+    held = true;
+    hold();
+    if (interval && !button.disabled) timer = setTimeout(fire, interval);
+  }
+  button.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    stop();
+    held = false;
+    timer = setTimeout(fire, 500);
+  };
+  button.onpointerup = button.onpointercancel = button.onpointerleave = button.onlostpointercapture = stop;
+  addEventListener('blur', stop);
+  button.oncontextmenu = (e) => e.preventDefault();
+  button.onclick = (e) => {
+    if (!held || !e.detail) tap();
+  };
+}
+
+// Store the two rows independently. H temporarily hides both without changing either preference.
+let uiHidden = false;
+function updateTopButton() {
+  const expanded = !uiHidden && !document.body.classList.contains('compact-top');
+  const label = uiHidden ? '操作を表示' : expanded ? '上の操作をたたむ' : '上の操作を開く';
+  const button = $('toggleUI');
+  button.setAttribute('aria-expanded', String(expanded));
+  button.setAttribute('aria-label', label);
+  button.title = label + (uiHidden ? '（H）' : '（長押しで全操作を隠す）');
+}
+function setToolbar(row, expanded) {
+  document.body.classList.toggle('compact-' + row, !expanded);
+  if (row === 'top') {
+    updateTopButton();
+  } else {
+    $('more').setAttribute('aria-expanded', String(expanded));
+    $('more').querySelector('span').textContent = expanded ? 'たたむ' : 'もっと';
+    $('more').title = expanded ? '遊びとしぐさをたたむ' : '遊びとしぐさをもっと表示';
+  }
+}
+let toolbarTransition;
+function toggleToolbar(row) {
+  if (row === 'bottom') closeExtras();
+  function change() {
+    const expanded = document.body.classList.contains('compact-' + row);
+    setToolbar(row, expanded);
+    still = 0;
+    try {
+      localStorage.setItem('nekomu.controls.' + row, expanded ? 'expanded' : 'compact');
+    } catch {
+      // Keep the selection for this session.
+    }
+  }
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.body.dataset.changing = row;
+    const transition = document.startViewTransition(change);
+    toolbarTransition = transition;
+    // A second tap can supersede the previous animation before its first frame.
+    transition.ready.catch((error) => {
+      if (error.name !== 'AbortError') throw error;
+    });
+    transition.finished.then(() => {
+      if (toolbarTransition !== transition) return;
+      delete document.body.dataset.changing;
+      toolbarTransition = null;
+    });
+  } else change();
+}
+try {
+  const previous = localStorage.getItem('nekomu.controls');
+  for (const row of ['top', 'bottom']) {
+    setToolbar(row, (localStorage.getItem('nekomu.controls.' + row) ?? previous) === 'expanded');
+  }
+} catch {
+  // Both rows start compact when file storage is unavailable.
+}
+function toggleUI() {
+  closeExtras();
+  uiHidden = !uiHidden;
+  document.body.classList.toggle('ui-hidden', uiHidden);
+  updateTopButton();
+  if (uiHidden) {
+    $('toast').hidden = true;
+    mark.visible = false;
+  }
+  if (review) (uiHidden ? $('toggleUI') : $('hideReview')).focus({ preventScroll: true });
+  still = 0;
+}
+bindPress($('toggleUI'), () => uiHidden ? toggleUI() : toggleToolbar('top'), toggleUI);
+$('more').onclick = () => toggleToolbar('bottom');
+$('hideReview').onclick = toggleUI;
 const plushButtons = document.querySelectorAll('[data-plush]');
 document.addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('#extras')) closeExtras();
+  if (!e.target.closest('#extras, #toggleUI')) closeExtras();
 });
 $('extras').addEventListener('click', (e) => {
   const button = e.target.closest('button');
@@ -701,9 +799,12 @@ guide.onclick = (e) => {
 $('home').onclick = () => focusMode(!overview);
 $('all').onclick = () => focusMode(false);
 $('one').onclick = () => focusMode(true);
-$('amount').oninput = (e) => count(+e.target.value);
-$('minus').onclick = () => count(requested - 1);
-$('plus').onclick = () => count(requested + 1);
+for (const [id, step] of [['minus', -1], ['plus', 1]]) {
+  bindPress($(id), () => count(requested + step), () => {
+    count(requested + step, false);
+    scheduleHouseholdSave();
+  }, 90);
+}
 function cycleCat(step) {
   const present = cats.filter(isResident);
   select(present[(present.indexOf(selected) + step + present.length) % present.length]);
@@ -720,11 +821,18 @@ $('full').onclick = async () => {
 };
 if (!document.fullscreenEnabled) $('full').hidden = true;
 addEventListener('keydown', (e) => {
-  if (layoutEditor.open) return;
+  if (layoutEditor.open || guide.open || household.open) return;
+  if ((e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) ||
+      (e.code === 'Escape' && uiHidden)) {
+    e.preventDefault();
+    if (!e.repeat) toggleUI();
+    return;
+  }
   if (e.code === 'Escape') closeExtras();
   if (review) {
     if (e.code === 'Escape') endReview();
-    else if (e.code === 'Space' && !e.repeat && e.target.type !== 'checkbox') {
+    else if (e.code === 'Space' && !e.repeat && e.target.type !== 'checkbox' &&
+        e.target !== $('toggleUI') && e.target !== $('hideReview')) {
       e.preventDefault();
       $('demoPlay').click();
     } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
@@ -733,7 +841,7 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (guide.open || household.open || (e.target.type === 'range' && e.code.startsWith('Arrow'))) return;
+  if (e.target.type === 'range' && e.code.startsWith('Arrow')) return;
   if (e.code === 'Space' && e.target.tagName !== 'BUTTON') {
     e.preventDefault();
     if (!e.repeat) pause(!paused);
@@ -898,11 +1006,6 @@ canvas.onpointerup = (e) => {
   let h = ray.intersectObject(floor)[0];
   if (h) doAction('walk', h.point);
 };
-let playback = 1;
-$('rate').onclick = () => {
-  playback = playback === 1 ? 0.5 : playback === 0.5 ? 0.25 : 1;
-  $('rate').textContent = playback + '×';
-};
 // Tapetum lucidum eyeshine: catches light when the room is dark, the cat's
 // eyes are open, and its gaze aligns closely with the viewer's camera.
 const _eyeHeadPos = V(),
@@ -947,11 +1050,11 @@ function loop(ms) {
     return;
   }
   const running = !paused && !guide.open && !household.open;
-  skyTick(running ? dt * playback : 0);
+  skyTick(running ? dt : 0);
   if (running) {
     still = 0;
-    for (let n = max(1, Math.ceil(dt / 0.017)), i = 0; i < n; i++) update((dt * playback) / n);
-    for (let c of cats) pose(c, dt * playback);
+    for (let n = max(1, Math.ceil(dt / 0.017)), i = 0; i < n; i++) update(dt / n);
+    for (let c of cats) pose(c, dt);
     posePlush();
   }
   if (still < 1.62) {

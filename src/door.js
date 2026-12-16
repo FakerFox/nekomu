@@ -36,7 +36,6 @@ function count(n, persist = true) {
   homeOrder.forEach((id, i) => { rank[id] = i; });
   arrangeRoom();
   if (persist) saveHousehold();
-  $('amount').value = requested;
   $('number').textContent = requested + '匹';
   $('minus').disabled = requested <= 1;
   $('plus').disabled = requested === MAX_CATS;

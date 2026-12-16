@@ -24,7 +24,8 @@ export async function checkLayout(browser) {
   }
   try {
     await openRoom();
-    await page.click('#decorate');
+    await page.click('#toggleUI');
+    await page.locator('aside').getByRole('button', { name: '模様替え' }).click();
     await page.mouse.move(...await at(-2.28, 1.62));
     await page.mouse.down();
     await page.mouse.move(...await at(-0.4, 0.6), { steps: 5 });
@@ -38,6 +39,28 @@ export async function checkLayout(browser) {
     await openRoom();
     assert.deepEqual(await page.evaluate(() => window.layoutState()), result);
     await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.isVisible('#decorate'));
+    assert.ok(await page.isHidden('#extras'));
+    // Taps can arrive before the previous transition has captured its first frame.
+    await page.evaluate(() => {
+      for (const id of ['toggleUI', 'more', 'toggleUI']) document.getElementById(id).click();
+    });
+    await page.waitForSelector('#extras');
+    await page.waitForSelector('body:not([data-changing])', { state: 'attached' });
+    assert.ok(await page.isVisible('#decorate'));
+    await page.tap('#toggleUI');
+    await page.waitForSelector('#decorate', { state: 'hidden' });
+    assert.ok(await page.isVisible('#extras'));
+    assert.ok(await page.isVisible('#more'));
+    await openRoom();
+    assert.ok(await page.isHidden('#decorate'));
+    assert.ok(await page.isVisible('#extras'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.tap('#more');
+    assert.ok(await page.isHidden('#extras'));
+    assert.equal(await page.getAttribute('body', 'data-changing'), null);
+    assert.ok(await page.isHidden('#decorate'));
+    await page.tap('#toggleUI');
     await page.tap('#decorate');
     await page.selectOption('#pieceSelect', 'bed');
     await page.touchscreen.tap(...await at(-2.51, -1.92));

@@ -291,7 +291,7 @@ function endReview() {
   drag = null;
   view(1);
   status();
-  $('demo').focus({ preventScroll: true });
+  $(document.body.classList.contains('compact-top') ? 'toggleUI' : 'help').focus({ preventScroll: true });
 }
 function reviewPlay(running) {
   review.running = running;
@@ -522,7 +522,11 @@ function drawHind(ctx, cat, side, readout, gait) {
   });
   ctx.restore();
 }
-$('demo').onclick = () => beginReview('up');
+$('demo').onclick = () => {
+  guide.close();
+  beginReview('up');
+  $('leaveReview').focus({ preventScroll: true });
+};
 $('passTab').onclick = () => beginReview('head');
 $('soloTab').onclick = () => beginReview('turn');
 $('leaveReview').onclick = endReview;

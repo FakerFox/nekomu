@@ -183,8 +183,10 @@ export async function checkRosterUI(browser) {
     await page.click('#sendOut');
     await page.keyboard.press('Escape');
     assert.equal(await page.innerText('#name'), 'こむぎ');
+    await page.click('#toggleUI');
+    await page.waitForSelector('#catCount');
     assert.equal(await page.innerText('#number'), '5匹');
-    await page.locator('#amount').press('Home');
+    for (let i = 0; i < 4; i++) await page.click('#minus');
     await page.click('#editCats');
     assert.ok(await page.isDisabled('#sendOut'));
     assert.ok(await page.isDisabled('#petBell'));

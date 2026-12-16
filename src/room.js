@@ -123,15 +123,79 @@ wall(-2.94, 1.5, -2.84, 0.72, 3, 0.08);
 wall(1.94, 1.5, -2.84, 2.72, 3, 0.08);
 wall(-1, 2.73, -2.84, 3.16, 0.54, 0.08);
 wall(-1, 0.067, -2.84, 3.16, 0.134, 0.08);
-for (let s of [-1, 1]) {
-  wall(s * 3.34, 1.5, 0, 0.08, 3, 5.6);
-  box(room, trim, s * 3.282, 0.063, 0, 0.038, 0.126, 5.6, 0.003);
-  box(room, trim, 0, 0.063, s * 2.78, 6.6, 0.126, 0.04, 0.003);
+box(room, trim, 0, 0.063, -2.78, 6.6, 0.126, 0.04, 0.003);
+const doorZ = -1.94;
+wall(3.34, 1.5, 0, 0.08, 3, 5.6);
+box(room, trim, 3.282, 0.063, 0, 0.038, 0.126, 5.6, 0.003);
+// The room door opens out to the hall, clear of the cushion and bookcase.
+function hallDoor() {
+  const z = 1.28, half = 0.438, height = 2.06;
+  wall(-3.34, 1.8, doorZ, 0.08, 2.4, 0.5);
+  for (const [a, b] of [[-2.8, doorZ - 0.25], [doorZ + 0.25, z - half], [z + half, 2.8]]) {
+    wall(-3.34, 1.5, (a + b) / 2, 0.08, 3, b - a);
+    box(room, trim, -3.282, 0.063, (a + b) / 2, 0.038, 0.126, b - a, 0.003);
+  }
+  wall(-3.34, (height + 3) / 2, z, 0.08, 3 - height, half * 2);
+  const door = group(room, -3.315, 0, z);
+  door.rotation.y = PI / 2;
+  box(door, walnut, 0, 1.03, 0, 0.89, 2.06, 0.042);
+  box(door, wood, 0, 1.03, 0.021, 0.854, 2.035, 0.03, 0.005);
+  for (const s of [-1, 1]) {
+    box(door, trim, s * 0.458, 1.03, 0.032, 0.068, 2.06, 0.075, 0.006);
+    for (const [y, h] of [[0.49, 0.7], [1.49, 0.88]]) {
+      box(door, walnut, s * 0.18, y, 0.04, 0.311, h, 0.021, 0.009);
+      box(door, wood, s * 0.18, y, 0.052, 0.28, h - 0.032, 0.024, 0.009);
+    }
+  }
+  box(door, trim, 0, height, 0.032, 0.982, 0.086, 0.075, 0.006);
+  const brass = mat(0xeaba6b, { metalness: 0.6, roughness: 0.28 });
+  oval(door, brass, 0.349, 0.955, 0.047, 0.049, 0.049, 0.013);
+  line(door, brass, [V(0.35, 0.955, 0.05), V(0.35, 0.955, 0.108), V(0.235, 0.955, 0.117)], 0.017);
+  box(door, cloth(0x709185), 0, 0.005, 0.29, 0.92, 0.01, 0.48, 0.004);
+  for (const s of [-1, 1]) for (const x of [0.365, 0.397])
+    box(door, trim, s * x, 0.011, 0.29, 0.012, 0.002, 0.46);
 }
+hallDoor();
+box(room, trim, 0, 0.063, 2.78, 6.6, 0.126, 0.04, 0.003);
 wall(0, 1.5, 2.84, 6.6, 3, 0.08);
 for (let x of [-2.58, -1.53, -0.47, 0.58]) box(room, trim, x, 1.28, -2.8, 0.055, 2.36, 0.135, 0.007);
 for (let y of [0.14, 1.16, 2.46]) box(room, trim, -1, y, -2.796, 3.24, 0.06, 0.15, 0.007);
 box(room, wood, -1, 0.132, -2.73, 3.37, 0.038, 0.28, 0.007);
+function catDoor() {
+  const frame = group(room, -3.32, 0, doorZ);
+  frame.rotation.y = PI / 2;
+  const paint = mat(0x56877e);
+  const arch = (r, w, h, depth, z, material) => {
+    const shape = new T.Shape();
+    shape.moveTo(-w, 0);
+    shape.lineTo(-r, 0);
+    shape.absarc(0, 0.27, r, PI, 0, true);
+    shape.lineTo(r, 0);
+    shape.lineTo(w, 0);
+    shape.lineTo(w, h);
+    shape.lineTo(-w, h);
+    shape.closePath();
+    const panel = new T.ExtrudeGeometry(shape, { depth, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1 });
+    mesh(frame, panel, material, 0, 0, z);
+  };
+  arch(0.232, 0.49, 0.655, 0.41, -0.08, walnut);
+  arch(0.247, 0.485, 0.65, 0.023, 0.33, paint);
+  const lip = [V(-0.255, 0, 0.36)];
+  for (let i = 0; i <= 24; i++) {
+    const a = PI * i / 24;
+    lip.push(V(-0.255 * cos(a), 0.27 + 0.255 * sin(a), 0.36));
+  }
+  lip.push(V(0.255, 0, 0.36));
+  line(frame, trim, lip, 0.017, 72);
+  box(frame, wood, 0, 0.66, 0.182, 1.036, 0.044, 0.44, 0.009);
+  for (const s of [-1, 1]) box(frame, wood, s * 0.466, 0.32, 0.36, 0.058, 0.64, 0.046, 0.006);
+  box(frame, mat(0x271e1c), 0, 0.27, -0.11, 0.55, 0.55, 0.04);
+  box(frame, walnut, 0, -0.012, 0, 0.52, 0.022, 0.28);
+  oval(frame, trim, 0, 0.566, 0.357, 0.036, 0.022, 0.008);
+  for (let i = -1; i <= 1; i++) oval(frame, trim, i * 0.034, 0.612 - 0.011 * abs(i), 0.357, 0.012, 0.015, 0.007);
+  ao(frame, 0, 0.33, 0.94, 0.61, 0.85);
+}
+catDoor();
 const outdoor = texture(1024, (g, n) => {
   let grad = g.createLinearGradient(0, 0, 0, n);
   grad.addColorStop(0, '#cfecf8');
@@ -279,8 +343,8 @@ function plant(x, z, h, y = 0, base = 0xe4b698) {
     leaf.rotation.set(rn(-0.56, 0.57), angle, rn(-0.64, 0.64), 'YXZ');
   }
 }
-plant(-1.94, -2.18, 1.22);
-plant(2.78, 1.87, 1.46, 0, 0xb56545);
+plant(-1.52, -2.28, 1.22);
+plant(2.86, 2.13, 1.17, 0, 0xb56545);
 const shelfDepth = 0.62;
 function shelf(x, z, theta) {
   let g = group(room, x, 0, z);
@@ -302,15 +366,15 @@ function shelf(x, z, theta) {
         box(g, 0xdcc397, x + i * 0.065 + 0.03, y + h * 0.79, 0.273, 0.052, 0.009, 0.003);
       }
     }
-  // Keep the approach normal to the edge. The middle of the board is
-  // reserved for a single landing and the turn before the descent.
-  return {
+  // Two landing strips on a single bookcase, clear of the ornaments.
+  return [-0.36, 0.36].map((offset) => ({
     shelf: g,
-    top: V(x, topY + thickness / 2, z),
-    base: V(x + sin(theta) * 1.22, 0, z + cos(theta) * 1.22),
-  };
+    offset,
+    top: g.localToWorld(V(offset, topY + thickness / 2, 0)),
+    base: g.localToWorld(V(offset, 0, 1.22)),
+  }));
 }
-const shelfSpots = [shelf(-2.975, -0.25, PI / 2), shelf(0.4, 2.475, PI)];
+const shelfSpots = shelf(0.4, 2.475, PI);
 function print(x, z, y, w, a) {
   let g = group(room, x, y, z);
   g.rotation.y = a;

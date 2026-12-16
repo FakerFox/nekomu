@@ -5,7 +5,8 @@ function prepareJump(c, q, style) {
     D = range(from, q),
     h = q.y - from.y,
     S = c.size;
-  let down = style === 'down',
+  let slip = style === 'slip',
+    down = slip || style === 'down',
     up = style === 'up',
     pounce = style === 'pounce';
   const shelf = up ? c.reserved?.shelf : c.place?.shelf;
@@ -14,16 +15,20 @@ function prepareJump(c, q, style) {
   // An oblique jump has a longer path to the shelf lip. Account for
   // this when unweighting the forepaws and folding the trailing feet.
   let rim = from.y > 0.4 ? 0.29 : 0.31;
+  if (c.place?.route) rim = 0.18;
   if (down && shelf) rim = shelfDepth / (2 * cos(dir - shelf.rotation.y));
   let strength = up ? cl(h / 0.49, 0.33, 1) : 0;
   let launchY = down ? -0.043 : pounce ? -0.012 : high ? 0.13 : up ? 0.054 + 0.061 * strength : 0.039;
+  if (slip) launchY = 0;
   let touchY = down ? (shelf ? 0.092 : 0.077) : pounce ? 0.022 : up ? 0.043 : 0.046;
   let top = max(S * launchY, h + S * touchY) + (down ? 0.005 : pounce ? 0.055 : up ? 0.064 : 0.164);
+  if (style === 'bound') top += 0.16;
   let vy = sqrt(19.62 * (top - S * launchY)),
     impact = sqrt(19.62 * (top - h - S * touchY)),
     time = (vy + impact) / 9.81;
   let drive = pounce ? 0.116 : down ? 0.174 : high ? 0.139 : 0.153,
     crouch = pounce ? 0.066 : down ? (shelf ? 0.343 : 0.225) : high ? 0.384 : 0.304;
+  if (slip) drive = 0;
   let vx = D / (time + drive * 0.5 + 0.052);
   let push = min(down ? 0.163 : 0.137, (vx * drive * 0.5) / S, (D * 0.31) / S),
     brake = min(0.108, (vx * 0.052) / S, (D * 0.24) / S);
@@ -32,6 +37,8 @@ function prepareJump(c, q, style) {
     from,
     to: q.clone(),
     style,
+    route: c.place?.route,
+    slip,
     dir,
     time,
     vy,
@@ -62,6 +69,16 @@ function prepareJump(c, q, style) {
   });
   c.heading = j.dir;
   c.speed = 0;
+  if (slip) {
+    // No crouch or deliberate takeoff. The body topples sideways, then
+    // turns to face the landing while gravity controls the descent.
+    j.ready = true;
+    j.turn = ang(j.dir - c.dir);
+    j.out = 0.035;
+    c.place = null;
+    act(c, 'air', j.time);
+    return;
+  }
   act(c, 'coil', crouch + drive);
 }
 function jumpTick(c, dt) {
@@ -112,6 +129,7 @@ function jumpTick(c, dt) {
     let A = ahead(j.from, j.dir, j.push * S),
       B = ahead(j.to, j.dir, -j.brake * S);
     p.lerpVectors(A, B, u);
+    if (j.slip) c.dir = j.dir - j.turn * (1 - sm(0.04, 0.87, u));
     p.y = j.from.y + j.launchY * S + time * (j.vy - 4.905 * time);
     j.progress = u;
     if (u >= 1) {
@@ -184,6 +202,7 @@ function leapFrame(c) {
   if (j.highDrop && bend) pitch += 0.24 * load * (1 - drive);
   if (land) pitch = mix(pitch, 0.036, sm(0, 0.154, age));
   let blend = bend ? sm(0, j.pounce ? 0.045 : 0.098, age) : 1 - recover;
+  if (j.slip && air) blend *= sm(0, 0.21, fly);
   return {
     j,
     bend,
@@ -315,6 +334,10 @@ function leapLeg(c, l, J) {
       toe.y = landY + (0.061 + j.touchY) * (1 - v ** 1.54);
       roll = 1.02 * (1 - sm(0.04, 1, v));
     }
+  }
+  if (j.slip && air) {
+    toe.x += s * (front ? 0.084 : 0.047) * hump(fly / 0.79);
+    toe.z = mix(neutral(l).z, toe.z, sm(0, 0.24, fly));
   }
   if (front && down && !land) {
     let reach = (bend ? j.off : j.push + j.airRun * fly) + toe.z;

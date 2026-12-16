@@ -27,6 +27,17 @@ test('the room and replay controls have unique IDs', () => {
   }
 });
 
+test('the guide identifies the build and links to the repository', () => {
+  const { version } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  const guide = html.match(/<dialog id="guide"[\s\S]*?<\/dialog>/)[0];
+  assert.ok(guide.includes('nekomu v' + version));
+  assert.ok(guide.includes('href="https://github.com/espresso3389/nekomu"'));
+  assert.doesNotMatch(guide, /<!--VERSION-->|<!--REVISION-->/);
+  const commit = guide.match(/nekomu\/commit\/([0-9a-f]{40,64})"[^>]*>([0-9a-f]{7})</i);
+  if (commit) assert.equal(commit[2], commit[1].slice(0, 7));
+  else assert.match(guide, /コミット不明/);
+});
+
 test('relative links in the project notes resolve in the checkout', () => {
   for (const file of ['README.md', 'docs/motion-notes.md']) {
     const url = new URL(file, root);

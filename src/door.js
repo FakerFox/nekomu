@@ -1,0 +1,112 @@
+// Keep IDs in order so the same individual returns when the slider goes up.
+// Only the cat actually in the passage may walk beyond the room boundary.
+let requested = 5, passenger = null;
+const landing = V(-2.26, 0, -1.50);
+const queueSpots = [landing, V(-1.62, 0, -1.21), V(-1.08, 0, -0.78)];
+const doorwayClip = [new T.Plane(V(1, 0, 0), 3.31)];
+renderer.localClippingEnabled = true;
+
+function residents() {
+  return min(requested, cats.length - (passenger ? 1 : 0));
+}
+function count(n) {
+  requested = Math.round(cl(n, 1, 20));
+  // Cancel approaches immediately, even when paused. A cat already
+  // crossing the threshold will finish before the next change.
+  for (const c of cats) {
+    if (c !== passenger && c.id < requested && c.exit) {
+      c.exit = null;
+      if (!c.flight) act(c, 'wait', 0.65);
+    }
+  }
+  if (!selected || selected.id >= residents()) select(cats[0]);
+  $('amount').value = requested;
+  $('number').textContent = requested + '匹';
+  $('minus').disabled = requested <= 1;
+  $('plus').disabled = requested === 20;
+  still = 0;
+  status();
+}
+function startPassage(c, entering) {
+  passenger = c;
+  act(c, entering ? 'enter' : 'leave');
+  c.heading = entering ? PI / 2 : -PI / 2;
+  for (const part of [c.model, c.hair, c.shadow, ...c.paws]) {
+    part.material.clippingPlanes = doorwayClip;
+    part.material.clipShadows = true;
+  }
+}
+function crossDoor(c, dt) {
+  const entering = c.mode === 'enter';
+  const pace = entering ? 0.86 * c.nature : cl(c.exit.pace, 0.64, 1.12);
+  c.speed = damp(c.speed, pace, 9, dt);
+  const bend = sm(-2.92, landing.x, c.p.x);
+  c.p.x += (entering ? 1 : -1) * c.speed * dt;
+  const z = mix(doorZ, landing.z, bend);
+  c.p.z = damp(c.p.z, z, 22, dt);
+  c.heading = (entering ? PI / 2 : -PI / 2) - 0.85 * sin(PI * bend);
+  c.dir += ang(c.heading - c.dir) * (1 - Math.exp(-9 * dt));
+  c.root.rotation.y = c.dir;
+}
+function finishPassage(c) {
+  passenger = null;
+  for (const part of [c.model, c.hair, c.shadow, ...c.paws]) part.material.clippingPlanes = null;
+  if (c.mode === 'leave') {
+    cats.pop();
+    c.root.visible = false;
+    c.exit = null;
+  } else {
+    go(c, choose(c, rn(1.25, 3.4), rn(0.53, 1.49)), c.habit === lively ? 'sprint' : 'walk');
+  }
+}
+function prepareExit(c) {
+  // Finish a jump, climb out of a box or get down from furniture first.
+  c.onPerch = c.queue = null;
+  if (c.flight) return;
+  if (tucked(c)) return exitDen(c);
+  const waking = c.mode === 'nap' || c.mode === 'roll';
+  disconnect(c);
+  if (c.place) return drop(c);
+  const mood = rand();
+  const rush = !waking && mood < (c.habit === lively ? 0.82 : 0.26);
+  const pace = rush ? 1.74 : c.habit.linger ? 0.55 : 0.82;
+  const delay = waking ? rn(1.3, 2.4) : rush ? 0 : rn(0.25, 1.1);
+  c.exit = { pace: pace * c.nature, ready: t + delay, position: -1 };
+  act(c, waking ? 'stretch' : mood > 0.62 ? 'sniff' : 'wait', delay + 0.1);
+}
+function updateDoor() {
+  if (passenger && (passenger.mode === 'enter' ? passenger.p.x >= landing.x : passenger.p.x < -3.98))
+    finishPassage(passenger);
+  for (const c of cats) {
+    if (c === passenger || c.id < requested) continue;
+    const position = cats.length - 1 - c.id;
+    if (position >= queueSpots.length) continue;
+    if (!c.exit) prepareExit(c);
+    if (!c.exit || c.flight || t < c.exit.ready || (c.exit.position === position && c.mode === 'doorwalk')) continue;
+    c.exit.position = position;
+    c.exit.progress = t;
+    c.exit.closest = Infinity;
+    go(c, queueSpots[position], 'doorwalk');
+  }
+  if (!passenger && cats.length < requested) addCat(true);
+}
+
+// A pair of sleeping cats can block the whole aisle. Bound over them
+// toward a clear patch of floor instead of shoving them out of the way.
+function clearAisle(c, dist) {
+  if (dist < c.exit.closest - 0.1) {
+    c.exit.closest = dist;
+    c.exit.progress = t;
+  }
+  if (t - c.exit.progress < 2.5) return false;
+  c.exit.progress = t;
+  const toward = yaw(c.p, c.goal);
+  for (const angle of [0, 0.45, -0.45, 0.95, -0.95, 1.57, -1.57]) {
+    const q = ahead(c.p, toward + angle, min(1.27, max(0.7, dist)));
+    if (valid(q) && clear(q, 0.41, c)) {
+      launch(c, q, 'bound');
+      return true;
+    }
+  }
+  return false;
+}

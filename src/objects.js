@@ -93,6 +93,12 @@ function toyStep(dt) {
 function interaction(c, age) {
   if (c.feather) return featherAction(c, age);
   if (c.mode === 'knock') return knockAction(c);
+  if (c.mode === 'tease') {
+    const lift = sm(0.09, 0.34, age) * sm(1.01, 0.77, age);
+    const reach = sm(0.29, 0.51, age) * sm(0.88, 0.67, age);
+    const flinch = sm(0.75, 0.89, age) * sm(1.38, 1.03, age);
+    return { paw: 1, kind: 'probe', lift, reach, curl: lift - reach, flinch, pitch: 0.55 - 0.33 * flinch };
+  }
   let toy = c.mode === 'punch',
     fight = c.mode === 'spar';
   if (!toy && !fight) return null;
@@ -138,7 +144,13 @@ function strikingPaw(c, action, foot) {
   if (action.feather) return featherPaw(c, action, foot);
   if (action.knock) return knockPaw(c, action, foot);
   const { paw: s, kind, toy, lift, reach, follow } = action;
-  const y = toy ? 0.126 * cos(tipX) * cos(tipZ) : cl((0.269 * c.partner.size) / c.size, 0.221, 0.288);
+  if (c.mode === 'tease') {
+    foot.lerp(V(0.065, 0.141, 0.187), lift);
+    foot.lerp(V(0.012, 0.082, 0.329), reach);
+    return;
+  }
+  const y = toy ? 0.126 * cos(tipX) * cos(tipZ)
+    : cl((0.269 * c.partner.size + c.partner.p.y - c.p.y) / c.size, 0.13, 0.37);
   const z = toy
     ? 0.344 + 0.126 * sin(tipX)
     : cl(range(c.p, c.partner.p) / c.size - (0.211 * c.partner.size) / c.size, 0.278, 0.33);

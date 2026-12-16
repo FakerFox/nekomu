@@ -1,0 +1,247 @@
+// Exercise the same clocks, contact points and meshes used for display.
+export function checkToyContact() {
+  const c = cats[0];
+  cats.length = 1;
+  count(1);
+  seed = 1;
+  const check = (ok, msg) => {
+    if (!ok) throw Error(msg + ' at ' + t.toFixed(3) + ' in ' + c.mode);
+  };
+  function step() {
+    update(1 / 60);
+    pose(c, 1 / 60);
+  }
+  function until(done) {
+    for (let i = 0; i < 900 && !done(); i++) step();
+    check(done(), 'timed out');
+  }
+  doAction('bed');
+  until(() => c.mode === 'bedrest');
+  doAction('bed');
+  doAction('punch');
+  until(() => !visitorDrop.falling);
+  check(c.flight?.step && !curious, 'interrupted the bed crossing');
+  const landed = visitor.position.clone(), facing = visitor.rotation.y;
+  until(() => c.mode === 'visitorWalk');
+  check(!c.flight && !c.place && curious === c, 'missed invitation after leaving bed');
+  until(() => c.mode === 'punch');
+  const contact = new Set();
+  while (c.mode === 'punch') {
+    const age = t - c.since;
+    const action = interaction(c, age);
+    if (action.reach > 0.97 && taps.some((at) => abs(at - age) < 0.01)) {
+      const s = action.paw;
+      const toe = V(s * 0.044, 0.019, 0.127).applyMatrix4(c.m[s > 0 ? 13 : 9]);
+      const head = stalk.localToWorld(V(0, 0.126, 0));
+      const dist = c.root.localToWorld(toe).distanceTo(head);
+      check(dist < 0.091 && dist > 0.031, 'missed ' + action.kind + ' by ' + dist);
+      contact.add(action.kind);
+    }
+    check(visitor.position.equals(landed) && visitor.rotation.y === facing, 'moving spring base');
+    step();
+  }
+  check(contact.size === 3 && c.hitIndex === taps.length, 'missing stroke');
+  c.p.set(0, 0, 0);
+  check(investigate(c) && c.mode === 'visitorWalk' && visitor.position.equals(landed), 'teleported spring');
+  doAction('punch');
+  doAction('sleep');
+  until(() => !visitorDrop.falling);
+  check(!waitingToy && !curious && ['nap', 'napCircle'].includes(c.mode), 'ignored newer sleep command');
+
+  // A returning player must follow the toy already on the floor.
+  for (const mouse of [false, true]) {
+    doAction(mouse ? 'mouse' : 'ball');
+    check(!playBall(c) && ballSkyDrop, 'intercepted falling toy');
+    until(() => !!ballOwner);
+    disconnect(c);
+    act(c, 'wait', 20);
+    const old = ball.position.clone();
+    check(playBall(c) && ball.position.equals(old) && mouseMode === mouse, 'replaced rolling toy');
+    until(() => c.mode === 'bat');
+    const start = ball.position.clone();
+    until(() => c.batted);
+    check(t - c.since < 0.21 && c.mode === 'bat', 'impulse after retraction');
+    step();
+    check(range(start, ball.position) > 0.003, 'no response to paw');
+  }
+}
+
+export function checkSupport() {
+  seed = 37;
+  const [c, o] = cats;
+  cats.length = 1;
+  count(1);
+  const check = (ok, msg) => { if (!ok) throw Error(msg); };
+
+  // Sample the actual skinned belly and paws, including the plumper build.
+  const { position, skinIndex, skinWeight } = nearBody.attributes;
+  for (const plump of [0, 1]) {
+    c.plump = plump;
+    act(c, 'nap', 30);
+    c.sleepPlan.poses = null;
+    for (let i = 0; i < 135; i++) {
+      update(1 / 60);
+      pose(c, 1 / 60);
+    }
+    let belly = Infinity, floor = Infinity;
+    const p = V(), q = V(), v = V();
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i);
+      q.set(0, 0, 0);
+      let torso = 0;
+      for (let j = 0; j < 4; j++) {
+        const b = skinIndex.array[i * 4 + j], w = skinWeight.array[i * 4 + j];
+        if (!w) continue;
+        q.addScaledVector(v.copy(p).applyMatrix4(c.m[b]), w);
+        if (b <= 2) torso += w;
+      }
+      if (torso > 0.6) belly = min(belly, q.y);
+      floor = min(floor, q.y);
+    }
+    check(floor > -0.001 && belly < 0.014, 'floating or buried nap ' + [plump, floor, belly]);
+  }
+
+  // A whole gallop cycle, from hind drive to fore reach and collection.
+  c.plump = 0;
+  c.curl = 0;
+  c.actual = c.speed = 1.9;
+  c.motion = 1;
+  c.stepLength = 0.69;
+  act(c, 'sprint');
+  const drive = [], reach = [], curve = [];
+  for (let i = 0; i < 120; i++) {
+    c.phase = i / 120;
+    pose(c, 1 / 120);
+    const hip = V(0, 0.221, -0.129).applyMatrix4(c.m[0]);
+    const back = V(0, 0.214, -0.007).applyMatrix4(c.m[1]);
+    const chest = V(0, 0.214, 0.115).applyMatrix4(c.m[2]);
+    drive.push(-hip.z);
+    reach.push(chest.z);
+    curve.push(back.y - 0.5 * (hip.y + chest.y));
+  }
+  const peak = (a) => a.indexOf(Math.max(...a));
+  const lag = peak(reach) - peak(drive);
+  check(lag >= 4 && lag <= 16 && curve[peak(reach)] < 0 && Math.max(...curve) > 0.03, 'rigid gallop');
+
+  // Two sprinters converge in one fixed step after avoidance ran too late.
+  cats.push(o);
+  count(2);
+  for (const [cat, sign] of [[c, 1], [o, -1]]) {
+    disconnect(cat);
+    cat.size = 1;
+    cat.dir = cat.heading = sign * PI / 2;
+    cat.p.set(-sign * 0.064, 0, 0);
+    cat.speed = 1.95;
+    act(cat, 'sprint');
+  }
+  planRoutes();
+  separate(1 / 60);
+  check(o.p.x - c.p.x > 0.17 && c.speed < 1 && o.speed < 1, 'sprinters crossed through each other');
+}
+
+export function checkTugFit() {
+  seed = 109;
+  const [a, b] = cats;
+  cats.length = 2;
+  count(2);
+  const check = (ok, msg) => { if (!ok) throw Error(msg + ' at ' + t.toFixed(3)); };
+  for (const [size, sleeper] of [[0.84, null], [1.075, null], [0.84, a], [1.075, b]]) {
+    for (const c of cats) disconnect(c);
+    for (const c of cats) {
+      c.size = c === a ? size : 1.915 - size;
+      c.root.scale.setScalar(c.size);
+      c.dir = c.heading = c.root.rotation.y = c === a ? 0 : PI;
+      c.p.set(0, 0, c === a ? 0 : 1.915 * 0.278 + 0.12);
+      c.ground = null;
+      c.partner = c === a ? b : a;
+      c.lead = c === a;
+      c.social = 'plush';
+      act(c, 'tug', 3.45);
+    }
+    const toy = a.plush = plushPiece('bear', plushModel('bear'));
+    toy.claimedBy = a;
+    const halves = [...toy.model.children];
+    let before;
+    for (let i = 0; i < 220; i++) {
+      const prev = toy.root.position.clone();
+      if (sleeper && i === 108) napWithPlush(sleeper);
+      update(1 / 60);
+      for (const c of cats) pose(c, 1 / 60);
+      posePlush();
+      if (sleeper && i >= 108 && i < 128)
+        check(prev.distanceTo(toy.root.position) < 0.016, 'jump from tug to hug');
+      if (a.mode === 'tug' && i >= 30) {
+        for (const [c, s] of [[a, -1], [b, 1]]) {
+          const end = toy.root.localToWorld(V(0.066 * s, 0, 0));
+          check(end.distanceTo(plushGrip(c)) < 0.012, 'detached mouth');
+        }
+        before = halves.map((h) => h.getWorldPosition(V()));
+      } else if (a.mode === 'plushRecoil' && before) {
+        for (const [j, h] of halves.entries())
+          check(h.getWorldPosition(V()).distanceTo(before[j]) < 0.004, 'jump at seam release');
+        before = null;
+      }
+    }
+    if (sleeper) {
+      check(toy.claimedBy === sleeper && sleeper.plush === toy && sleeper.mode === 'plushNap',
+        'wrong holder after tug');
+    } else check(before === null && b.plush && a.plush, 'no release');
+  }
+}
+
+export function checkLapping() {
+  seed = 47;
+  const c = cats[0];
+  cats.length = 1;
+  count(1);
+  for (const size of [0.84, 1, 1.075]) {
+    for (const kind of ['milk', 'puddle']) {
+      const saucer = kind === 'milk';
+      const check = (ok, msg) => {
+        if (!ok) throw Error(kind + ' ' + size + ' ' + msg + ' at ' + t.toFixed(3));
+      };
+      disconnect(c);
+      c.size = size;
+      c.root.scale.setScalar(size);
+      c.dir = c.heading = c.root.rotation.y = size * 2;
+      c.p.set(0, 0, 0);
+      const pos = ahead(c.p, c.dir, 0.304 * size);
+      if (saucer) {
+        milk.position.copy(pos);
+        milk.visible = true;
+        milkOwner = c;
+        milkLeft = 1;
+        // Cast down the centre: the visible surface must be the liquid.
+        milk.updateMatrixWorld(true);
+        const ray = new T.Raycaster(pos.clone().add(V(0.003, 1, 0)), V(0, -1, 0));
+        check(ray.intersectObject(milk, true).find((hit) => hit.object !== milkRipple)?.object === milkLiquid,
+          'ceramic covers liquid');
+      } else spawnPuddle(pos, c);
+      c.drinkTarget = kind;
+      act(c, 'drink', saucer ? 5.2 : 6.8);
+      let touches = 0, lifts = 0;
+      const ripple = saucer ? milkRipple : waterPuddle.ripple;
+      for (let i = 0; i < 300; i++) {
+        update(1 / 60);
+        pose(c, 1 / 60);
+        if (i < 45) {
+          check(ripple.material.opacity === 0, 'ripple before contact');
+          continue;
+        }
+        const tip = c.root.localToWorld(V(0, -0.038, 0.088).applyMatrix4(c.m[46]));
+        const level = saucer ? milkLiquid.position.y : waterPuddle.mesh.position.y;
+        const phase = sin((t - c.since) * lapRate);
+        if (phase > 0.99) {
+          check(abs(tip.y - level) < 0.002, 'tongue height ' + (tip.y - level));
+          check(range(tip, pos) < (saucer ? 0.074 * milkLiquid.scale.x : 0.08), 'outside pool');
+          touches++;
+        }
+        if (phase < -0.99 && tip.y > level + 0.009) lifts++;
+      }
+      check(touches >= 10 && lifts >= 10, 'missing laps');
+      clearPuddle();
+      milk.visible = false;
+      milkOwner = null;
+    }
+  }
+}

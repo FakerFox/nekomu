@@ -45,35 +45,38 @@ function toyStroke(c, i) {
     ? { paw, kind: 'poke', forward: 8.8, side: 1.3 }
     : { paw, kind: 'bat', forward: 2.4, side: 10.2 };
 }
+// Landing is a single instant, but the only cat may still be stepping
+// off the bed. Wait for a safe break without interrupting a jump or climb.
+let waitingToy = null;
+function inviteToToy(toy) {
+  waitingToy = { toy, next: t, until: t + 12 };
+}
+function seekWaitingToy() {
+  if (!waitingToy || t < waitingToy.next) return;
+  const spring = waitingToy.toy === visitor;
+  if (t > waitingToy.until || (spring ? curious : ballOwner)) {
+    waitingToy = null;
+    return;
+  }
+  if (spring ? visitorDrop.falling : ballSkyDrop) return;
+  waitingToy.next = t + 0.25;
+  const seeker = chooseToySeeker(waitingToy.toy.position);
+  if (seeker && (spring ? approachVisitor(seeker) : playBall(seeker))) waitingToy = null;
+}
 function investigate(c) {
-  if (curious && curious !== c) act(curious, 'wait', 0.75);
-  curious = c;
-  let aim = choose(c, 0.345 * c.size, overview ? c.dir : camAngle + 1.22, 0.31);
-  c.heading = yaw(c.p, aim);
-  c.speed = 0;
-  c.hitIndex = 0;
-  c.probePaw = c.sweepPaw = choosePaw(c, 0);
-  c.reassessed = false;
-  c.backstep = 0;
-  c.backoff = valid(ahead(c.p, c.heading, -0.032 * c.size)) ? 0.028 : 0;
-  c.punchFrom = c.p.clone();
-  visitor.position.copy(ahead(c.p, c.heading, 0.344 * c.size));
-  visitor.position.y = 0;
-  visitor.scale.setScalar(c.size);
-  visitor.rotation.y = c.heading;
-  visitor.visible = true;
-  visitorDrop.falling = false;
-  visitorAO.position.y = 0.002;
-  visitorAO.material.opacity = 0.73;
-  tipX = tipZ = spinX = spinZ = 0;
-  act(c, 'inspect');
+  if (visitor.visible) return approachVisitor(c);
+  if (waitingToy) return false;
+  dropVisitorFromSky();
+  act(c, 'sniff', 2.4);
+  return true;
 }
 function approachVisitor(c) {
   if (!visitor.visible || visitorDrop.falling || curious) return false;
   const target = visitor.position;
   const dir = yaw(c.p, target);
   for (const offset of [0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.62, -2.62, PI]) {
-    const q = ahead(target, dir + offset, -0.344 * c.size);
+    // Body reach scales with the cat, the toy's radius does not.
+    const q = ahead(target, dir + offset, -(0.29 * c.size + 0.054));
     q.y = 0;
     if (!valid(q) || !clear(q, 0.31, c)) continue;
     curious = c;
@@ -81,6 +84,13 @@ function approachVisitor(c) {
     return true;
   }
   return false;
+}
+function springTarget(c) {
+  const head = V(0, 0.126, 0).applyQuaternion(stalk.quaternion).add(stalk.position);
+  head.multiply(visitor.scale).applyQuaternion(visitor.quaternion).add(visitor.position);
+  const target = localFoot(c, head);
+  target.y = (head.y - c.p.y) / c.size;
+  return target;
 }
 function arriveVisitor(c) {
   if (!visitor.visible || curious !== c) {
@@ -95,14 +105,14 @@ function arriveVisitor(c) {
   c.backstep = 0;
   c.backoff = valid(ahead(c.p, c.heading, -0.032 * c.size)) ? 0.028 : 0;
   c.punchFrom = c.p.clone();
-  visitor.rotation.y = c.heading;
   act(c, 'inspect');
 }
 function dropVisitorFromSky() {
+  inviteToToy(visitor);
   if (curious) {
     const prev = curious;
     curious = null;
-    if (['visitorWalk', 'inspect', 'punch'].includes(prev.mode)) act(prev, 'wait', 0.6);
+    if (['visitorWalk', 'inspect', 'punch'].includes(prev.mode)) act(prev, 'wait', 2.4);
   }
   const spot = pickSkyDropSpot(0.55);
   visitor.position.set(spot.x, rn(2.35, 2.75), spot.z);
@@ -139,8 +149,6 @@ function toyStep(dt) {
         visitorAO.position.y = 0.002;
         visitorAO.material.opacity = 0.73;
         alertCatsToDrop(visitor.position);
-        const seeker = chooseToySeeker(visitor.position);
-        if (seeker) approachVisitor(seeker);
       }
     }
     if (visitorDrop.falling) {
@@ -150,13 +158,15 @@ function toyStep(dt) {
   }
   let c = curious;
   if (c?.mode === 'punch' && !c.reassessed && t - c.since >= 3.73) {
-    c.sweepPaw = choosePaw(c, -0.126 * sin(tipZ));
+    c.sweepPaw = choosePaw(c, springTarget(c).x);
     c.reassessed = true;
   }
   if (c && c.mode === 'punch' && t - c.since >= taps[c.hitIndex]) {
     const stroke = toyStroke(c, c.hitIndex++);
-    spinX += stroke.forward;
-    spinZ += stroke.paw * stroke.side;
+    // The base stays fixed. Resolve the paw impulse in the spring's frame.
+    const d = c.dir - visitor.rotation.y;
+    spinX += stroke.forward * cos(d) + stroke.side * stroke.paw * sin(d);
+    spinZ += stroke.side * stroke.paw * cos(d) - stroke.forward * sin(d);
     for (let b of cats)
       if (
         stroke.kind !== 'probe' &&
@@ -242,24 +252,25 @@ function strikingPaw(c, action, foot) {
     foot.lerp(V(s * 0.012, 0.082, 0.329), reach);
     return;
   }
-  const vs = toy ? visitor.scale.y / c.size : 1;
-  const y = toy ? 0.126 * vs * cos(tipX) * cos(tipZ)
+  const target = toy && springTarget(c);
+  const radius = toy ? 0.047 * visitor.scale.y / c.size : 0;
+  const y = toy ? target.y - 0.019
     : cl((0.269 * c.partner.size + c.partner.p.y - c.p.y) / c.size, 0.13, 0.37);
   const z = toy
-    ? 0.344 + 0.126 * vs * sin(tipX)
+    ? target.z
     : cl(range(c.p, c.partner.p) / c.size - (0.211 * c.partner.size) / c.size, 0.278, 0.33);
-  const x = toy ? -0.126 * vs * sin(tipZ) * cos(tipX) : 0;
+  const x = toy ? target.x : 0;
   if (kind === 'probe') {
     // Slow approach to the near surface, without a follow-through.
     foot.lerp(V(s * 0.058, 0.127, 0.18), lift);
-    foot.lerp(V(x + s * 0.014, y + 0.01, z - 0.069), reach);
+    foot.lerp(V(x + s * 0.014, y + 0.01, z - radius - 0.022), reach);
   } else if (kind === 'poke') {
     foot.lerp(V(s * 0.071, toy ? 0.242 : 0.325, 0.231), lift);
-    foot.lerp(V(x + s * 0.014, y + (toy ? 0.047 : 0.015), toy ? min(0.327, z - 0.034) : z), reach);
+    foot.lerp(V(x + s * 0.014, y + (toy ? radius + 0.011 : 0.015), toy ? min(0.347, z - 0.03) : z), reach);
     foot.y -= 0.062 * follow;
   } else {
     foot.lerp(V(s * 0.143, y + 0.015, 0.214), lift);
-    foot.lerp(V(x + s * 0.056, y, toy ? min(0.331, z - 0.025) : z), reach);
+    foot.lerp(V(x + s * (toy ? radius + 0.018 : 0.056), y, toy ? min(0.347, z - 0.025) : z), reach);
     foot.x -= s * 0.115 * follow;
   }
 }

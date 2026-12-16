@@ -235,10 +235,7 @@ function chooseNeedAction(c, fromRelax = false) {
     return true;
   }
   if (topKey === 'play') {
-    if (ballOwner === null && c.p.distanceTo(ball.position) < 2.4 && rand() < 0.46) {
-      playBall(c, rand() < 0.42);
-      return true;
-    }
+    if (ballOwner === null && c.p.distanceTo(ball.position) < 2.4 && rand() < 0.46 && playBall(c)) return true;
     if (!isAloof(c) && pair(c, rand() < 0.5 ? 'pursue' : 'spar', false)) return true;
     if (!isAloof(c) && c.habit === lively && rand() < 0.32 && pair(c, 'tease', false)) return true;
     if (!fromRelax) {
@@ -249,10 +246,7 @@ function chooseNeedAction(c, fromRelax = false) {
   }
   if (topKey === 'curiosity') {
     if (waterPuddle.active && waterPuddle.amount > 0.1 && rand() < 0.5 && drinkPuddle(c)) return true;
-    if (!curious && rand() < 0.36) {
-      investigate(c);
-      return true;
-    }
+    if (!curious && rand() < 0.36 && investigate(c)) return true;
     if (!fromRelax && c.needs.perch > 0.38 && shelfSpots.some(available) && rand() < 0.32) {
       return jumpUp(c, 'shelf');
     }
@@ -274,7 +268,8 @@ function chooseNeedAction(c, fromRelax = false) {
     return true;
   }
   if (topKey === 'hunger') {
-    if (foodOwner === null) {
+    if (foodOwner === null && !foodDrop.active) {
+      if (claimWaitingFood(c)) return true;
       snack(c);
       return true;
     }

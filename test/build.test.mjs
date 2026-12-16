@@ -45,6 +45,7 @@ test('relative links in the project notes resolve in the checkout', () => {
     'docs/motion-notes.md',
     'docs/development.md',
     'docs/roadmap.md',
+    'docs/visits.md',
     'docs/ui-design.md',
   ]) {
     const url = new URL(file, root);

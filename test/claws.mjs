@@ -69,6 +69,12 @@ export function checkClaws() {
   doAction('claw', 'sofa');
   until(() => c.mode === 'claw' && sofa.torn);
   check(sofa.tear.visible && cottonPuffs.some((p) => p.visible), 'no stuffing');
+  const pull = t - c.since - (rakeStart + ripBeat * rakeBeat);
+  check(pull >= 0.5 * rakeBeat && pull < 0.6 * rakeBeat, 'seam split before the loaded stroke');
+  const chest = () => V(0, 0.214, 0.115).applyMatrix4(c.m[2]).z;
+  const loaded = chest();
+  age(tearAt + 0.14);
+  check(chest() < loaded - 0.015, 'shoulders did not pull back after the tear');
   status();
   check($('state').textContent.includes('破れた'), 'missing tear label');
   age(4.5);

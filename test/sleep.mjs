@@ -38,6 +38,8 @@ export function checkSleep() {
     }
   }
   check(c.mode === 'nap' && abs(c.dir - dir) >= TAU && stepped.size === 4, 'missing turn or steps');
+  check(c.napPlantedAt !== null && t - c.napPlantedAt >= 0.18 && c.ground.every((g) => !g.air),
+    'lowered hips before the last supporting foot settled');
   check(excursion > 0.18 && excursion < 0.33 && range(c.p, start) < 0.16, 'left the sleeping spot');
   advance(75);
   doAction('sleep');

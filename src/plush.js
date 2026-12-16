@@ -38,6 +38,7 @@ function plushModel(kind) {
     }
     for (const s of [-1, 1]) {
       const ear = group(face, 0.031 * s, 0.034);
+      ear.name = s > 0 ? 'earLeft' : 'earRight';
       ear.rotation.z = -s * (bunny ? 0.26 : 0.6);
       oval(ear, fabric, 0, 0.011, 0, 0.017, bunny ? 0.042 : 0.019, 0.013);
       oval(ear, bunny ? trim : plushCream, 0, 0.012, 0.01, 0.01, bunny ? 0.031 : 0.011, 0.004);
@@ -170,6 +171,7 @@ function keepPlush(c) {
 function releasePlush(c) {
   const p = c.plush;
   c.plush = null;
+  c.hugPlan = c.hugFrame = null;
   p.claimedBy = null;
   p.dropped = false;
   p.skyDrop = false;
@@ -205,12 +207,20 @@ function napWithPlush(c) {
     p.napRequested = true;
     return;
   }
+  c.hugPlan = planHug(c, p);
+  p.claimedBy = c;
+  if (c.mode === 'tug' || c.mode === 'plushRecoil') {
+    // The other cat releases its end before this one folds it against
+    // the chest. Start at the shared seam, even if the challenger won.
+    const { position, quaternion, scale } = p.root;
+    c.hugPlan.handoff = { pos: position.clone(), q: quaternion.clone(), stretch: scale.x };
+  }
+  p.foldedEar = p.model.getObjectByName(c.id % 2 ? 'earRight' : 'earLeft');
   keepPlush(c);
   c.lastPlush = p.kind;
   cancelPair(c);
   c.speed = 0;
   c.heading = c.dir;
-  p.root.scale.setScalar(1);
   act(c, 'plushNap', c.habit.linger ? rn(50, 78) : rn(28, 42));
   if (c === selected && !overview) {
     camAngle = c.dir + (c.id % 2 ? -1 : 1) * 1.12;
@@ -218,28 +228,64 @@ function napWithPlush(c) {
   }
 }
 
-function plushSqueeze(age) {
-  return restPulse(age % 9.8, 2.35, 2.9, 3.35, 4.8);
+// Keep one decision for the whole nap. A familiar toy, a cat that seeks
+// affection and its current mood all affect whether it mouths the cloth.
+function planHug(c, p) {
+  const cuddly = habitKey(c) === 'cuddly';
+  const familiar = c.favoritePlush === p || p.found;
+  const chance = 0.12 + (cuddly ? 0.43 : 0) + (familiar ? 0.19 : 0) + 0.22 * c.needs.affection;
+  const draw = nextSeed(seed ^ Math.imul(c.id + 1, 0x9e3779b9) ^ Math.floor(t * 1000)) / 4294967296;
+  return {
+    mouthUntil: !p.side && draw < chance ? 5.4 + (cuddly ? 4 : 0) + 3.5 * draw : 0,
+    interval: (cuddly ? 8.4 : 10.7) + 3.4 * draw,
+    warmth: cl(0.34 + (cuddly ? 0.32 : 0) + (familiar ? 0.18 : 0) + 0.26 * c.needs.affection),
+  };
 }
 
-// In the side-lying rest pose the lower paw cradles the toy first.
-// Then the upper wrist comes over it and the toes curl towards the chest.
+// Chest, paws and muzzle share one soft toy in the reclining cat's frame.
+// The paws close first. The chin follows as the toy comes in to the chest.
+function plushHugFrame(c, age, down, side) {
+  const p = c.plush;
+  const { mouthUntil, interval, warmth } = c.hugPlan;
+  const cycle = age % interval;
+  const squeeze = restPulse(cycle, 1.12, 1.94, 2.84 + warmth, 5.2) * (age < interval ? 1 : 0.56 + 0.36 * warmth);
+  const snug = sm(0.84, 1.58, age);
+  const bite = mouthUntil ? restPulse(age, 1.33, 2.06, mouthUntil, mouthUntil + 1.32) : 0;
+  const breath = 0.0017 * sin(2.1 * (t + c.offset));
+  const size = c.size;
+  const center = V(
+    side * (0.103 - 0.028 * snug - 0.015 * squeeze + 0.008 * c.plump),
+    max(0.060, 0.059 / size) + breath + 0.004 * squeeze,
+    0.145 - 0.013 * snug + 0.01 * bite + (p.side ? 0.015 : p.kind === 'bunny' ? -0.011 : 0),
+  );
+  const tilt = 0.12 + 0.085 * bite;
+  const q = rot(-0.37, side * (PI / 2 + 0.16), side > 0 ? -tilt : -PI + tilt);
+  // The bite falls on the upper seam, just behind the face of the toy.
+  const edge = V(p.kind === 'fish' ? -0.084 : -0.086, 0, -0.015 * (1 - 0.081 * squeeze))
+    .applyQuaternion(q).divideScalar(size).add(center);
+  return { center, q, edge, bite, snug, squeeze, down, size, thin: p.kind === 'fish' };
+}
+
 function hugPlush(r, upper, mid, ankle, toe, pawQ, inverse) {
+  const h = r.hug;
   const weight = sm(upper ? 0.46 : 0.29, upper ? 0.99 : 0.85, r.down);
-  const s = r.side, breath = 0.002 * sin(r.breath);
+  const s = r.side, pull = h.squeeze;
+  const pad = cl((h.thin ? 0.89 : 1) / h.size, 0.88, 1.06);
   const aim = (v, x, y, z) => v.lerp(V(x * s, y, z).applyMatrix4(inverse), weight);
+  const around = (v, x, y, z) => aim(v, s * h.center.x + x * pad,
+    max(0.021, h.center.y + y * pad), h.center.z + z);
   if (upper) {
-    aim(mid, 0.008, 0.119 + breath, 0.062);
-    aim(ankle, 0.096 - 0.008 * r.squeeze, 0.115 + breath, 0.111);
-    aim(toe, 0.128 - 0.009 * r.squeeze, 0.09 + breath, 0.112 - 0.006 * r.squeeze);
-    toe.addScaledVector(V(0, 1, 0).applyMatrix4(inverse), 0.032 * hump(weight));
-    pawQ.slerp(rot(0.94, 1.23 * s, -0.86 * s), weight);
+    aim(mid, 0.006 - 0.01 * pull, 0.122 + 0.002 * sin(r.breath), 0.058 + 0.017 * pull);
+    around(ankle, 0.018 + 0.009 * pull, 0.052 - 0.011 * pull, -0.019);
+    around(toe, 0.05 - 0.004 * pull, 0.023 - 0.029 * pull, -0.016);
+    toe.addScaledVector(V(0, 1, 0).applyMatrix4(inverse), 0.038 * hump(weight));
   } else {
-    aim(mid, 0.008, 0.025, 0.06);
-    aim(ankle, 0.081, 0.02, 0.128);
-    aim(toe, 0.119, 0.022, 0.143);
-    pawQ.slerp(rot(0.1, 1.14 * s), weight);
+    aim(mid, -0.006, 0.025, 0.06 + 0.013 * pull);
+    around(ankle, -0.008, -0.041, 0.004);
+    around(toe, 0.03, -0.037 + 0.006 * pull, 0.017);
   }
+  const wrist = upper ? rot(1.03 + 0.45 * pull, 1.26 * s, -0.19 * s) : rot(-0.24, 1.25 * s);
+  pawQ.slerp(rot(0, 0, -r.angle[2]).multiply(wrist), weight);
 }
 
 function carryPlush(c) {
@@ -281,12 +327,15 @@ function ripPlush(c) {
   p.side = -1;
   p.shadow.scale.x = 0.58;
   const seam = p.root.position.clone();
+  const stretch = p.root.scale.x;
   for (const [piece, half] of [[p, front], [q, back]]) {
     half.getObjectByName('stuffing').visible = true;
     half.position.x = -piece.side * 0.046;
     piece.root.quaternion.copy(p.root.quaternion);
-    piece.root.position.copy(seam).add(V(-half.position.x, 0, 0).applyQuaternion(piece.root.quaternion));
-    piece.root.scale.setScalar(1);
+    // Move the pivot to the torn half without moving the cloth itself.
+    piece.root.position.copy(seam).add(V(-half.position.x * stretch, 0, 0).applyQuaternion(piece.root.quaternion));
+    piece.root.scale.x = stretch;
+    piece.releasePose = { pos: piece.root.position.clone(), q: piece.root.quaternion.clone(), stretch };
   }
   puffStuffing(seam);
   cancelPair(c);
@@ -301,8 +350,10 @@ function ripPlush(c) {
 function plushTick(c, age) {
   const p = c.plush;
   if (c.mode === 'plushPick') {
-    if (p.biteAt === null && !p.falling && age > (p.found ? 0.35 : 0.84) && abs(ang(c.heading - c.dir)) < 0.08)
+    if (p.biteAt === null && !p.falling && age > (p.found ? 0.35 : 0.84) && abs(ang(c.heading - c.dir)) < 0.08) {
       p.biteAt = t;
+      p.biteFrom = p.root.position.clone();
+    }
     if (p.biteAt !== null && t - p.biteAt > 1.56) carryPlush(c);
   } else if (c.mode === 'tug') {
     c.heading = yaw(c.p, c.partner.p);
@@ -334,15 +385,25 @@ function posePlush() {
     const held = rot(-0.29 + 0.08 * sway, c.dir + c.look, 0.09 * sway - 0.3 * c.turn);
     a.y = max(a.y, p.height);
     if (c.mode === 'plushPick') {
-      root.position.lerp(a, sm(0.63, 0.83, bite));
+      root.position.lerpVectors(p.biteFrom, a, sm(0.63, 0.83, bite));
       root.quaternion.copy(p.floorQ).slerp(held, sm(0.78, 1.32, bite));
     } else if (c.mode === 'plushNap') {
-      const side = c.id % 2 ? -1 : 1;
-      const hug = sm(0.19, 0.91, c.recline);
-      const chest = V(side * (0.093 - 0.007 * plushSqueeze(age)), 0.063 + 0.0015 * sin(2.1 * (t + c.offset)), 0.135);
-      chest.multiplyScalar(c.size).applyQuaternion(c.root.quaternion).add(c.p);
-      root.position.copy(a).lerp(chest, hug);
-      root.quaternion.copy(held).slerp(rot(-0.48, c.dir + side * PI / 2, side > 0 ? -0.15 : -PI + 0.15), hug);
+      const h = c.hugFrame;
+      if (!h) continue;
+      const hug = sm(0.19, 0.91, h.down);
+      const chest = h.center.clone().multiplyScalar(c.size).applyQuaternion(c.root.quaternion).add(c.p);
+      root.position.lerpVectors(a, chest, hug);
+      root.quaternion.copy(held).slerp(h.q.clone().premultiply(c.root.quaternion), hug);
+      root.scale.set(1, 1 - 0.054 * h.squeeze, 1 - 0.081 * h.squeeze);
+      const start = c.hugPlan.handoff;
+      if (start && age < 0.32) {
+        const left = 1 - sm(0, 0.32, age);
+        root.position.lerp(start.pos, left);
+        root.quaternion.slerp(start.q, left);
+        root.scale.x = mix(1, start.stretch, left);
+      }
+      // Fold the soft ear away from the cat's cheek as it leans in.
+      if (p.foldedEar) p.foldedEar.rotation.x = hug * (0.6 + 0.28 * h.squeeze);
     } else if (c.mode === 'tug') {
       const b = plushGrip(c.partner);
       const grip = sm(0, 0.34, age);
@@ -350,13 +411,16 @@ function posePlush() {
       const across = rot(0, yaw(a, b) - PI / 2, atan2(b.y - a.y, range(a, b)));
       root.position.copy(a).lerp(b, 0.5 * grip);
       root.quaternion.copy(held).slerp(across, grip);
-      root.scale.x = mix(1, cl(a.distanceTo(b) / 0.132, 0.84, 1.48), grip);
+      root.scale.x = mix(1, cl(a.distanceTo(b) / 0.132, 0.66, 1.62), grip);
+    } else if (c.mode === 'plushRecoil') {
+      const start = p.releasePose;
+      const recover = sm(0, 0.14, age);
+      root.position.lerpVectors(start.pos, a, recover);
+      root.quaternion.copy(start.q).slerp(held, sm(0.08, 0.55, age));
+      root.scale.x = mix(start.stretch, 1, recover);
     } else {
       root.position.copy(a);
-      if (c.mode === 'plushRecoil') {
-        const start = rot(0, c.dir + p.side * PI / 2);
-        root.quaternion.copy(start).slerp(held, sm(0.08, 0.55, age));
-      } else root.quaternion.copy(held);
+      root.quaternion.copy(held);
     }
   }
   for (const p of plushPool) {
@@ -424,7 +488,8 @@ function stepPlush(dt) {
     }
     if (!p.falling) continue;
     const root = p.root;
-    root.scale.x = damp(root.scale.x, 1, 12, dt);
+    if (p.foldedEar) p.foldedEar.rotation.x = damp(p.foldedEar.rotation.x, 0, 16, dt);
+    root.scale.lerp(unit, 1 - Math.exp(-12 * dt));
     root.quaternion.slerp(p.floorQ, 1 - Math.exp(-(p.skyDrop ? 4.2 : 10) * dt));
     if (p.skyDrop) {
       root.position.x += sin(t * 3.1 + p.driftPhase) * 0.11 * dt;
@@ -444,6 +509,10 @@ function stepPlush(dt) {
         p.skyDrop = false;
         root.quaternion.copy(p.floorQ);
         root.scale.setScalar(1);
+        if (p.foldedEar) {
+          p.foldedEar.rotation.x = 0;
+          p.foldedEar = null;
+        }
         if (fromSky) {
           alertCatsToDrop(root.position);
           if (p.dropped && !p.claimedBy) claimDroppedPlush(p);

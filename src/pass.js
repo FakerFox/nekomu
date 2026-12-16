@@ -19,6 +19,7 @@ const walkingModes = new Set([
   'chase',
   'carry',
   'plushSearch',
+  'visitorWalk',
   'snack',
   'flee',
   'pursue',
@@ -36,7 +37,8 @@ function resetSlip(c) {
 function closeContact(a, b) {
   // A plush spans the gap between two muzzles. Keep the usual collision
   // avoidance on the approach, even when one cat has to pass the other.
-  return a.partner === b && !(a.mode === 'meet' && a.social === 'plush') && !guardsRest(a) && !guardsRest(b);
+  return a.partner === b && a.mode !== 'pursue' && a.mode !== 'flee' &&
+    !(a.mode === 'meet' && a.social === 'plush') && !guardsRest(a) && !guardsRest(b);
 }
 function planRoutes() {
   // Take one snapshot before any cat moves. All predictions use that same instant.
@@ -346,6 +348,19 @@ function separate(dt) {
               dz = v / d;
             }
           }
+        // In a squeeze the deepest contact can be a head against a hip.
+        // Its normal may actually pull the two torsos across one another.
+        // Once the rib cages meet, separate the centres before sliding past.
+        const core = 0.094 * (a.size + b.size);
+        const d2 = x * x + z * z;
+        let squeeze = 0;
+        if (d2 < core * core) {
+          const d = sqrt(d2);
+          squeeze = core - d;
+          depth = max(depth, squeeze);
+          dx = d > 1e-5 ? x / d : 1;
+          dz = d > 1e-5 ? z / d : 0;
+        }
         if (!depth) continue;
         a.overlap = max(a.overlap, depth);
         b.overlap = max(b.overlap, depth);
@@ -357,7 +372,15 @@ function separate(dt) {
         // Keep gentle separation for glancing touches, but resolve deep
         // multi-cat overlaps fast enough to prevent piling up.
         let rate = min(1.45, 0.52 + 3.2 * max(0, depth - 0.032));
-        let delta = min(dt * rate, depth) / max(0.01, A + B);
+        // A pair of sprinters can close nearly 4 m/s. Catch that last
+        // step before their centres swap sides, even at low frame rates.
+        const correction = max(min(dt * rate, depth), min(2 * dt, squeeze));
+        const delta = correction / max(0.01, A + B);
+        if (squeeze > 0.01) {
+          const brake = sm(0.01, 0.065, squeeze);
+          if (a.travelling) a.speed *= 1 - brake * max(0, -(a.si * dx + a.co * dz));
+          if (b.travelling) b.speed *= 1 - brake * max(0, b.si * dx + b.co * dz);
+        }
         if (A) {
           let sx = dx, sz = dz;
           if (a.travelling && depth > 0.032) {
@@ -390,7 +413,7 @@ function separate(dt) {
 }
 function mobility(c) {
   if (c.mode === 'claw') return 0;
-  if (c === passenger || c.flight || tucked(c) || c === curious || guardsRest(c) || c.mode === 'plushPick' || c.mode === 'tug') return 0;
+  if (c === passenger || c.flight || tucked(c) || (c === curious && !c.travelling) || guardsRest(c) || c.mode === 'plushPick' || c.mode === 'tug') return 0;
   if (c.exit) return 0.02 + 0.03 * max(0, c.exit.position);
   return c.partner ? 0.1 : c.travelling ? 1 : 0.025;
 }

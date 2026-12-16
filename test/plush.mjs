@@ -160,6 +160,80 @@ export function checkPlushNap() {
   check(!rival.plush && bunny.falling, 'toy still attached after waking the cat');
 }
 
+export function checkSnugHug() {
+  const [a, b] = cats;
+  const check = (ok, message) => { if (!ok) throw Error(message + ' at ' + t.toFixed(2)); };
+  const counts = [];
+  for (const cat of [a, b]) {
+    cat.habit = ordinary; // The second ordinary cat has a cuddly needs profile.
+    cat.needs.affection = 0.5;
+    let fresh = 0, familiar = 0;
+    const p = { side: 0, found: false };
+    for (let i = 0; i < 400; i++) {
+      seed = Math.imul(i + 1, 0x9e3779b9);
+      cat.favoritePlush = null;
+      if (planHug(cat, p).mouthUntil) fresh++;
+      cat.favoritePlush = p;
+      if (planHug(cat, p).mouthUntil) familiar++;
+    }
+    check(fresh > 0 && fresh < familiar && familiar < 400, 'missing preference or variation');
+    counts.push(fresh);
+    cat.favoritePlush = null;
+  }
+  check(counts[1] > counts[0] + 95, 'missing cuddly personality');
+
+  for (const c of [a, b]) {
+    cats = [c];
+    requested = 1;
+    selected = c;
+    c.size = c === a ? 0.84 : 1.075;
+    c.root.scale.setScalar(c.size);
+    for (const kind of ['bear', 'bunny', 'fish']) {
+      c.p.set(0, 0, 0);
+      c.dir = c.heading = c.root.rotation.y = 1.2;
+      c.ground = null;
+      const p = c.plush = plushPiece(kind, plushModel(kind));
+      p.claimedBy = c;
+      act(c, 'carry');
+      napWithPlush(c);
+      c.hugPlan.mouthUntil = 5.4;
+      const poseAt = (age) => {
+        while (t - c.since < age) {
+          t += 1 / 60;
+          pose(c, 1 / 60);
+          posePlush();
+          check(p.root.position.y >= p.height - 0.001, 'toy under floor');
+        }
+        return c.root.worldToLocal(p.root.position.clone());
+      };
+      const initial = poseAt(1.1);
+      const center = poseAt(2.5);
+      check(abs(initial.x) - abs(center.x) > 0.022, 'no pull toward chest');
+      const lip = c.root.localToWorld(V(0, -0.032, 0.069).applyMatrix4(c.m[39]));
+      const seam = p.root.localToWorld(V(kind === 'fish' ? -0.084 : -0.086, 0, -0.015));
+      check(lip.distanceTo(seam) < 0.002, 'loose mouth contact');
+      check(p.root.scale.z < 0.94 && c.eyeOpen < 0.05, 'no squeeze or awake');
+      const side = c.id % 2 ? -1 : 1;
+      const paw = (s) => V(0.044 * s, 0.019, 0.127).applyMatrix4(c.m[s > 0 ? 13 : 9]);
+      const top = paw(side), bottom = paw(-side);
+      check(side * (top.x - center.x) > 0.035 && top.y < center.y &&
+        bottom.y > 0.018 && bottom.y < center.y && top.distanceTo(bottom) > 0.033, 'incomplete embrace');
+      poseAt(7.1);
+      check(!c.hugFrame.bite && c.plush === p && p.root.scale.z === 1, 'mouth did not relax');
+      check(paw(side).distanceTo(c.hugFrame.center) < 0.063, 'let go with the paw');
+      doAction('pet');
+      check(!c.hugPlan && !c.hugFrame && p.falling && !p.claimedBy, 'interrupted hug retained a grip');
+      for (let i = 0; i < 90; i++) {
+        t += 1 / 60;
+        stepPlush(1 / 60);
+        pose(c, 1 / 60);
+      }
+      check(!p.foldedEar && p.root.scale.equals(unit), 'cloth stayed compressed');
+      disconnect(c);
+    }
+  }
+}
+
 export function checkFavoriteSearch() {
   const c = selected, dt = 1 / 60;
   cats = [c];

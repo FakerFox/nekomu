@@ -66,6 +66,8 @@ function considerClaws(c) {
 }
 
 const rakeStart = 0.86, rakeBeat = 0.235, ripBeat = 8;
+// The seam parts when the loaded paw reaches the middle of the cloth.
+const tearAt = rakeStart + (ripBeat + 0.5) * rakeBeat;
 const rakeCount = (c) => c.clawRip ? ripBeat + 1 : 12;
 function faceClaws(c) {
   const site = c.clawSite;
@@ -84,7 +86,8 @@ function faceClaws(c) {
 function clawTick(c, age) {
   const site = c.clawSite;
   const beat = Math.floor((age - rakeStart) / rakeBeat);
-  if (beat >= 0 && beat < rakeCount(c) && beat !== c.clawBeat) {
+  const pulling = c.clawRip && beat === ripBeat && age < tearAt;
+  if (!pulling && beat >= 0 && beat < rakeCount(c) && beat !== c.clawBeat) {
     c.clawBeat = beat;
     const rip = c.clawRip && beat === ripBeat;
     if (soundOn && !paused && !review && audioCtx?.state === 'running') {
@@ -110,7 +113,7 @@ function clawFrame(c, age) {
   const weight = restPulse(age, 0.08, 0.76, rakeEnd + 0.02, rakeEnd + 0.66);
   const rock = sin(PI * beat) * weight * c.clawFirst;
   // When the cloth gives way, pull both paws back and inspect the hole.
-  const sinceRip = age - rakeStart - ripBeat * rakeBeat;
+  const sinceRip = age - tearAt;
   const startle = c.clawRip ? restPulse(sinceRip, 0, 0.12, 0.22, 0.58) : 0;
   return { site, floor, upright, beat, weight, rock, startle };
 }
@@ -124,8 +127,11 @@ function clawBody(c, frame, rear, chest) {
   const lean = frame.site.kind === 'post' ? 0.04 + stretch * 0.12 : 0;
   rear.z += (upright ? 0.052 + lean * 0.5 : floor ? 0 : 0.021 + stretch * 0.11) * weight;
   chest.y += (floor ? -0.081 : upright ? 0.142 + stretch * 0.18 : -0.012) * weight + 0.01 * startle - 0.009 * abs(rock);
-  chest.z += (floor ? 0.011 : upright ? 0.013 + lean : 0.025 + stretch * 0.18) * weight - 0.018 * startle;
+  chest.z += (floor ? 0.011 : upright ? 0.013 + lean : 0.025 + stretch * 0.18) * weight - 0.026 * startle;
+  // Transfer weight from the planted hindquarters to each working shoulder.
+  rear.x -= 0.004 * rock;
   chest.x += 0.012 * rock;
+  chest.y -= 0.005 * weight * (1 - cos(TAU * frame.beat)) * 0.5;
 }
 
 function clawLeg(c, frame, s, root, mid, ankle, toe, pawQ) {

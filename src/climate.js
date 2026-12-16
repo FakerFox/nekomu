@@ -192,10 +192,7 @@ function darkProwlNext(c) {
     c.prowl = true;
     return true;
   }
-  if (r < 0.78 && ballOwner === null) {
-    playBall(c, rand() < 0.72);
-    return true;
-  }
+  if (r < 0.78 && playBall(c)) return true;
   if (r < 0.87 && !isAloof(c) && pair(c, rand() < 0.65 ? 'pursue' : 'spar', false)) return true;
   if (r < 0.93 && dens.some((d) => !d.owner) && seekBox(c)) return true;
   return false;

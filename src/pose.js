@@ -164,6 +164,31 @@ function poseEyes(m, width, closed, yaw, pitch, squint) {
     );
   }
 }
+// Align the fully extended tongue with the liquid, then let the head
+// rise a few millimetres between laps. Keep the retraction independent.
+const skullScale = V(0.926, 0.937, 0.956);
+const fullLapTip = (() => {
+  const mouth = stretchTongue(null, 0.94);
+  return V(0, 0, 0.014).multiply(mouth.scale).applyQuaternion(mouth.rot).add(mouth.pos).multiply(skullScale);
+})();
+function lowerToDrink(c, hp, headQ, lap, age, dt) {
+  if (c.mode === 'drink') {
+    const puddle = c.drinkTarget === 'puddle';
+    const level = puddle ? waterPuddle.mesh.position.y : milkLiquid.position.y;
+    const tip = fullLapTip.clone().applyQuaternion(headQ).add(hp);
+    const offset = localFoot(c, puddle ? waterPuddle.pos : milk.position).sub(tip);
+    // Stay on the near side of the dish. Follow the shrinking pool of milk.
+    const reach = max(0, hypot(offset.x, offset.z) - (puddle ? 0.05 : 0.042 * milkLiquid.scale.x) / c.size);
+    offset.y = 0;
+    offset.setLength(min(0.047, reach));
+    offset.y = cl((level - c.p.y) / c.size - tip.y + (1 - lap) * 0.003, -0.036, 0.024);
+    c.lapOffset = offset.multiplyScalar(sm(0.15, 0.72, age));
+  } else if (c.lapOffset) {
+    c.lapOffset.multiplyScalar(Math.exp(-12 * dt));
+    if (c.lapOffset.lengthSq() < 1e-9) c.lapOffset = null;
+  }
+  if (c.lapOffset) hp.add(c.lapOffset);
+}
 function pose(c, dt) {
   let { m, mode, phase, turn, flight: j } = c,
     age = t - c.since,
@@ -235,7 +260,7 @@ function pose(c, dt) {
       wash > 0.001
         ? (0.5 + 0.5 * sin(sweepTime)) * (1 - hump((care - 1.78) / 0.74))
         : 0.5 + 0.5 * sin(age * 10.6),
-    bat = mode === 'bat' ? hump(age / 0.33) : 0;
+    bat = mode === 'bat' ? hump(age / c.timer) : 0;
   const burst =
     sm(0.55, 0.78, care) *
     (1 - sm(1.53, 1.71, care) * sm(2.02, 1.81, care)) *
@@ -280,8 +305,13 @@ function pose(c, dt) {
   let bob =
     (0.0039 * frontBeat * (1 - sprint) + sprint * (0.014 * sin(cyc - 0.62) - 0.012 * cos(2 * cyc - 0.37))) *
     stride;
+  // The pelvis drives the extension first. The shoulders finish it as the
+  // forepaws come down, and the back rounds as the hind paws overtake.
+  const runWeight = sprint * stride * (1 - jump);
+  const hindDrive = cos(cyc - 1.74) * runWeight;
+  const foreReach = cos(cyc - 2.21) * runWeight;
   let breath = sin(tm * (sleep || rest || lounge ? 2.14 : 3.68)) * 0.0021 * (1 - 0.91 * rigid),
-    spineRun = cos(cyc - 1.94) * sprint * stride;
+    spineRun = (hindDrive + foreReach) * 0.5;
   let passing = cl(max(abs(c.side), abs(c.lane)) / 0.045);
   let drive = 0.011 * (1 - 0.59 * passing) * stride * sin(cyc + 1.26);
   let rear = V(
@@ -300,7 +330,7 @@ function pose(c, dt) {
       0.024 * stretchArch -
       0.006 * stretchYawn +
       0.019 * push,
-    -0.129 - 0.023 * sit - 0.021 * spineRun - 0.018 * stretchFront + 0.016 * stretchArch,
+    -0.129 - 0.023 * sit - 0.021 * hindDrive - 0.018 * stretchFront + 0.016 * stretchArch,
   );
   let chest = V(
     drive * 0.52,
@@ -319,7 +349,7 @@ function pose(c, dt) {
       0.017 * duel +
       0.039 * recoil -
       0.011 * slap,
-    0.115 - 0.064 * sit + 0.023 * spineRun + 0.004 * eat + 0.014 * stretchFront - 0.036 * stretchArch,
+    0.115 - 0.064 * sit + 0.023 * foreReach + 0.004 * eat + 0.014 * stretchFront - 0.036 * stretchArch,
   );
   rear.y += walkLoad * (0.0046 * pelvisBeat - 0.0039 * frontBeat);
   chest.y += 0.004 * walkLoad;
@@ -387,6 +417,10 @@ function pose(c, dt) {
   rear.z += 0.058 * turnArc * turnArc;
   chest.z -= 0.058 * turnArc * turnArc;
   let lean = atan2(rear.y - chest.y, chest.z - rear.z);
+  // Fold the legs first, then settle the belly. Leave room for the
+  // thicker coats and the extra lowering already used on narrow ledges.
+  const settle = sm(0.43, 0.98, curl);
+  const sink = settle * (0.023 - 0.016 * plump);
   let waist = V().lerpVectors(rear, chest, 0.5);
   waist.y +=
     0.012 +
@@ -407,7 +441,8 @@ function pose(c, dt) {
     [2, 0.115, 0.214, chest],
   ]) {
     mixVec(p, spiral(z, 0, i === 1 ? 0.087 : 0.094), curl);
-    if (c.place?.route) p.y -= 0.012 * curl;
+    p.y -= sink * (i === 2 ? 0.84 : 1) + (c.place?.route ? 0.012 * curl * (1 - settle) : 0);
+    p.y += breath * settle * (i === 2 ? 0.85 : 0.35);
     p.y += i * 0.014 * jerk;
     if (guard && i === 2) {
       p.y += 0.028 * wake;
@@ -447,7 +482,7 @@ function pose(c, dt) {
           0.044 * passing * sideWeight +
           breath * 2.8 +
           0.045 * stretchYawn +
-          curl * 0.08 +
+          curl * 0.08 + settle * 0.056 +
           plump * (i === 1 ? 0.39 : 0.22),
         1 + breath * 2.3 + 0.045 * stretchYawn - 0.06 * curl + plump * (i === 1 ? 0.31 : 0.17),
         1 + 0.075 * spineRun,
@@ -486,6 +521,8 @@ function pose(c, dt) {
   goalYaw = mix(goalYaw, cl(c.turnError, -1.22, 1.22), lead);
   if (mode === 'peek') goalYaw = 0.1 * sin(age * 4);
   if (action || D) goalYaw = action?.gaze ?? 0;
+  if (mode === 'visitorWalk' || mode === 'inspect' || mode === 'punch')
+    goalYaw = cl(ang(yaw(c.p, visitor.position) - c.dir), -0.72, 0.72);
   goalYaw = mix(goalYaw, 0.12 + 0.29 * sm(1.35, 2.63, age) * sm(4.7, 3.5, age), tailShow);
   if (pw) goalYaw = mix(goalYaw, pw.yaw, pw.weight);
   if (gx.yawWeight > 0.001) goalYaw = mix(goalYaw, gx.yaw, gx.yawWeight);
@@ -506,7 +543,7 @@ function pose(c, dt) {
     goalYaw * (1 - cl(curl + aim + duel + stretch + wash + scratch + groom + receive + eat * 0.75 + gx.flehmen * 0.85)),
     8 + 10 * lead + gx.yawRate,
   );
-  const lap = drink > 0.02 ? 0.5 + 0.5 * sin(age * 16.5) : 0;
+  const lap = mode === 'drink' ? sm(0.46, 0.76, age) * (0.5 + 0.5 * sin(age * lapRate)) : 0;
   let goalPitch =
     (action?.pitch ??
       (gaze ? -min(0.44, elev * 0.58 + 0.056 * sin(tm * 2))
@@ -523,6 +560,9 @@ function pose(c, dt) {
     0.28 * aim +
     0.16 * duel -
     0.45 * recoil;
+  if (mode === 'visitorWalk') goalPitch = 0.12 + 0.36 * sm(1.4, 0.34, range(c.p, visitor.position));
+  if (mode === 'inspect' || mode === 'punch') goalPitch += 0.45 - 0.12 * raise;
+  if (mode === 'napCircle') goalPitch += 0.12 * sm(1.25, 0.1, abs(c.napTurnEnd - c.dir));
   if (pw) goalPitch = mix(goalPitch, pw.pitch, pw.weight);
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
   if (lt) goalPitch = mix(goalPitch, lt.headPitch, lt.headWeight);
@@ -623,7 +663,7 @@ function pose(c, dt) {
     look *= 1 - jump;
   }
   mixVec(hp, spiral(0.225, 0.035, 0.084), curl);
-  if (c.place?.route) hp.y -= 0.006 * curl;
+  hp.y -= 0.005 * settle - 0.45 * breath * settle;
   hp.y += 0.067 * curl * wake + 0.052 * jerk;
   hp.z += 0.031 * jerk;
   if (guard) {
@@ -668,8 +708,9 @@ function pose(c, dt) {
     hp.y += 0.024 * claws.weight + 0.012 * claws.startle;
   }
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
+  lowerToDrink(c, hp, headQ, lap, age, dt);
   c.head.copy(hp);
-  m[39].compose(hp, headQ, V(0.926, 0.937, 0.956));
+  m[39].compose(hp, headQ, skullScale);
   let neckMid = V().lerpVectors(chest, hp, 0.516);
   neckMid.y += 0.01;
   // A second cervical influence follows the back of the skull during head turns.
@@ -795,8 +836,12 @@ function pose(c, dt) {
       (front ? 0.026 : 0.053) * land;
     foot.z += front ? 0.037 * eat + 0.011 * duel - 0.021 * recoil : 0;
     if (front) {
-      foot.z += 0.098 * bat * (hit > 0);
-      foot.y += 0.039 * bat * (hit > 0);
+      if (bat && hit > 0) {
+        // Extend to the near surface, then retract as the toy rolls away.
+        const q = c.batTarget;
+        foot.lerp(V(q.x + s * 0.019, 0.032, cl(q.z - 0.042 / c.size, 0.079, 0.287)), bat);
+        foot.y += 0.024 * sin(PI * bat);
+      }
       if (striking) strikingPaw(c, action, foot);
       foot.x += s * 0.013 * scratch;
       foot.z += 0.011 * scratch;
@@ -956,8 +1001,8 @@ function pose(c, dt) {
       mid.lerp(jumpLeg.mid, jump);
       ankle.lerp(jumpLeg.ankle, jump);
     }
-    ankle.lerp(spiral(front ? 0.102 : -0.135, s * 0.046, 0.04), curl);
-    mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079), curl);
+    ankle.lerp(spiral(front ? 0.102 : -0.135, s * 0.046, 0.04 - 0.011 * settle), curl);
+    mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079 - 0.026 * settle), curl);
     if (guard && front && s === 1) bedPaw(c, guard, mid, ankle, toe, pawQ);
     if (twitch && front && s === 1 && !rest) {
       toe.y += 0.015 * twitch;

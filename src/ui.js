@@ -28,6 +28,8 @@ function doAction(id, point) {
   const route = id === 'tower' ? platforms : id === 'wallSteps' ? wallSteps : null;
   pause(false);
   latest = t;
+  // A delayed invitation must not take over a newer command.
+  waitingToy = null;
   if (id === 'ball' || id === 'mouse') {
     dropBallFromSky(id === 'mouse');
     status();
@@ -135,7 +137,6 @@ function doAction(id, point) {
       camAngle = windowSubject() === 'rain' ? 0.78 : 0.32;
       elev = windowSubject() === 'rain' ? 0.25 : 0.05;
     }
-    if (id === 'punch') investigate(c);
     if (id === 'plush') offerPlush(c, point);
     if (id === 'wand' || id === 'flick') {
       focusMode(true);
@@ -149,9 +150,6 @@ function doAction(id, point) {
     }
     if (id === 'jump' && !jumpUp(c)) notify('高い場所は使用中です');
     if (id === 'bed' && !visitBed(c)) notify('ベッドは使用中です');
-    if (id === 'ball' || id === 'mouse') playBall(c, id === 'mouse');
-    if (id === 'feed') snack(c);
-    if (id === 'milk') serveMilk(c);
     if (id === 'drinkPuddle') {
       if (!drinkPuddle(c)) notify('こぼれた水はもうありません');
     }

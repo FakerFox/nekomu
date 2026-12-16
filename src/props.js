@@ -676,7 +676,7 @@ function stepProps(dt) {
     waterPuddle.mesh.scale.setScalar(size);
     const drinkers = cats.filter((c) => c.mode === 'drink' && c.drinkTarget === 'puddle');
     if (drinkers.length) {
-      const pulse = (t * 2.1) % 1;
+      const pulse = ripplePhase(drinkers);
       waterPuddle.ripple.scale.setScalar(1 + 5.5 * pulse);
       waterPuddle.ripple.material.opacity = 0.55 * (1 - pulse);
     } else {

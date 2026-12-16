@@ -362,7 +362,11 @@ function act(c, mode, seconds = 0) {
     c.speed = 0;
   }
   if (mode === 'tease') c.sparPaw = choosePaw(c, 0);
-  if (mode === 'bat') c.batPaw = choosePaw(c, localFoot(c, ball.position).x);
+  if (mode === 'bat') {
+    c.batTarget = localFoot(c, ball.position);
+    c.batPaw = choosePaw(c, c.batTarget.x);
+    c.batted = false;
+  }
   if (c.feather && mode !== 'wand' && mode !== 'flick') endWand(c);
   if (c.petHand && mode !== 'pet') endHand(c);
   if (c.plush && !['plushSearch', 'plushPick', 'carry', 'meet', 'tug', 'plushRecoil', 'plushNap'].includes(mode)) releasePlush(c);
@@ -483,6 +487,7 @@ function addCat(entering) {
   c.lastDir = null;
   c.leaveEarly = false;
   c.backstep = 0;
+  c.lapOffset = null;
   c.planted = [];
   c.place = c.flight = c.partner = c.queue = c.reserved = null;
   c.speed = c.actual = c.curl = c.sit = c.stretch = c.drinkPose = c.bonkPose = 0;
@@ -697,9 +702,9 @@ function next(c) {
   else if (v < 0.112) jumpUp(c);
   else if (v < 0.24) beam(c);
   else if (v < 0.285 && dens.filter((d) => d.owner).length < 2 && seekBox(c)) return;
-  else if (v < 0.317 && !curious) investigate(c);
+  else if (v < 0.317 && !curious && investigate(c)) return;
   else if (v < 0.422 && !isAloof(c) && pair(c, rand() < 0.44 ? 'pursue' : rand() < 0.48 ? 'spar' : 'groom', false)) return;
-  else if (v < 0.49 && ballOwner === null && c.p.distanceTo(ball.position) < 1.8) playBall(c, rand() < 0.42);
+  else if (v < 0.49 && c.p.distanceTo(ball.position) < 1.8 && playBall(c)) return;
   else if (v < 0.52 && seekLitter(c)) return;
   else if (v < 0.57 && seekScent(c)) return;
   else if (v < 0.61 && seekRub(c)) return;
@@ -831,36 +836,12 @@ function meetingSpots(c, o, style) {
   }
   return null;
 }
-function playBall(c, prey = false) {
-  mouseMode = prey;
-  mouseToy.visible = prey;
-  ball.visible = !prey;
-  ballSkyDrop = false;
-  if (ballOwner && ballOwner !== c) {
-    let o = ballOwner;
-    if (!o.flight) act(o, 'wait', 0.58);
-  }
+// A new chaser inherits the toy's identity, position and momentum.
+function playBall(c) {
+  if (ballOwner || ballSkyDrop) return false;
   ballOwner = c;
   shots = 2;
-  let q = choose(c, 1.44, overview ? c.dir + rn(-0.56, 0.56) : camAngle + (rand() > 0.5 ? 1.5 : -1.5)),
-    a = yaw(c.p, q);
-  ball.position.copy(ahead(c.p, a, 0.339));
-  ball.position.y = 0.125;
-  vel.set(sin(a) * 0.94, 0.34, cos(a) * 0.94);
-  go(c, q, 'chase');
-  if (prey) {
-    scamper = t + 0.77;
-    mouseDir = a;
-    ball.position.y = 0.03;
-    vel.set(0, 0, 0);
-  }
-}
-function claimSkyBall(prey) {
-  const c = chooseToySeeker(ball.position);
-  if (!c) return false;
-  ballOwner = c;
-  shots = 2;
-  if (prey) {
+  if (mouseMode) {
     let q = choose(c, 1.25, yaw(c.p, ball.position) + rn(-0.55, 0.55));
     mouseDir = yaw(ball.position, q);
     scamper = t + 0.85;
@@ -869,13 +850,14 @@ function claimSkyBall(prey) {
   return true;
 }
 function dropBallFromSky(prey = false) {
+  inviteToToy(ball);
   mouseMode = prey;
   mouseToy.visible = prey;
   ball.visible = !prey;
   if (ballOwner) {
     const o = ballOwner;
     ballOwner = null;
-    if (!o.flight && ['chase', 'stalk', 'bat'].includes(o.mode)) act(o, 'wait', 0.58);
+    if (!o.flight && ['chase', 'stalk', 'bat'].includes(o.mode)) act(o, 'wait', 1.65);
   }
   const spot = pickSkyDropSpot(0.55);
   ball.position.set(spot.x, rn(2.35, 2.75), spot.z);
@@ -1159,6 +1141,17 @@ function attractWaterDrinker(droppedBy) {
   drinkPuddle(candidates[0]);
   return true;
 }
+// One clock for tongue extension and the wave that follows contact.
+const lapRate = 16.5;
+function ripplePhase(drinkers) {
+  let phase = 1;
+  for (const c of drinkers) {
+    const cycles = ((t - c.since) * lapRate - PI / 2) / TAU;
+    // The first two peaks are spent lowering the head.
+    if (cycles >= 2) phase = min(phase, fract(cycles));
+  }
+  return phase;
+}
 function stepDrink(dt) {
   if (milk.visible) {
     if (milkDrop.active) {
@@ -1187,7 +1180,7 @@ function stepDrink(dt) {
         milkLeft = max(0, milkLeft - rate * dt);
         milkLiquid.position.y = mix(0.012, 0.023, cl(milkLeft));
         milkLiquid.scale.setScalar(0.35 + 0.65 * sqrt(cl(milkLeft)));
-        const pulse = (t * 2.4) % 1;
+        const pulse = ripplePhase(drinkers);
         milkRipple.position.y = milkLiquid.position.y + 0.0015;
         milkRipple.scale.setScalar((0.7 + 2.6 * pulse) * (0.35 + 0.65 * sqrt(cl(milkLeft))));
         milkRipple.material.opacity = 0.65 * (1 - pulse);
@@ -1219,20 +1212,15 @@ function stepDrink(dt) {
     }
   }
 }
-function bounce() {
-  let c = ballOwner;
-  if (!c) return;
+function batBall(c) {
+  c.batted = true;
+  if (c !== ballOwner || range(c.p, ball.position) > 0.34 * c.size) return;
   let q = choose(c, 1.15, c.dir + rn(-0.9, 0.9)),
     a = yaw(c.p, q);
   if (mouseMode) {
     mouseDir = a;
     scamper = t + 0.85;
   } else vel.set(sin(a) * 1.68, 0.41, cos(a) * 1.68);
-  if (shots-- > 0) go(c, q, 'chase');
-  else {
-    ballOwner = null;
-    act(c, 'wait', 1.6);
-  }
 }
 function throwStep(dt) {
   if (mouseMode) {
@@ -1254,10 +1242,7 @@ function throwStep(dt) {
         if (ballSkyDrop) {
           ballSkyDrop = false;
           alertCatsToDrop(ball.position);
-          if (!claimSkyBall(true)) {
-            mouseDir = rn(-PI, PI);
-            scamper = t + 0.72;
-          }
+          scamper = t + 0.72;
         }
       }
       mouseToy.position.copy(ball.position);
@@ -1293,7 +1278,6 @@ function throwStep(dt) {
       if (ballSkyDrop) {
         ballSkyDrop = false;
         alertCatsToDrop(ball.position);
-        claimSkyBall(false);
       }
     }
     let q = within(p.clone());
@@ -1346,9 +1330,15 @@ function tick(c, dt) {
   } else if (m === 'napCircle') {
     // Keep the remaining angle unwrapped, but only steer a few steps ahead.
     const left = c.napTurnEnd - c.dir;
-    const lead = 0.24 + 0.18 * sm(0.2, 1.6, abs(left));
+    const lead = (0.17 + 0.25 * sm(0.12, 1.6, abs(left))) * (0.56 + 0.44 * sm(0, 0.38, age));
     c.heading = c.dir + cl(left, -lead, lead);
-    if ((abs(left) < 0.02 && !c.ground?.some((g) => g.air)) || age > c.timer) curlUpForNap(c, c.napPlan);
+    // Settle on all four feet before lowering the hips. A new arrival
+    // can cut the circle short instead of pushing a sleeper aside.
+    const crowded = c.napRadius && !clear(ahead(p, c.dir, 0.085 * c.size), 0.29 * c.size, c);
+    if (crowded) c.napTurnEnd = c.heading = c.dir;
+    if (abs(left) >= 0.02 || c.ground?.some((g) => g.air)) c.napPlantedAt = null;
+    else c.napPlantedAt ??= t;
+    if ((c.napPlantedAt !== null && t - c.napPlantedAt >= 0.18) || age > c.timer) curlUpForNap(c, c.napPlan);
   } else if (m === 'inspect') {
     c.heading = yaw(c.p, visitor.position);
     if (abs(ang(c.heading - c.dir)) < 0.044 && c.curl < 0.08 && c.sit < 0.08 && c.stretch < 0.08)
@@ -1537,7 +1527,9 @@ function tick(c, dt) {
       } else relax(c);
     } else {
       let pace =
-        m === 'walk' || m === 'carry' || m === 'plushSearch'
+        m === 'visitorWalk'
+          ? mix(0.31, 0.79, sm(0.07, 0.6, dist)) * c.nature
+          : m === 'walk' || m === 'carry' || m === 'plushSearch'
           ? 0.466 * c.nature * (c.creep ? 0.42 : c.prowl ? 0.64 : 1)
           : m === 'bedwalk'
             ? 0.52
@@ -1571,8 +1563,17 @@ function tick(c, dt) {
     if (age > c.timer && abs(ang(c.dir - c.heading)) < 0.21) {
       let q = ahead(ball.position, c.heading, -0.209 * c.size);
       q.y = 0;
-      if (range(p, q) < 0.215) act(c, 'bat', 0.33);
+      if (range(p, ball.position) <= 0.326 * c.size) act(c, 'bat', 0.33);
       else launch(c, within(q), 'pounce');
+    }
+  } else if (m === 'bat') {
+    if (!c.batted && age >= c.timer * 0.5) batBall(c);
+    if (age >= c.timer) {
+      if (c === ballOwner && shots-- > 0) go(c, ball.position, 'chase');
+      else {
+        if (c === ballOwner) ballOwner = null;
+        act(c, 'wait', 1.6);
+      }
     }
   } else if (age > c.timer) {
     if (o && guardsRest(c)) {
@@ -1609,7 +1610,6 @@ function tick(c, dt) {
       c.backstep = 0;
       act(c, 'wait', 1.46);
     } else if (m === 'windowWatch' && c.windowKind === 'rain') go(c, V(-0.95, 0, -1.48));
-    else if (m === 'bat') bounce();
     else if (m === 'eat') {
       if (foodLeft <= 0.02 || !cats.some((k) => k !== c && k.mode === 'eat')) finishFood();
       else act(c, 'wash', 3.28);
@@ -1695,6 +1695,7 @@ function update(dt) {
   t += dt;
   throwStep(dt);
   toyStep(dt);
+  seekWaitingToy();
   if (mark.visible) {
     mark.material.opacity = cl(1 - (t - markTime) / 1.07);
     mark.scale.setScalar(1 + t - markTime);

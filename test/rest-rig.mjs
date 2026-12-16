@@ -1,16 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { bundle } from '../scripts/bundle.mjs';
-import { checkRoom, checkCrowdedPair, checkCrowdFlow } from './room.mjs';
+import { checkRoom, checkCrowdedPair, checkCrowdFlow, checkFullRoom } from './room.mjs';
 import { checkStepJumps } from './jump-steps.mjs';
 import { checkDescent, checkProfiles } from './cats.mjs';
 import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
 import { checkSocialAffinity } from './social.mjs';
-import { checkPlush, checkPlushNap, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
+import { checkPlush, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
 import { checkSleep, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
 import { checkClaws } from './claws.mjs';
+import { checkToyContact, checkLapping, checkSupport, checkTugFit } from './contact.mjs';
 
 // Exercise the real geometry in a separate browser page without exposing the
 // private rig, clock or these test functions in the downloadable simulator.
@@ -18,6 +19,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkStartup);
   await runScenario(browser, checkCrowdedPair);
   await runScenario(browser, checkCrowdFlow);
+  await runScenario(browser, checkFullRoom);
   await runScenario(browser, checkRest);
   await runScenario(browser, checkSleep);
   await runScenario(browser, checkSleepingPoses);
@@ -26,8 +28,13 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkClaws);
   await runScenario(browser, checkPlush);
   await runScenario(browser, checkPlushNap);
+  await runScenario(browser, checkSnugHug);
   await runScenario(browser, checkFavoriteSearch);
   await runScenario(browser, checkSkyDrops);
+  await runScenario(browser, checkToyContact);
+  await runScenario(browser, checkLapping);
+  await runScenario(browser, checkSupport);
+  await runScenario(browser, checkTugFit);
   await runScenario(browser, checkStepJumps);
   await runScenario(browser, checkDescent);
   await runScenario(browser, checkProfiles);

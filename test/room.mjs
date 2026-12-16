@@ -86,6 +86,41 @@ export function checkCrowdFlow() {
   check(cats[0].den !== dens[0], 'picked a carton with a blocked entrance');
 }
 
+// Use the actual flap and the live room, including the cats that have
+// already settled down by the time the last one comes in.
+export function checkFullRoom() {
+  seed = 123;
+  paused = false;
+  count(MAX_CATS);
+  const streak = new Map();
+  let full = 0;
+  for (let frame = 0; frame < 170 * 30; frame++) {
+    update(1 / 60);
+    update(1 / 60);
+    for (const c of cats) {
+      pose(c, 1 / 30);
+      if (frame % 15 === 0 && !c.m.every((m) => m.elements.every(Number.isFinite)))
+        throw Error('invalid pose in full room ' + c.name);
+    }
+    posePlush();
+    if (cats.length !== MAX_CATS || passenger) continue;
+    const floorCats = cats.filter((c) => !c.place && !c.flight && !c.den && c.p.y < 0.02);
+    for (const [i, c] of floorCats.entries()) {
+      for (let j = 0; j < i; j++) {
+        const o = floorCats[j];
+        if (c.partner === o || c.p.distanceToSquared(o.p) >= 0.01) continue;
+        const key = c.id * MAX_CATS + o.id;
+        const prev = streak.get(key);
+        const start = prev?.end === frame - 1 ? prev.start : frame;
+        if (frame - start >= 3) throw Error('overlapping bodies ' + c.name + '/' + o.name + ' at ' + t);
+        streak.set(key, { start, end: frame });
+      }
+    }
+    if (++full === 30 * 30) return;
+  }
+  throw Error('room never filled: ' + cats.length);
+}
+
 export function checkRoom() {
   seed = 7;
   const check = (value, message) => {

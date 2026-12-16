@@ -32,6 +32,7 @@ function startFloorNap(c, plan = {}) {
   }
   if (!plan.manual && !c.napRadius) return curlUpForNap(c, plan);
   c.napPlan = plan;
+  c.napPlantedAt = null;
   c.napTurnEnd = c.dir + side * TAU * rn(1.02, 1.17);
   c.heading = c.dir;
   c.speed = 0;
@@ -209,13 +210,13 @@ function restFrame(c, age, dt, wake, rim) {
     return (c[k] = damp(c[k] || 0, attention * direction * amp, near ? 29 : 12, dt));
   });
   const closed = sm(0.38, 0.9, down) * (1 - 0.89 * max(lift, glance * 0.76));
+  const hug = hugging ? (c.hugFrame = plushHugFrame(c, age, down, side)) : null;
   return {
     angle,
     onRim: !!rim,
     kick: rim ? rim.kick * rim.weight : 0,
     asleep,
-    hugging,
-    squeeze: hugging ? plushSqueeze(age) : 0,
+    hug,
     side,
     down,
     body,
@@ -251,6 +252,11 @@ function reclineSpine(r, i, p) {
   p.x = mix(p.x, side * move, sink);
   p.y = mix(p.y, floor + breath + (i === 2 ? 0.009 * r.lift : 0), sink);
   p.z += (i - 1) * flank * (-0.006 - 0.012 * back + 0.006 * reach) - 0.022 * sm(0, 0.54, down) * (1 - flank);
+  if (r.hug) {
+    const curl = flank * (0.6 * r.hug.snug + 0.4 * r.hug.squeeze);
+    p.x += side * [0.021, -0.009, 0.016][i] * curl;
+    p.z -= (i - 1) * 0.013 * curl;
+  }
   r.centers[i] = p;
 }
 
@@ -272,10 +278,16 @@ function restHead(r, chest, hp, q) {
   const yaw = side * (0.3 + 0.21 * neck - 0.24 * reach + 0.66 * r.wake) + 0.54 * look;
   const roll = side * (1.06 - 0.66 * lift + 1.02 * neck + 0.39 * reach);
   q.slerp(rot(-0.12 - 0.58 * neck - 0.21 * reach - 0.03 * lift - 0.24 * r.wake, yaw, roll), settle);
-  if (r.hugging) {
-    hp.x += side * (0.014 + 0.004 * r.squeeze) * settle;
-    hp.y += (0.012 - 0.004 * r.squeeze) * settle;
-    q.slerp(rot(0.16, 0.56 * side, 1.12 * side), settle);
+  if (r.hug) {
+    const { snug, squeeze, bite, edge } = r.hug;
+    hp.x += side * (0.013 + 0.012 * snug + 0.005 * squeeze) * settle;
+    hp.y += (0.021 - 0.006 * squeeze) * settle;
+    hp.z -= 0.009 * snug;
+    q.slerp(rot(0.15 + 0.12 * squeeze, side * (0.57 + 0.23 * snug + 0.23 * bite), 1.08 * side), settle);
+    if (bite) {
+      const lip = V(0, -0.032, 0.069).multiply(skullScale).applyQuaternion(q);
+      hp.lerp(edge.clone().sub(lip), bite);
+    }
   }
 }
 function restNeck(r, dir, q) {
@@ -363,7 +375,7 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twit
       0.019 + 0.004 * across,
     );
     pawQ.slerp(rot(0.08 + 2.83 * wrist, -s * (0.15 + 0.19 * wrist)), crouch);
-    if (r.hugging) hugPlush(r, upper, mid, ankle, toe, pawQ, inverse);
+    if (r.hug) hugPlush(r, upper, mid, ankle, toe, pawQ, inverse);
     if (upper && swat) {
       mid.lerp(V(s * 0.046, 0.144, 0.065).applyMatrix4(inverse), swat);
       ankle.lerp(V(s * 0.139, 0.152, 0.113).applyMatrix4(inverse), swat);
@@ -379,9 +391,10 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twit
     // kick in phase with the forepaws or mirror each other about the spine.
     const open = upper ? hips : 0.58 * hips;
     const extension = upper ? 0.88 * reach + 0.92 * r.kick : (r.asleep ? 0.68 : 0.14) * reach + 0.54 * twist;
+    const gather = r.hug ? 0.035 * r.hug.snug + 0.014 * r.hug.squeeze : 0;
     const knee = 0.059 + 0.014 * open + 0.018 * extension;
     const hock = upper ? 0.124 - 0.016 * open : 0.152 - 0.035 * open;
-    const heelZ = upper ? 0.007 + 0.042 * open : -0.014 + 0.047 * open;
+    const heelZ = (upper ? 0.007 + 0.042 * open : -0.014 + 0.047 * open) + gather;
     const out = upper ? -0.016 + 0.081 * open : 0.046 + 0.047 * open;
     settle(mid, V(s * 0.069, 0.047, -0.066), 0.056 + 0.026 * open, knee, 0.066 - 0.038 * extension, 0.024);
     settle(

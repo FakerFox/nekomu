@@ -471,8 +471,19 @@ for (let i = 0; i < 43; i++) {
 const foodAO = ao(food, 0, 0, 0.243, 0.243, 0.56);
 food.visible = false;
 const milk = group();
-cyl(milk, 0xf2ece1, 0, 0.011, 0, 0.088, 0.072, 0.022);
-cyl(milk, 0x8db4c4, 0, 0.022, 0, 0.09, 0.088, 0.005);
+// An open ceramic saucer. A capped cylinder would cover both the milk
+// and the tongue as the liquid recedes. Match the inner wall to its radius.
+const saucerProfile = [
+  new T.Vector2(0, 0.001), new T.Vector2(0.071, 0.001), new T.Vector2(0.087, 0.021),
+  new T.Vector2(0.086, 0.024), new T.Vector2(0.078, 0.024),
+];
+for (let i = 10; i >= 0; i--) {
+  const u = i / 10;
+  saucerProfile.push(new T.Vector2(0.074 * (0.35 + 0.65 * u), 0.0118 + 0.011 * u * u));
+}
+saucerProfile.push(new T.Vector2(0, 0.0118));
+mesh(milk, new T.LatheGeometry(saucerProfile, 64), 0xf2ece1, 0, 0, 0);
+mesh(milk, new T.TorusGeometry(0.085, 0.004, 10, 64), 0x8db4c4, 0, 0.023, 0).rotation.x = PI / 2;
 const milkLiquid = mesh(
   milk,
   new T.CircleGeometry(0.074, 32),

@@ -145,7 +145,7 @@ function socialLabel(c) {
 }
 
 function socialCanAct(c) {
-  if (!c || c.thunder || !autonomousAllowed(c)) return false;
+  if (!c || c.thunder || c.plush || !autonomousAllowed(c)) return false;
   if (c.exit || c === passenger || c.id >= residents()) return false;
   if (c.flight || c.place || c.reserved || c.den || c.partner || c.feather) return false;
   if (c === curious || c === ballOwner || c === foodOwner) return false;

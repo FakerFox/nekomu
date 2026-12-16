@@ -357,18 +357,20 @@ const glintMap = texture(96, (ctx) => {
   }
   ctx.fill();
 });
+function magicGlints(parent, count) {
+  const glints = group(parent);
+  for (let i = 0; i < count; i++) {
+    const material = new T.SpriteMaterial({
+      map: glintMap, color: [0xffcf61, 0xfff4ad, 0x90fff3][i % 3],
+      blending: i % 3 ? T.NormalBlending : T.AdditiveBlending, depthWrite: false,
+    });
+    glints.add(new T.Sprite(material));
+  }
+  return glints;
+}
 function restoreMagic(p, age) {
   if (age >= 4.2) return resetProps(p);
-  if (!p.magic) {
-    p.magic = group(p.world);
-    for (let i = 0; i < 24; i++) {
-      const material = new T.SpriteMaterial({
-        map: glintMap, color: [0xffcf61, 0xfff4ad, 0x90fff3][i % 3],
-        blending: i % 3 ? T.NormalBlending : T.AdditiveBlending, depthWrite: false,
-      });
-      p.magic.add(new T.Sprite(material));
-    }
-  }
+  p.magic ||= magicGlints(p.world, 24);
   p.magic.visible = true;
   const lift = sm(0.46, 2.95, age);
   const form = sm(2.42, 3.52, age);

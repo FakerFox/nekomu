@@ -45,6 +45,7 @@ const NEED_PROFILES = {
 // Negative values satisfy a need while in that mode; positive values add fatigue.
 const NEED_RELIEF = {
   nap: { sleep: -0.045 },
+  plushNap: { sleep: -0.045, affection: -0.025 },
   highNap: { sleep: -0.050, perch: -0.045 },
   boxsleep: { sleep: -0.048, perch: -0.055 },
   loaf: { sleep: -0.022, perch: -0.006 },
@@ -67,6 +68,8 @@ const NEED_RELIEF = {
   flee: { play: -0.070, sleep: 0.005 },
   wand: { play: -0.090 },
   flick: { play: -0.11 },
+  carry: { play: -0.06 },
+  tug: { play: -0.12 },
   sprint: { play: -0.045, sleep: 0.005 },
   tease: { play: -0.075, curiosity: -0.04 },
   sniff: { curiosity: -0.10 },

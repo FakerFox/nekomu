@@ -16,6 +16,8 @@ const walkingModes = new Set([
   'cutwalk',
   'sprint',
   'chase',
+  'carry',
+  'plushSearch',
   'snack',
   'flee',
   'pursue',
@@ -29,6 +31,11 @@ function resetSlip(c) {
   c.passKey = -1;
   c.passSign = 0;
   c.lastPass = -2;
+}
+function closeContact(a, b) {
+  // A plush spans the gap between two muzzles. Keep the usual collision
+  // avoidance on the approach, even when one cat has to pass the other.
+  return a.partner === b && !(a.mode === 'meet' && a.social === 'plush') && !guardsRest(a) && !guardsRest(b);
 }
 function planRoutes() {
   // Take one snapshot before any cat moves. All predictions use that same instant.
@@ -52,7 +59,7 @@ function planRoutes() {
     for (let k = 0; k < i; k++) {
       let b = cats[k];
       if (b.flight || b.place || tucked(b) || !(a.travelling || b.travelling)) continue;
-      if (b === a.partner && !guardsRest(a) && !guardsRest(b)) continue;
+      if (closeContact(a, b)) continue;
       let x = b.rx - a.rx,
         z = b.rz - a.rz;
       if (x * x + z * z > 3.31) continue;
@@ -314,7 +321,7 @@ function separate(dt) {
       for (let k = 0; k < i; k++) {
         let a = cats[i],
           b = cats[k];
-        if (a === b.partner && !guardsRest(a) && !guardsRest(b)) continue;
+        if (closeContact(a, b)) continue;
         if (a.place || b.place || abs(a.p.y - b.p.y) > 0.145 || range(a.p, b.p) > 0.709)
           continue;
         let x = a.p.x - b.p.x,
@@ -381,7 +388,7 @@ function separate(dt) {
       }
 }
 function mobility(c) {
-  if (c === passenger || c.flight || tucked(c) || c === curious || guardsRest(c)) return 0;
+  if (c === passenger || c.flight || tucked(c) || c === curious || guardsRest(c) || c.mode === 'plushPick' || c.mode === 'tug') return 0;
   if (c.exit) return 0.02 + 0.03 * max(0, c.exit.position);
   return c.partner ? 0.1 : c.travelling ? 1 : 0.025;
 }

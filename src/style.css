@@ -857,6 +857,18 @@ aside {
 }
 .options button:hover { background: #ebc199 }
 .options button[aria-pressed='true'] { background: #914623; color: white }
+.toys { width: min(314px, 95vw) }
+.toys small + strong { margin-top: 16px }
+#extras .toys [data-plush] svg { width: 31px; height: 31px; stroke: #653d2a }
+.toys .favorite { position: relative }
+.toys .favorite::after {
+  content: '♥';
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  font-size: 15px;
+  color: #c34c52;
+}
 #activity { display: grid; grid-template-columns: repeat(3, 1fr) }
 #activity button { padding-inline: 8px }
 .sky { width: min(352px, 95vw) }
@@ -897,6 +909,10 @@ aside {
   #extras, .glass.notesLink { bottom: 65px }
   #extras summary { padding-block: 4px }
   #extras .options { max-height: calc(100dvh - 108px) }
+  .toys { padding-block: 10px }
+  .toys button { padding-block: 6px }
+  .toys small { margin-top: 5px }
+  .toys small + strong { margin-top: 8px }
   #toast { bottom: 122px }
 }
 @media (max-height:500px) and (max-width:670px) {

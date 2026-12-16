@@ -89,6 +89,7 @@ let labels = {
   tail: 'しっぽをゆらゆら',
   wand: '羽根を目で追う',
   flick: '羽根にくぎづけ',
+  plushDrop: 'ぽとん。もういいかな？',
   stretch: 'ぐーんと伸び',
   sprint: '全力疾走',
   manual: 'おさんぽ中',
@@ -262,6 +263,7 @@ function act(c, mode, seconds = 0) {
   if (mode === 'bat') c.batPaw = choosePaw(c, localFoot(c, ball.position).x);
   if (c.feather && mode !== 'wand' && mode !== 'flick') endWand(c);
   if (c.petHand && mode !== 'pet') endHand(c);
+  if (c.plush && !['plushSearch', 'plushPick', 'carry', 'meet', 'tug', 'plushRecoil', 'plushNap'].includes(mode)) releasePlush(c);
   if (
     mode === 'listen' ||
     mode === 'roll' ||
@@ -323,6 +325,7 @@ function free(c) {
   );
 }
 function disconnect(c) {
+  if (c.plush || c.mode === 'tug' || (c.mode === 'meet' && c.social === 'plush')) act(c, 'wait', 0.6);
   c.thunder = null;
   c.creep = false;
   c.prowl = false;
@@ -573,7 +576,7 @@ function next(c) {
     drop(c);
     return;
   }
-  if (climateNext(c) || tryQuietNap(c)) return;
+  if (climateNext(c) || seekFavorite(c) || tryQuietNap(c)) return;
   if (waterPuddle.active && waterPuddle.amount > 0.1 && !c.place && rand() < 0.35 && drinkPuddle(c)) return;
   if (chooseNeedAction(c, false)) return;
   if (rand() < (c.habit.linger ? 0.46 : 0.078)) {
@@ -612,7 +615,7 @@ function settleDown(c, settled = false) {
   else act(c, 'nap');
 }
 function relax(c) {
-  if (climateRelax(c) || tryQuietNap(c)) return;
+  if (climateRelax(c) || seekFavorite(c) || tryQuietNap(c)) return;
   if (chooseNeedAction(c, true)) return;
   if (rand() < c.habit.rest) return settleDown(c);
   let a = rand();
@@ -996,7 +999,9 @@ function tick(c, dt) {
     interfereTick(c, dt);
     return;
   }
-  if (m === 'napCircle') {
+  if (m === 'plushPick' || m === 'tug' || m === 'plushRecoil') {
+    plushTick(c, age);
+  } else if (m === 'napCircle') {
     // Keep the remaining angle unwrapped, but only steer a few steps ahead.
     const left = c.napTurnEnd - c.dir;
     const lead = 0.24 + 0.18 * sm(0.2, 1.6, abs(left));
@@ -1037,6 +1042,8 @@ function tick(c, dt) {
   } else if (
     [
       'walk',
+      'carry',
+      'plushSearch',
       'call',
       'snack',
       'drinkwalk',
@@ -1070,7 +1077,7 @@ function tick(c, dt) {
           ? 0.818 * c.size
           : m === 'pursue'
             ? 0.54
-            : m === 'meet' || m === 'boxwalk' || m === 'litterwalk' || m === 'windowWalk'
+            : m === 'meet' || m === 'plushSearch' || m === 'boxwalk' || m === 'litterwalk' || m === 'windowWalk'
               ? 0
               : 0.025;
     almost = dist <= stop + (stop === 0 ? 0.014 : 0.023);
@@ -1123,14 +1130,25 @@ function tick(c, dt) {
         abs(ang(c.heading - c.dir)) < 0.22 &&
         abs(ang(yaw(o.p, p) - o.dir)) < 0.22
       ) {
-        let duration = c.social === 'spar' ? 4.28 : 4.44;
-        for (let k of [c, o]) act(k, k.social === 'spar' ? 'spar' : k.lead ? 'groom' : 'groomed', duration);
+        if (c.social === 'plush') {
+          for (const k of [c, o]) act(k, 'tug', 3.45);
+        } else {
+          let duration = c.social === 'spar' ? 4.28 : 4.44;
+          for (let k of [c, o]) act(k, k.social === 'spar' ? 'spar' : k.lead ? 'groom' : 'groomed', duration);
+        }
       } else if (!almost) {
-        want = min(0.78, dist * 6);
+        want = min(c.plush ? 0.46 : 0.78, dist * 6);
         drive = true;
       }
     } else if (almost && m !== 'pursue') {
-      if (m === 'snack') {
+      if (m === 'plushSearch') {
+        c.speed = 0;
+        c.heading = yaw(c.p, c.plush.root.position);
+        act(c, 'plushPick');
+      } else if (m === 'carry') {
+        if (c.plush === c.favoritePlush && c.plush.sleepAfterCarry) napWithPlush(c);
+        else act(c, 'plushDrop', 1.55);
+      } else if (m === 'snack') {
         if (abs(ang(c.heading - c.dir)) < 0.23) act(c, 'eat', 4.4);
       } else if (m === 'drinkwalk') {
         const hasWater =
@@ -1172,7 +1190,7 @@ function tick(c, dt) {
       } else relax(c);
     } else {
       let pace =
-        m === 'walk'
+        m === 'walk' || m === 'carry' || m === 'plushSearch'
           ? 0.466 * c.nature * (c.creep ? 0.42 : c.prowl ? 0.64 : 1)
           : m === 'bedwalk'
             ? 0.52
@@ -1257,7 +1275,8 @@ function tick(c, dt) {
         if (waterPuddle.amount <= 0.02) clearPuddle();
         act(c, 'wash', 3.28);
       }
-    } else if (m === 'nap') act(c, 'stretch', rn(4.6, 5.2));
+    } else if (m === 'plushNap') act(c, 'wait', 1.3);
+    else if (m === 'nap') act(c, 'stretch', rn(4.6, 5.2));
     else if (m === 'pet') act(c, 'sit', 2.56);
     else if (m === 'sniff') {
       if (rand() < scentFlehmenChance(c)) startFlehmen(c);
@@ -1359,6 +1378,7 @@ function update(dt) {
   windowStep();
   stepSocial(dt);
   stepProps(dt);
+  stepPlush(dt);
   litterStep(dt);
   nuisanceStep(dt);
   if (wandCat) updateWand(wandCat, dt);

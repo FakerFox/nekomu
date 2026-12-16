@@ -31,6 +31,7 @@ const parts = [
   'litter',
   'nuisance',
   'props',
+  'plush',
   'wand',
   'hand',
   'audio',

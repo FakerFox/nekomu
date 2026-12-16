@@ -64,7 +64,7 @@ function prepareExit(c) {
   c.onPerch = c.queue = null;
   if (c.flight) return;
   if (tucked(c)) return exitDen(c);
-  const waking = c.mode === 'nap' || c.mode === 'roll';
+  const waking = c.mode === 'nap' || c.mode === 'roll' || c.mode === 'plushNap';
   disconnect(c);
   if (c.place) return drop(c);
   const mood = rand();

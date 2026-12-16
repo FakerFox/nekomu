@@ -47,14 +47,37 @@ export function checkCrowdFlow() {
   }
   const dt = 1 / 60;
   const streak = new Map();
+  const faceState = new Map();
   let maxStall = 0;
   let deepOverlap = 0;
+  let maxForeReach = 0;
+  let maxFaceFlips = 0;
   for (let f = 0; f < 18 * 60; f++) {
     update(dt);
     for (const c of cats) pose(c, dt);
     for (let i = 0; i < 12; i++) {
       const c = cats[i];
       if ((c.overlap || 0) > 0.13) deepOverlap += dt;
+      for (let l = 0; l < 2; l++) {
+        const s = l % 2 ? 1 : -1;
+        const b = 6 + l * 4;
+        const p0 = V(s * joints[0][0].x, joints[0][0].y, joints[0][0].z).applyMatrix4(c.m[b]);
+        const p2 = V(s * joints[0][2].x, joints[0][2].y, joints[0][2].z).applyMatrix4(c.m[b + 2]);
+        const reach = p0.distanceTo(p2);
+        if (reach > maxForeReach) maxForeReach = reach;
+      }
+      const fs = faceState.get(c.id);
+      if (fs) {
+        const dFace = c.faceX - fs.faceX;
+        if (fs.dFace && dFace * fs.dFace < 0 && abs(dFace) > 0.002) {
+          fs.flips++;
+          if (fs.flips > maxFaceFlips) maxFaceFlips = fs.flips;
+        }
+        fs.faceX = c.faceX;
+        fs.dFace = dFace;
+      } else {
+        faceState.set(c.id, { faceX: c.faceX, dFace: 0, flips: 0 });
+      }
       const moving = walkingModes.has(c.mode) && !c.flight && !c.place;
       const dist = moving ? range(c.p, c.goal) : 0;
       const moved = hypot(c.p.x - c.px, c.p.z - c.pz) / dt;
@@ -70,6 +93,8 @@ export function checkCrowdFlow() {
   }
   check(maxStall < 1.8, 'prolonged crowd deadlock: ' + maxStall.toFixed(2) + 's');
   check(deepOverlap < 0.1, 'sustained deep overlap: ' + deepOverlap.toFixed(2) + 's');
+  check(maxForeReach < 0.22, 'overstretched foreleg in crowd: ' + maxForeReach.toFixed(4));
+  check(maxFaceFlips < 80, 'excessive head oscillation in crowd: ' + maxFaceFlips);
 
   // 2. Autonomous seekBox skips a carton whose entrance is blocked by another cat.
   for (const d of dens) d.owner = null;

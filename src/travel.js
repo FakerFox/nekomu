@@ -354,6 +354,11 @@ function strideTick(c, dt, speed) {
         g.roll = 0;
       }
     } else {
+      const maxOffset = front ? 0.175 : 0.195;
+      if (offset > maxOffset) {
+        q.sub(home).setLength(maxOffset).add(home);
+        g.support.copy(worldFoot(c, q.x, q.z));
+      }
       g.p = q;
       g.yaw = ang(g.heading - c.dir);
       g.roll = 0;

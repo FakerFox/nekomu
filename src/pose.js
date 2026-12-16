@@ -869,6 +869,7 @@ function pose(c, dt) {
       ({ angle, yaw } = stretchTail(st, angle, yaw, tm, f));
     }
     if (pw) ({ angle, yaw } = perchTail(pw, angle, yaw, tm, f));
+    ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
     let q = rot(angle, -yaw, 0);
     if (k) base.add(V(0, 0, -0.35 / 16).applyQuaternion(q));
     let ground = J && !J.air ? ((J.bend ? j.from.y : j.to.y) - c.p.y) / c.size : 0;

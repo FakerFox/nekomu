@@ -431,6 +431,7 @@ function voiceTick(c, dt) {
   if (c.voiceUntil > t || t < (c.voiceNext || 0)) return;
   if (!VOICE_IDLE_MODES.has(c.mode)) return;
   if (c.curl > 0.05 || c.stretch > 0.05 || c.wash > 0.02 || c.groom > 0.02) return;
+  if (c.stance === 'cat' && c.mode !== 'stare') return;
   const rate = c.mode === 'stare' ? 0.16 : c.mode === 'greet' ? 0.22 : 0.045;
   if (rand() < dt * rate) {
     const r = rand();

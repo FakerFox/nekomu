@@ -202,6 +202,7 @@ function newCat(id) {
   c.shadow = ao(c.root, 0, 0, 0.5, 0.83, 0.44, 0.0037);
   c.paws = Array.from({ length: 4 }, () => ao(c.root, 0, 0, 0.105, 0.122, 0.6, 0.004));
   resetNeeds(c);
+  resetSocial(c);
   return c;
 }
 function hear(c, source, duration) {
@@ -299,6 +300,7 @@ function disconnect(c) {
   }
   c.reserved = null;
   c.queue = null;
+  clearFlock(c);
 }
 function addCat(entering) {
   let id = cats.length,
@@ -323,6 +325,7 @@ function addCat(entering) {
   resetGaze(c);
   resetVoice(c);
   resetNeeds(c);
+  resetSocial(c);
   c.exit = null;
   c.root.visible = true;
   if (entering) {
@@ -674,6 +677,7 @@ function throwStep(dt) {
 function tick(c, dt) {
   if (c === passenger) return crossDoor(c, dt);
   tickNeeds(c, dt);
+  tickSocial(c, dt);
   let age = t - c.since,
     p = c.p,
     o = c.partner,
@@ -910,6 +914,7 @@ function update(dt) {
   }
   updateDoor(dt);
   stepGroup(dt);
+  stepSocial(dt);
   stepProps(dt);
   if (wandCat) updateWand(wandCat, dt);
   tickFur(dt);

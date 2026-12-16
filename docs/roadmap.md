@@ -19,8 +19,8 @@
 | R03 | 視線と表情（横切り凝視・細い目・虚空・フレーメン） | フェーズ1 | 高 | 完了 | `gaze.js`, `pose.js`, `behavior.js`, `bundle.mjs` |
 | R04 | 高所からの見下ろし＋尻尾揺らし・振り下ろし | フェーズ1 | 高 | 完了 | `tower.js`, `pose.js`, `behavior.js` |
 | R05 | 内部欲求モデル（空腹・甘え・遊び・眠気・好奇心） | フェーズ2 | 高 | 完了 | `needs.js`, `behavior.js`, `bundle.mjs` |
-| R06 | 対人 vs 対猫の態度切り替え | フェーズ2 | 中〜高 | 未着手 | `behavior.js`, `pass.js` |
-| R07 | 徒党を組む・エサを持つ人間に群がる | フェーズ2 | 中〜高 | 未着手 | `behavior.js`, `objects.js`, `ui.js` |
+| R06 | 対人 vs 対猫の態度切り替え | フェーズ2 | 中〜高 | 完了 | `social.js`, `behavior.js`, `pose.js`, `audio.js` |
+| R07 | 徒党を組む・エサを持つ人間に群がる | フェーズ2 | 中〜高 | 完了 | `social.js`, `behavior.js` |
 | R08 | 高さ・狭さを追い求める探索行動 | フェーズ2 | 高 | 完了 | `needs.js`, `behavior.js` |
 | R09 | 撫でる手に頭を押し付けてくる（自律すり寄り） | フェーズ3 | 中 | 未着手 | `wand.js` (または `hand.js`), `pose.js` |
 | R10 | 前脚で人の手を掴む・押さえつける | フェーズ3 | 中 | 未着手 | `hand.js`, `pose.js`, `behavior.js` |

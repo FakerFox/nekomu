@@ -21,6 +21,7 @@ const parts = [
   'gaze',
   'pose',
   'needs',
+  'social',
   'behavior',
   'door',
   'tower',

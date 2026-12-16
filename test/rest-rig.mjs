@@ -18,6 +18,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkStepJumps);
   await runScenario(browser, checkDescent);
   await runScenario(browser, checkProfiles);
+  await runScenario(browser, checkEyes);
   await runScenario(browser, checkWindow);
   await runScenario(browser, checkClimate);
   await runScenario(browser, checkPetting);
@@ -46,6 +47,37 @@ async function runScenario(browser, scenario) {
     console.log(scenario.name + ' passed.');
   } finally {
     await page.close();
+  }
+}
+
+function checkEyes() {
+  // A pupil crossing the fixed rim folds the iris triangles inside out.
+  // Check their winding in eye coordinates, even when looking up and in.
+  const m = Array.from({ length: rigCount }, M);
+  for (const g of [modelHigh, modelLow]) {
+    const { position, skinIndex } = g.attributes;
+    const seam = [];
+    for (let k = 0; k < g.index.count; k += 3) {
+      const a = g.index.getX(k);
+      const bone = skinIndex.getX(a);
+      if (![42, 43, 48, 49].includes(bone)) continue;
+      const tri = [a, g.index.getX(k + 1), g.index.getX(k + 2)];
+      if (tri.some((j) => skinIndex.getX(j) !== bone)) seam.push(tri);
+    }
+    if (!seam.length) throw Error('pupil is detached from iris');
+    const point = (j) => {
+      const bone = skinIndex.getX(j);
+      return V().fromBufferAttribute(position, j).applyMatrix4(m[bone]).applyMatrix4(eyeInverse[bone % 2]);
+    };
+    for (const width of [0.32, 0.78, 1, 1.28, 1.58]) {
+      for (const yaw of [-0.24, 0.24]) for (const pitch of [-0.2, 0.2]) {
+        poseEyes(m, width, 0, yaw, pitch, 0);
+        for (const tri of seam) {
+          const [a, b, c] = tri.map(point);
+          if (!(b.sub(a).cross(c.sub(a)).z > 0)) throw Error('folded iris at pupil width ' + width);
+        }
+      }
+    }
   }
 }
 

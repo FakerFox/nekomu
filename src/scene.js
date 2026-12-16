@@ -189,8 +189,10 @@ function fur(p, rows, paint, hairs, len, axis = 'y', N = 64, M = 48, distort) {
     else f.y -= 1;
     f.addScaledVector(v, -f.dot(v)).normalize().addScaledVector(v, rn(0.28, 0.85)).normalize();
     let size = len * rn(0.38, 1.18);
-    if (axis === 'face' && q.z > 0.034 && abs(abs(q.x) - 0.026) < 0.021 && abs(q.y - 0.004) < 0.016)
-      size *= 0.3;
+    if (axis === 'face' && q.z > 0.029) {
+      const trim = sm(0.024, 0.014, hypot(abs(q.x) - eyeX, q.y - eyeY));
+      size *= 1 - 0.9 * max(trim, sm(0.043, 0.066, q.z));
+    }
     side
       .set(rn(-1, 1), rn(-1, 1), rn(-1, 1))
       .cross(f)

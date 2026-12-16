@@ -412,6 +412,11 @@ function pose(c, dt) {
     0.45 * recoil;
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
   goalPitch += gx.pitchOffset;
+  const vf =
+    !sleep && wash < 0.02 && groom < 0.02 && eat < 0.05 && (st?.yawn || 0) < 0.001 && gx.flehmen < 0.02
+      ? voiceFrame(c)
+      : null;
+  if (vf) goalPitch -= 0.11 * vf.lift;
   let pitch = fade('pitch', goalPitch, 9 + gx.pitchRate);
   let hx = sin(tm * 1.72) * (mode === 'sniff' ? 0.026 : 0.003) + 0.032 * look + 0.022 * receive;
   let hp = chest
@@ -587,6 +592,7 @@ function pose(c, dt) {
   }
   let lickAmount = cl((wash + groom) * sm(0.09, 0.86, lick) + eat * 0.35);
   const flehmenMouth = gx.flehmen * 0.42;
+  const voiceMouth = vf ? vf.mouth : 0;
   if ((st?.yawn || 0) > 0.001) {
     const mouth = stretchTongue(st, lickAmount);
     pivot(m[46], tongue.position, mouth.pos, mouth.rot, mouth.scale).premultiply(m[39]);
@@ -597,6 +603,14 @@ function pose(c, dt) {
       V(0, -0.036 - 0.002 * gx.flehmen, 0.068 + 0.003 * gx.flehmen),
       rot(0.24),
       V(1.05, 0.72, 0.85).multiplyScalar(0.0001 + flehmenMouth),
+    ).premultiply(m[39]);
+  } else if (voiceMouth > lickAmount) {
+    pivot(
+      m[46],
+      tongue.position,
+      V(0, -0.037 - 0.004 * voiceMouth, 0.067 + 0.004 * voiceMouth),
+      rot(0.32 + 0.16 * voiceMouth),
+      V(0.95, 0.65 + 0.25 * voiceMouth, 0.8).multiplyScalar(0.0001 + voiceMouth),
     ).premultiply(m[39]);
   } else {
     const mouth = stretchTongue(st, lickAmount);

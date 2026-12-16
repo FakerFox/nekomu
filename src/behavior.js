@@ -325,6 +325,7 @@ function addCat(entering) {
   c.listenLift = c.listenYaw = c.earFocus0 = c.earFocus1 = 0;
   c.nuzzle = 0;
   resetGaze(c);
+  resetVoice(c);
   c.exit = null;
   c.root.visible = true;
   if (entering) {
@@ -870,6 +871,7 @@ function tick(c, dt) {
     within(q);
     if (range(p, q) < (c.speed * dt + abs(lateral)) * 1.25) p.copy(q);
   }
+  voiceTick(c, dt);
 }
 function update(dt) {
   t += dt;

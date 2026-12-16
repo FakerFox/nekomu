@@ -50,7 +50,9 @@ button {
 }
 button[hidden],
 .paused .stop,
-#pause:not(.paused) .play {
+#pause:not(.paused) .play,
+#sound.on .soundOff,
+#sound:not(.on) .soundOn {
   display: none;
 }
 button:hover {
@@ -165,6 +167,14 @@ nav button.on svg {
   color: white;
 }
 #help:hover { background: #753517 }
+#sound.on {
+  background: #af5027;
+  color: white;
+}
+#sound.on:hover {
+  background: #8f3f1d;
+  color: white;
+}
 #guide {
   --inset: clamp(16px, 4vw, 32px);
   --rule: #e9ded1;

@@ -25,6 +25,7 @@ const parts = [
   'objects',
   'props',
   'wand',
+  'audio',
   'replay',
   'ui',
 ];

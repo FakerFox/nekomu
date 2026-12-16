@@ -97,6 +97,7 @@ function doAction(id, point) {
     if (id === 'feed') snack(c);
     if (id === 'pet') {
       act(c, 'pet', 3.2);
+      if (t >= (c.voiceUntil || 0)) speak(c, 'trill');
       $('heart')
         .getAnimations()
         .forEach((a) => a.cancel());
@@ -133,7 +134,10 @@ function doAction(id, point) {
       mark.position.copy(c.goal);
       mark.position.y = 0.007;
     }
-    if (id === 'call') go(c, choose(c, 0.87, overview ? wideAngle : camAngle), 'call');
+    if (id === 'call') {
+      go(c, choose(c, 0.87, overview ? wideAngle : camAngle), 'call');
+      if (t >= (c.voiceUntil || 0)) speak(c, 'meow');
+    }
     if (['groom', 'spar', 'pursue'].includes(id)) {
       if (!pair(c, id, true)) {
         if (id === 'groom') act(c, 'wash', 4.7);
@@ -429,6 +433,10 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 $('pause').onclick = () => pause(!paused);
+$('sound').onclick = () => {
+  setSound(!soundOn);
+  if (soundOn && selected && !paused && !review) speak(selected, 'trill', true);
+};
 for (let b of document.querySelectorAll('nav button')) b.onclick = () => doAction(b.id);
 function watchShelf(c, spot) {
   if (c !== selected) return;

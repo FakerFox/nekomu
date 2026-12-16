@@ -44,6 +44,7 @@ function startStare(c) {
   g.lockStrength = 0;
   g.sameSince = t;
   act(c, 'stare', rn(2.6, 4.4));
+  if (rand() < 0.45) speak(c, rand() < 0.7 ? 'chirp' : 'trill');
 }
 
 function startFlehmen(c) {

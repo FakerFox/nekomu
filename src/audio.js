@@ -461,8 +461,8 @@ function synthMrrp(ctx, dest, now, dur, pitch, level) {
 function synthPurr(ctx, dest, now, dur, pitch, level) {
   const env = ctx.createGain();
   env.gain.setValueAtTime(0.0001, now);
-  env.gain.linearRampToValueAtTime(level * 0.34, now + dur * 0.22);
-  env.gain.setValueAtTime(level * 0.3, now + dur * 0.74);
+  env.gain.linearRampToValueAtTime(level * 0.46, now + dur * 0.22);
+  env.gain.setValueAtTime(level * 0.4, now + dur * 0.74);
   env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
   env.connect(dest);
 
@@ -809,36 +809,42 @@ function speak(c, kind = 'chirp', force = false) {
 }
 
 const VOICE_IDLE_MODES = new Set(['wait', 'walk', 'sit', 'loaf', 'sideSit', 'perch', 'stare', 'greet']);
-const VOICE_PURR_MODES = new Set(['pet', 'roll', 'groomed', 'loaf']);
+const VOICE_PURR_MODES = new Set(['pet', 'roll', 'groomed', 'groom', 'rub', 'loaf', 'sideSit']);
 
 function voiceOnModeChange(c, prev, mode) {
   if (mode === 'spar') {
-    speak(c, Math.random() < 0.5 ? 'hiss' : 'growl', true);
-    c.voiceNext = t + audioRand(1.1, 2.2);
+    const r = Math.random();
+    const kind = r < 0.35 ? 'mrrp' : r < 0.6 ? 'trill' : r < 0.8 ? 'growl' : r < 0.92 ? 'purr' : 'hiss';
+    speak(c, kind, kind === 'hiss' || kind === 'growl');
+    c.voiceNext = t + audioRand(1.0, 2.1);
   } else if (mode === 'faceOff') {
-    speak(c, Math.random() < 0.65 ? 'growl' : 'hiss', true);
-    c.voiceNext = t + audioRand(1.4, 2.6);
+    const r = Math.random();
+    speak(c, r < 0.52 ? 'growl' : r < 0.8 ? 'mrrp' : r < 0.94 ? 'hiss' : 'yowl', true);
+    c.voiceNext = t + audioRand(1.5, 2.8);
   } else if (mode === 'flee') {
-    if (Math.random() < 0.72) speak(c, Math.random() < 0.55 ? 'yowl' : 'chirp', true);
-    c.voiceNext = t + audioRand(2.5, 5);
+    if (Math.random() < 0.68) speak(c, Math.random() < 0.52 ? 'mrrp' : Math.random() < 0.65 ? 'chirp' : 'yowl');
+    c.voiceNext = t + audioRand(2.2, 4.5);
   } else if (mode === 'offBalance') {
-    speak(c, Math.random() < 0.6 ? 'yowl' : 'chirp', true);
+    speak(c, Math.random() < 0.55 ? 'yowl' : 'chirp', true);
     c.voiceNext = t + audioRand(2, 4);
   } else if (mode === 'pursue') {
-    if (Math.random() < 0.5) speak(c, Math.random() < 0.65 ? 'mrrp' : 'chirp');
-    c.voiceNext = t + audioRand(3, 6);
+    if (Math.random() < 0.65) speak(c, Math.random() < 0.55 ? 'trill' : 'mrrp');
+    c.voiceNext = t + audioRand(2.4, 5.0);
   } else if (mode === 'tease') {
-    if (Math.random() < 0.48) speak(c, 'mrrp');
-    c.voiceNext = t + audioRand(3, 6);
+    if (Math.random() < 0.65) speak(c, Math.random() < 0.55 ? 'trill' : 'mrrp');
+    c.voiceNext = t + audioRand(2.2, 4.5);
+  } else if (mode === 'roll') {
+    if (Math.random() < 0.72) speak(c, Math.random() < 0.65 ? 'purr' : 'trill');
+    c.voiceNext = t + audioRand(2.0, 4.2);
   } else if (mode === 'eat' || mode === 'snack') {
     if (Math.random() < 0.65) speak(c, Math.random() < 0.55 ? 'meow' : 'mrrp');
     c.voiceNext = t + audioRand(4, 8);
   } else if (mode === 'meet') {
-    if (Math.random() < 0.45) speak(c, Math.random() < 0.6 ? 'mrrp' : 'trill');
-    c.voiceNext = t + audioRand(4, 9);
+    if (Math.random() < 0.55) speak(c, Math.random() < 0.55 ? 'trill' : 'mrrp');
+    c.voiceNext = t + audioRand(3.5, 7.5);
   } else if (mode === 'pet') {
-    speak(c, Math.random() < 0.55 ? 'trill' : 'purr');
-    c.voiceNext = t + audioRand(1.8, 3.4);
+    speak(c, Math.random() < 0.65 ? 'purr' : 'trill');
+    c.voiceNext = t + audioRand(1.5, 3.0);
   } else if (mode === 'call' && prev !== 'call') {
     if (Math.random() < 0.72) speak(c, Math.random() < 0.6 ? 'meow' : 'mrrp');
     c.voiceNext = t + audioRand(2.5, 5);
@@ -876,25 +882,36 @@ function voiceTick(c, dt) {
     return;
   }
 
-  // Resting cat complaining when poked/defending its perch.
+  // Resting cat reacting when poked/defending its perch (mostly playful/mild, rarely hiss).
   if (
     (c.partner?.mode === 'tease' || c.partner?.mode === 'reachBed') &&
-    t - (c.voiceDefendedAt || -10) > 2.6 &&
+    t - (c.voiceDefendedAt || -10) > 2.8 &&
     c.voiceUntil <= t
   ) {
     c.voiceDefendedAt = t;
-    speak(c, Math.random() < 0.55 ? 'hiss' : 'growl', true);
+    const r = Math.random();
+    const kind = r < 0.36 ? 'growl' : r < 0.7 ? 'mrrp' : r < 0.9 ? 'purr' : 'hiss';
+    speak(c, kind, kind === 'hiss');
     return;
   }
 
   if (c.voiceUntil > t || t < (c.voiceNext || 0)) return;
 
-  // Active combat / standoff vocalizations.
-  if (c.mode === 'spar' || c.mode === 'faceOff') {
-    if (Math.random() < dt * 0.72) {
+  // Play-fighting / standoff vocalizations: mostly purrs, trills, mrrps, occasional growl, rare hiss.
+  if (c.mode === 'spar') {
+    if (Math.random() < dt * 0.78) {
       const r = Math.random();
-      speak(c, r < 0.42 ? 'hiss' : r < 0.76 ? 'growl' : 'yowl', true);
-      c.voiceNext = t + audioRand(1.1, 2.5);
+      const kind = r < 0.28 ? 'purr' : r < 0.52 ? 'trill' : r < 0.72 ? 'mrrp' : r < 0.84 ? 'growl' : r < 0.92 ? 'yowl' : 'hiss';
+      speak(c, kind, kind === 'hiss' || kind === 'yowl');
+      c.voiceNext = t + audioRand(1.1, 2.3);
+    }
+    return;
+  }
+  if (c.mode === 'faceOff') {
+    if (Math.random() < dt * 0.55) {
+      const r = Math.random();
+      speak(c, r < 0.52 ? 'growl' : r < 0.78 ? 'mrrp' : r < 0.9 ? 'yowl' : 'hiss', true);
+      c.voiceNext = t + audioRand(1.5, 2.8);
     }
     return;
   }
@@ -908,12 +925,25 @@ function voiceTick(c, dt) {
     return;
   }
 
-  // Content purring while petted, rolling, groomed, or loafing.
+  // Content purring while petted, rolling, rubbing, grooming, or loafing.
   if (VOICE_PURR_MODES.has(c.mode)) {
-    const purrRate = c.mode === 'pet' ? 0.55 : c.mode === 'groomed' ? 0.3 : c.mode === 'roll' ? 0.16 : 0.05;
+    const purrRate =
+      c.mode === 'pet'
+        ? 0.72
+        : c.mode === 'rub'
+          ? 0.55
+          : c.mode === 'groomed'
+            ? 0.48
+            : c.mode === 'roll'
+              ? 0.45
+              : c.mode === 'groom'
+                ? 0.34
+                : 0.12;
     if (Math.random() < dt * purrRate) {
-      speak(c, c.mode === 'pet' && Math.random() < 0.25 ? 'trill' : 'purr');
-      c.voiceNext = t + audioRand(c.mode === 'pet' ? 1.8 : 4.5, c.mode === 'pet' ? 3.5 : 10);
+      const wantTrill = (c.mode === 'pet' || c.mode === 'roll' || c.mode === 'rub') && Math.random() < 0.24;
+      speak(c, wantTrill ? 'trill' : 'purr');
+      const shortGap = c.mode === 'pet' || c.mode === 'roll' || c.mode === 'rub';
+      c.voiceNext = t + audioRand(shortGap ? 1.5 : 3.2, shortGap ? 3.0 : 7.0);
       return;
     }
   }

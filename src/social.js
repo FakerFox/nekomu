@@ -238,20 +238,29 @@ function tickCatStance(c, dt, near) {
     hear(c, o.p, 0.85);
   }
 
-  if (rand() >= dt * 0.42) return;
-  c.socialCooldown = t + rn(6.5, 13.5);
+  if (rand() >= dt * 0.62) return;
+  c.socialCooldown = t + rn(4.5, 9.5);
 
-  const canPair = near.dist < 1.05 && free(o) && !guardsRest(o) && autonomousAllowed(o) && !o.flock;
+  // Playfully tease a cat that is already rolling/napping nearby.
+  if ((o.mode === 'roll' || o.mode === 'nap') && !o.partner && !o.place && near.dist < 1.1 && rand() < 0.32) {
+    if (pair(c, 'tease', false)) return;
+  }
+
+  const canPair = near.dist < 1.15 && free(o) && !guardsRest(o) && autonomousAllowed(o) && !o.flock;
   const r = rand();
-  if (canPair && c.habit === lively && r < 0.36) {
-    pair(c, rand() < 0.5 ? 'pursue' : 'spar', false);
-  } else if (canPair && (c.habit === laidBack || (c.needs?.affection || 0) > 0.5) && r < 0.34) {
-    pair(c, 'groom', false);
-  } else if (canPair && r < 0.2) {
-    pair(c, 'spar', false);
+  if (canPair && c.habit === lively && r < 0.54) {
+    pair(c, rand() < 0.48 ? 'pursue' : 'spar', false);
+  } else if (canPair && (c.habit === laidBack || (c.needs?.affection || 0) > 0.45) && r < 0.46) {
+    if (rand() < 0.35 && clear(c.p, 0.52, c)) act(c, 'roll', rn(10, 18));
+    else pair(c, 'groom', false);
+  } else if (canPair && r < 0.42) {
+    pair(c, rand() < 0.58 ? 'spar' : 'pursue', false);
   } else if (c.mode === 'wait' || c.mode === 'sit') {
-    c.heading = yaw(c.p, o.p);
-    act(c, 'sniff', rn(1.1, 2.0));
+    if (rand() < 0.22 && clear(c.p, 0.52, c)) act(c, 'roll', rn(9, 16));
+    else {
+      c.heading = yaw(c.p, o.p);
+      act(c, 'sniff', rn(1.1, 2.0));
+    }
   }
 }
 

@@ -28,6 +28,31 @@ function doAction(id, point) {
   const route = id === 'tower' ? platforms : id === 'wallSteps' ? wallSteps : null;
   pause(false);
   latest = t;
+  if (id === 'ball' || id === 'mouse') {
+    dropBallFromSky(id === 'mouse');
+    status();
+    return;
+  }
+  if (id === 'punch') {
+    dropVisitorFromSky();
+    status();
+    return;
+  }
+  if (id === 'feed') {
+    placeFoodFromSky();
+    status();
+    return;
+  }
+  if (id === 'milk') {
+    placeMilkFromSky();
+    status();
+    return;
+  }
+  if (id === 'plush' && c.favoritePlush?.kind !== point) {
+    dropPlushFromSky(point);
+    status();
+    return;
+  }
   function command() {
     if (!cats.includes(c)) return;
     if (id === 'sleep' && (c.plush || c.mode === 'tug')) return napWithPlush(c);
@@ -278,7 +303,8 @@ function status() {
       }[c.mode] || '遊んでいます');
   if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
   if (c.foodFight && c.partner) msg = c.partner.name + 'とおやつを取り合い！';
-  if (c.mode === 'plushSearch') msg = 'お気に入りを探し中';
+  if (c.mode === 'plushSearch')
+    msg = c.plush.found ? 'お気に入りを探し中' : plushNames[c.plush.kind] + 'を見つけた！';
   if (c.mode === 'plushPick') msg = c.plush.napRequested ? '一緒に寝ようね' :
     c.plush.found ? 'お気に入りを見つけた！' : plushNames[c.plush.kind] + 'のぬいぐるみだ！';
   if (c.mode === 'plushNap') msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'を抱いてすやすや';

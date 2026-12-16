@@ -84,13 +84,13 @@ function findCrossingTarget(c) {
     consider('cat:' + o.id, V(o.p.x, o.p.y + 0.22 * o.size, o.p.z), vx, vz, spd, jumping ? 1.15 : 0);
   }
 
-  if (mouseMode && t < scamper) {
-    const vx = sin(mouseDir) * 1.45;
-    const vz = cos(mouseDir) * 1.45;
-    consider('mouse', V(ball.position.x, max(0.03, ball.position.y), ball.position.z), vx, vz, 1.45, 0.35);
-  } else if (vel.lengthSq() > 0.04) {
-    const spd = hypot(vel.x, vel.z);
-    consider('ball', V(ball.position.x, max(0.04, ball.position.y), ball.position.z), vel.x, vel.z, spd, 0.3);
+  if (mouseMode && (t < scamper || ballSkyDrop || ball.position.y > 0.08)) {
+    const vx = ballSkyDrop ? vel.x : sin(mouseDir) * 1.45;
+    const vz = ballSkyDrop ? vel.z : cos(mouseDir) * 1.45;
+    consider('mouse', V(ball.position.x, max(0.03, ball.position.y), ball.position.z), vx, vz, max(1.45, abs(vel.y)), 0.45);
+  } else if (vel.lengthSq() > 0.04 || ballSkyDrop) {
+    const spd = max(hypot(vel.x, vel.z), abs(vel.y));
+    consider('ball', V(ball.position.x, max(0.04, ball.position.y), ball.position.z), vel.x, vel.z, spd, ballSkyDrop ? 0.55 : 0.3);
   }
 
   if (wandRig.visible && wandCat && wandCat !== c && wandCat.feather) {
@@ -105,7 +105,9 @@ function findCrossingTarget(c) {
     consider('wand', wp, wv.x, wv.z, spd, 0.45);
   }
 
-  if (visitor.visible && curious !== c) {
+  if (visitor.visible && visitorDrop.falling) {
+    consider('visitorDrop', V(visitor.position.x, visitor.position.y + 0.14, visitor.position.z), 0, 0, abs(visitorDrop.vy) + 0.6, 0.55);
+  } else if (visitor.visible && curious !== c) {
     const sway = abs(spinX) + abs(spinZ);
     if (sway > 0.8) {
       consider(
@@ -117,6 +119,17 @@ function findCrossingTarget(c) {
         0.2,
       );
     }
+  }
+  for (const p of plushPool) {
+    if (p.root.visible && p.skyDrop && p.falling) {
+      consider('plushDrop', p.root.position.clone(), 0, 0, abs(p.vy) + 0.6, 0.55);
+    }
+  }
+  if (food.visible && foodDrop.active) {
+    consider('foodDrop', V(food.position.x, food.position.y + 0.04, food.position.z), 0, 0, 0.9, 0.55);
+  }
+  if (milk.visible && milkDrop.active) {
+    consider('milkDrop', V(milk.position.x, milk.position.y + 0.03, milk.position.z), 0, 0, 0.9, 0.55);
   }
 
   return best;

@@ -204,12 +204,16 @@ try {
   await extra('pot');
   await waitForState('鉢植えをちょいちょい');
   await waitForState('鉢植えが壊れた！');
+  await extra('vase');
+  await waitForState('花瓶が割れて水がこぼれた！');
   await extra('toy');
   await waitForState('転がるひよこをじーっ');
   await extra('frame');
   await waitForState('写真立てが壊れた！');
   await extra('tidy');
   assert.equal(await page.innerText('#toast'), '棚の小物を元に戻しました');
+  await page.click('#milk');
+  await waitForState('ミルクをぺろぺろ');
   await extra('wand');
   await waitForState('頬をすりすり');
   await extra('flick');

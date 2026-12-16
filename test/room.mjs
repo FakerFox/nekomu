@@ -202,6 +202,50 @@ export function checkRoom() {
   keptBed();
   check(!second.partner && second.head.y < 0.1, 'sleeper did not settle back');
 
+  // Vase knocked by body bump spills water that another cat comes to lap.
+  const vase = shelfProps.find((p) => p.id === 'vase');
+  check(!!vase, 'missing vase prop');
+  const dropper = cats[0];
+  const watcher = cats[1];
+  disconnect(dropper);
+  disconnect(watcher);
+  watcher.place = null;
+  watcher.p.set(0.2, 0, 1.1);
+  act(watcher, 'wait', 5);
+  dropper.place = vase.spot;
+  dropper.p.copy(vase.spot.top);
+  dropper.dir = dropper.heading = yaw(dropper.p, vase.target);
+  check(startKnock(dropper, vase, 'bump'), 'failed to start bump knock on vase');
+  check(dropper.knockStyle === 'bump', 'expected bump knock style');
+  for (let i = 0; i < 360 && !waterPuddle.active; i++) advance(1);
+  check(waterPuddle.active && waterPuddle.group.visible, 'spilled water puddle did not appear');
+  const initialAmount = waterPuddle.amount;
+  const lapper = cats.find((c) => c !== dropper && (c.mode === 'drinkwalk' || c.mode === 'drink') && c.drinkTarget === 'puddle');
+  check(!!lapper, 'another cat did not approach the spilled water');
+  for (let i = 0; i < 600 && waterPuddle.amount >= initialAmount - 0.05; i++) advance(1);
+  check(waterPuddle.amount < initialAmount, 'spilled water was not lapped down');
+  resetProps(vase);
+  check(!waterPuddle.active, 'resetProps did not clear puddle');
+  disconnect(dropper);
+  dropper.place = null;
+  dropper.p.set(0, 0, 0);
+  act(dropper, 'wait', 5);
+
+  // Milk saucer is served and lapped down until finished.
+  const drinker = cats[1];
+  disconnect(drinker);
+  drinker.place = null;
+  drinker.p.set(0, 0, 0);
+  serveMilk(drinker);
+  check(milk.visible && milkLeft === 1, 'milk saucer not visible');
+  let drank = false;
+  for (let i = 0; i < 900 && milk.visible; i++) {
+    advance(1);
+    if (drinker.mode === 'drink' && drinker.drinkTarget === 'milk') drank = true;
+  }
+  check(drank, 'cat never entered drink mode for milk');
+  check(!milk.visible && milkLeft === 0, 'milk was not finished');
+
   for (const p of shelfProps) {
     p.state = 'falling';
     p.release = t;
@@ -227,4 +271,5 @@ export function checkRoom() {
     check(!p.magic.visible && !p.debris.visible && p.state === 'ready', 'incomplete repair');
     check(p.group.parent === p.spot.shelf && p.group.position.equals(p.home), 'wrong home');
   }
+  check(!waterPuddle.active && !waterPuddle.group.visible, 'puddle did not clear on repair');
 }

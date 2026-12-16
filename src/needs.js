@@ -53,6 +53,8 @@ const NEED_RELIEF = {
   bedrest: { sleep: -0.036, perch: -0.020 },
   eat: { hunger: -0.18 },
   snack: { hunger: -0.04 },
+  drink: { hunger: -0.11, curiosity: -0.06 },
+  drinkwalk: { curiosity: -0.03 },
   pet: { affection: -0.18 },
   greet: { affection: -0.06 },
   groomed: { affection: -0.12 },
@@ -242,6 +244,7 @@ function chooseNeedAction(c, fromRelax = false) {
     return false;
   }
   if (topKey === 'curiosity') {
+    if (waterPuddle.active && waterPuddle.amount > 0.1 && rand() < 0.5 && drinkPuddle(c)) return true;
     if (!curious && rand() < 0.36) {
       investigate(c);
       return true;

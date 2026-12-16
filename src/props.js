@@ -141,6 +141,171 @@ function photoModel(p) {
   fragment(p, stand.clone(), 0.09, 0.006, 0.138, 0.41, -PI / 2, 0.26);
 }
 
+const puddleTex = texture(256, (ctx, n) => {
+  ctx.clearRect(0, 0, n, n);
+  ctx.translate(n / 2, n / 2);
+  ctx.beginPath();
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * TAU;
+    const r = 92 + 16 * sin(a * 3 + 0.5) + 10 * cos(a * 5 - 0.8) + 7 * sin(a * 2 + 1.4);
+    const x = cos(a) * r,
+      y = sin(a) * r * 0.86;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  const grad = ctx.createRadialGradient(-18, -14, 12, 0, 0, 118);
+  grad.addColorStop(0, 'rgba(186, 232, 248, 0.56)');
+  grad.addColorStop(0.58, 'rgba(140, 206, 232, 0.46)');
+  grad.addColorStop(0.88, 'rgba(124, 196, 224, 0.32)');
+  grad.addColorStop(1, 'rgba(124, 196, 224, 0)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // Soft wet specular highlight on the puddle surface.
+  ctx.beginPath();
+  ctx.ellipse(-28, -22, 34, 14, -0.45, 0, TAU);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(26, 18, 18, 8, 0.35, 0, TAU);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.fill();
+});
+
+const waterPuddle = {
+  group: group(),
+  mesh: null,
+  ripple: null,
+  active: false,
+  amount: 0,
+  spread: 0,
+  pos: V(),
+  droppedBy: null,
+  createdAt: 0,
+};
+waterPuddle.mesh = mesh(
+  waterPuddle.group,
+  new T.PlaneGeometry(0.68, 0.62),
+  new T.MeshBasicMaterial({ map: puddleTex, transparent: true, opacity: 0.88, depthWrite: false }),
+  0,
+  0.0028,
+  0,
+  false,
+);
+waterPuddle.mesh.rotation.x = -PI / 2;
+waterPuddle.ripple = mesh(
+  waterPuddle.group,
+  new T.RingGeometry(0.02, 0.027, 28),
+  new T.MeshBasicMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0, depthWrite: false }),
+  0,
+  0.0034,
+  0,
+  false,
+);
+waterPuddle.ripple.rotation.x = -PI / 2;
+waterPuddle.group.visible = false;
+
+function clearPuddle() {
+  waterPuddle.active = false;
+  waterPuddle.amount = 0;
+  waterPuddle.spread = 0;
+  waterPuddle.droppedBy = null;
+  waterPuddle.group.visible = false;
+  for (const c of cats) {
+    if ((c.mode === 'drink' || c.mode === 'drinkwalk') && c.drinkTarget === 'puddle') {
+      c.drinkTarget = null;
+      act(c, 'wait', 0.8);
+    }
+  }
+}
+
+function vaseModel(p) {
+  const g = p.group;
+  const glass = mat(0xccebf4, { transparent: true, opacity: 0.46, roughness: 0.1, metalness: 0.08, side: T.DoubleSide });
+  const rimGlass = mat(0xe6f6fb, { transparent: true, opacity: 0.62, roughness: 0.08, metalness: 0.1 });
+  const waterMat = mat(0x7ccae6, { transparent: true, opacity: 0.52, roughness: 0.08, metalness: 0.05 });
+  const stemMat = mat(0x467a3e);
+  const leafMat = mat(0x5a944a);
+
+  // Glass vase silhouette: base, belly, neck, flared rim.
+  cyl(g, rimGlass, 0, -0.079, 0, 0.044, 0.042, 0.016, 18);
+  cyl(g, glass, 0, -0.036, 0, 0.054, 0.044, 0.074, 18);
+  cyl(g, glass, 0, 0.022, 0, 0.031, 0.054, 0.046, 18);
+  cyl(g, glass, 0, 0.06, 0, 0.038, 0.03, 0.036, 18);
+  cyl(g, rimGlass, 0, 0.08, 0, 0.041, 0.039, 0.008, 18);
+
+  // Water inside the lower belly of the vase.
+  cyl(g, waterMat, 0, -0.034, 0, 0.046, 0.039, 0.064, 16);
+  const surface = mesh(g, new T.CircleGeometry(0.045, 18), waterMat, 0, -0.001, 0, false);
+  surface.rotation.x = -PI / 2;
+
+  // Flowers and stems emerging from the water.
+  const bouquet = group(g, 0, 0, 0);
+  const flowerSpecs = [
+    { x: -0.032, y: 0.175, z: 0.018, color: 0xf07a94, center: 0xffe066, tilt: 0.28 },
+    { x: 0.036, y: 0.162, z: -0.014, color: 0xfff4dc, center: 0xf4a83b, tilt: -0.32 },
+    { x: 0.008, y: 0.205, z: 0.026, color: 0xf6c343, center: 0xd97324, tilt: 0.18 },
+    { x: -0.014, y: 0.15, z: -0.035, color: 0xc59be8, center: 0xfff08a, tilt: -0.25 },
+  ];
+  for (const [idx, fl] of flowerSpecs.entries()) {
+    const base = V(fl.x * 0.28, -0.062, fl.z * 0.28);
+    const mid = V(fl.x * 0.42, 0.075, fl.z * 0.42);
+    const tip = V(fl.x, fl.y, fl.z);
+    line(bouquet, stemMat, [base, mid, tip], 0.0024, 6);
+    const blossom = group(bouquet, tip.x, tip.y, tip.z);
+    blossom.rotation.set(fl.tilt, idx * 1.4, -fl.tilt * 0.7);
+    const petalMat = mat(fl.color);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU;
+      const petal = oval(blossom, petalMat, sin(a) * 0.014, 0.003, cos(a) * 0.014, 0.011, 0.004, 0.015);
+      petal.rotation.set(-0.28, a, 0, 'YXZ');
+    }
+    oval(blossom, fl.center, 0, 0.006, 0, 0.008, 0.006, 0.008);
+    // One leaf along the upper stem.
+    const leaf = oval(bouquet, leafMat, fl.x * 0.65, 0.105 + idx * 0.008, fl.z * 0.65, 0.014, 0.004, 0.03);
+    leaf.rotation.set(0.45, atan2(fl.x, fl.z), 0.2 * (idx % 2 ? 1 : -1), 'YXZ');
+  }
+
+  // Debris: fallen bouquet, loose petals, and curved glass shards.
+  const fallenBouquet = bouquet.clone();
+  fallenBouquet.scale.setScalar(0.94);
+  fragment(p, fallenBouquet, -0.06, 0.042, 0.11, 0.44, 1.38, -0.62);
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.1 + 0.3;
+    const petal = oval(p.debris, flowerSpecs[i % flowerSpecs.length].color, 0, 0, 0, 0.012, 0.003, 0.016);
+    fragment(p, petal, 0.22 * sin(a), 0.005, 0.21 * cos(a) + 0.06, 0.34 + i * 0.03, 0.05, a);
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.35;
+    const arc = new T.CylinderGeometry(0.05, 0.04, 0.055 + 0.014 * sin(i), 6, 1, true, -0.45, 0.9);
+    arc.translate(0, 0, -0.046);
+    const shard = mesh(p.debris, arc, i % 2 ? glass : rimGlass);
+    fragment(
+      p,
+      shard,
+      0.22 * sin(a),
+      0.012,
+      0.2 * cos(a) + 0.045,
+      0.34 + 0.035 * i,
+      i % 2 ? PI / 2 : -PI / 2,
+      a,
+    );
+  }
+
+  // Splash droplets thrown outward on impact.
+  p.splashes = [];
+  const dropGeo = new T.IcosahedronGeometry(0.008, 0);
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.39996 + 0.2;
+    const dist = 0.16 + (i % 6) * 0.065;
+    const peak = 0.14 + (i % 4) * 0.065;
+    const duration = 0.34 + (i % 5) * 0.05;
+    const drop = mesh(p.debris, dropGeo, waterMat, 0, 0, 0, false);
+    drop.visible = false;
+    p.splashes.push({ mesh: drop, x: sin(a) * dist, z: cos(a) * dist + 0.04, peak, duration });
+  }
+}
+
 function fragment(p, mesh, x, y, z, duration, tilt = 0, angle = 0) {
   p.debris.add(mesh);
   p.pieces.push({ mesh, x, y, z, duration, tilt, angle });
@@ -148,12 +313,14 @@ function fragment(p, mesh, x, y, z, duration, tilt = 0, angle = 0) {
 
 const shelfProps = [
   shelfProp('pot', '鉢植え', shelfSpots[0], -0.252, 0.07, 0.119, 0.09),
+  shelfProp('vase', '花瓶', shelfSpots[0], 0.232, 0.088, 0.125, 0.085),
   shelfProp('toy', 'ひよこ', shelfSpots[1], -0.238, 0.059, 0.067, 0.078),
   shelfProp('frame', '写真立て', shelfSpots[1], 0.246, 0.092, 0.126, 0.049),
 ];
 potModel(shelfProps[0]);
-chickModel(shelfProps[1]);
-photoModel(shelfProps[2]);
+vaseModel(shelfProps[1]);
+chickModel(shelfProps[2]);
+photoModel(shelfProps[3]);
 
 function resetProps(only) {
   for (const p of shelfProps) {
@@ -164,6 +331,8 @@ function resetProps(only) {
         act(c, 'perch', 1.4);
       }
     }
+    if (p.id === 'vase') clearPuddle();
+    if (p.splashes) for (const s of p.splashes) s.mesh.visible = false;
     p.spot.shelf.add(p.group, p.shadow);
     p.reviveAt = null;
     if (p.magic) p.magic.visible = false;
@@ -239,11 +408,13 @@ function restoreMagic(p, age) {
 
 const firstTouch = 0.78,
   swatTime = 1.62;
-function startKnock(c, p) {
+function startKnock(c, p, style) {
   if (!p || c.place !== p.spot || p.state !== 'ready') return false;
   c.knockProp = p;
   c.knockAt = null;
-  c.heading = yaw(c.p, p.target);
+  c.knockStyle = style || (p.id === 'vase' && rand() < 0.5 ? 'bump' : 'paw');
+  const toProp = yaw(c.p, p.target);
+  c.heading = c.knockStyle === 'bump' ? toProp + p.side * 0.42 : toProp;
   act(c, 'knock');
   return true;
 }
@@ -255,21 +426,24 @@ function knockTick(c, age = t - c.since) {
     return;
   }
   if (c.knockAt === null) {
-    if (abs(ang(c.heading - c.dir)) > 0.036 && age < 3) return;
+    if (abs(ang(c.heading - c.dir)) > 0.045 && age < 3) return;
     // Once facing the prop, keep the same paw for the tap and push.
     c.knockPaw = choosePaw(c, localFoot(c, p.touch).x);
+    c.knockSide = localFoot(c, p.touch).x >= 0 ? 1 : -1;
     c.knockAt = t;
   }
   const a = t - c.knockAt;
-  // A gentle tap, then a push. The prop keeps moving independently if
-  // another command arrives after that push.
+  // A gentle tap (or shoulder rub), then a push (or body bump). The prop
+  // keeps moving independently if another command arrives after that push.
   if (p.state === 'ready' && a >= swatTime) {
     p.state = 'falling';
     p.release = t;
+    p.droppedBy = c;
   }
   if (a > swatTime + 0.3) c.heading = yaw(c.p, p.world.localToWorld(p.group.position.clone()));
   if (a > swatTime + 1.85) {
     c.knockProp = null;
+    c.knockStyle = null;
     act(c, 'perch', 1.65);
   }
 }
@@ -278,12 +452,36 @@ function knockAction(c) {
   const p = c.knockProp;
   if (!p || c.knockAt === null) return null;
   const age = t - c.knockAt;
+  const watch = sm(swatTime + 0.08, swatTime + 0.54, age);
+  if (c.knockStyle === 'bump') {
+    // First brush a shoulder lightly against the vase, pull back slightly,
+    // then lean the whole flank into it to shove it off the shelf.
+    const rub = sm(0.26, 0.72, age) * sm(1.16, 0.9, age);
+    const windup = sm(1.12, 1.38, age) * sm(1.58, 1.44, age);
+    const shove = sm(1.42, 1.64, age) * sm(2.08, 1.82, age);
+    const side = c.knockSide || 1;
+    const push = 0.52 * rub - 0.34 * windup + 1.0 * shove;
+    return {
+      knock: true,
+      bump: true,
+      bumpSide: side,
+      bumpPush: push,
+      paw: side,
+      kind: 'bump',
+      lift: 0,
+      reach: 0,
+      follow: 0,
+      curl: 0,
+      tilt: side * (0.42 * push - 0.25 * watch),
+      pitch: 0.42 + 0.62 * watch,
+      gaze: cl(c.turnError, -0.84, 0.84),
+    };
+  }
   const probe = age < 1.18,
     a = age - (probe ? firstTouch : swatTime);
   const lift = sm(probe ? -0.54 : -0.36, -0.18, a) * sm(0.37, 0.22, a);
   const reach = sm(probe ? -0.32 : -0.14, 0, a) * sm(0.28, probe ? 0.07 : 0.12, a);
   const follow = probe ? 0 : sm(0, 0.124, a) * sm(0.29, 0.16, a);
-  const watch = sm(swatTime + 0.08, swatTime + 0.54, age);
   const paw = c.knockPaw;
   return {
     knock: true,
@@ -300,6 +498,7 @@ function knockAction(c) {
 }
 
 function knockPaw(c, action, foot) {
+  if (action.bump) return;
   const p = c.knockProp;
   const target = localFoot(c, p.touch.clone().addScaledVector(p.outward, 0.074 * action.follow));
   target.y = (p.touch.y - c.p.y) / c.size - 0.018;
@@ -307,11 +506,33 @@ function knockPaw(c, action, foot) {
   foot.lerp(target, action.reach);
 }
 
+function spawnPuddle(hit, droppedBy) {
+  waterPuddle.active = true;
+  waterPuddle.amount = 1;
+  waterPuddle.spread = 0;
+  waterPuddle.droppedBy = droppedBy || null;
+  waterPuddle.createdAt = t;
+  // Keep the puddle slightly inside the walkable floor so another cat can lap it.
+  waterPuddle.pos.copy(within(V(hit.x, 0, hit.z)));
+  waterPuddle.group.position.set(waterPuddle.pos.x, 0, waterPuddle.pos.z);
+  waterPuddle.group.rotation.y = rand() * TAU;
+  waterPuddle.mesh.scale.setScalar(0.18);
+  waterPuddle.mesh.material.opacity = 0.88;
+  waterPuddle.ripple.material.opacity = 0;
+  waterPuddle.group.visible = true;
+  if (typeof attractWaterDrinker === 'function') attractWaterDrinker(droppedBy);
+}
+
 function stepProps(dt) {
   for (const p of shelfProps) {
     const g = p.group;
     if (p.state === 'spent' && p.reviveAt !== null && t >= p.reviveAt) p.state = 'repair';
     if (p.state === 'repair') {
+      if (p.id === 'vase' && waterPuddle.active) {
+        const fade = 1 - sm(0, 1.4, t - p.reviveAt);
+        waterPuddle.mesh.material.opacity = 0.88 * fade;
+        if (fade <= 0.01) clearPuddle();
+      }
       restoreMagic(p, t - p.reviveAt);
       continue;
     }
@@ -320,8 +541,10 @@ function stepProps(dt) {
       const c = cats.find((c) => c.knockProp === p && c.mode === 'knock' && c.knockAt !== null);
       const a = c ? t - c.knockAt - firstTouch : -1;
       const wobble = a > 0 ? sin(25 * a) * Math.exp(-6.5 * a) : 0;
-      g.rotation.x = (p.id === 'frame' ? -0.17 : 0) + 0.11 * wobble;
-      g.position.z = p.home.z + p.height * 0.11 * wobble;
+      const bumpWobble = c?.knockStyle === 'bump' ? 1.35 : 1;
+      g.rotation.x = (p.id === 'frame' ? -0.17 : 0) + 0.11 * bumpWobble * wobble;
+      g.rotation.z = c?.knockStyle === 'bump' ? -0.09 * p.side * wobble : 0;
+      g.position.z = p.home.z + p.height * 0.11 * bumpWobble * wobble;
       continue;
     }
     if (p.state === 'falling') {
@@ -359,6 +582,10 @@ function stepProps(dt) {
           p.debris.position.set(g.position.x, 0, g.position.z);
         }
         const hit = p.world.localToWorld(g.position.clone());
+        if (p.id === 'vase') {
+          if (p.splashes) for (const s of p.splashes) s.mesh.visible = true;
+          spawnPuddle(hit, p.droppedBy);
+        }
         for (const cat of cats) {
           if (!cat.flight && range(cat.p, hit) < 1.6) hear(cat, hit, 1.14);
         }
@@ -387,15 +614,44 @@ function stepProps(dt) {
           mesh.position.set(x * slide, y + bounce + 0.035 * (1 - u), z * slide);
           mesh.rotation.set(tilt + 0.65 * (1 - u), angle + 2 * (1 - u), 0, 'YXZ');
         }
+        if (p.splashes) {
+          for (const s of p.splashes) {
+            const u = cl(age / s.duration);
+            if (u >= 1) {
+              s.mesh.visible = false;
+            } else {
+              s.mesh.visible = true;
+              const y = 0.02 + s.peak * 4 * u * (1 - u);
+              s.mesh.position.set(s.x * u, y, s.z * u);
+              s.mesh.scale.setScalar(1.15 - 0.55 * u);
+            }
+          }
+        }
         if (age >= 0.6) {
           p.state = 'spent';
           p.brokenAt = p.debris.position.clone();
           p.reviveAt = t + rn(120, 210);
+          if (p.splashes) for (const s of p.splashes) s.mesh.visible = false;
         }
       }
     }
     const onShelf = g.parent === p.spot.shelf;
     p.shadow.position.set(g.position.x, onShelf ? p.spot.top.y + 0.002 : 0.003, g.position.z);
     p.shadow.material.opacity = onShelf ? 0.55 : 0.45 - 0.36 * sm(0.07, 0.74, g.position.y);
+  }
+
+  // Update spilled water puddle spread and lapping ripples.
+  if (waterPuddle.active) {
+    waterPuddle.spread = cl(waterPuddle.spread + dt * 1.45);
+    const size = mix(0.22, 1, sm(0, 1, waterPuddle.spread)) * (0.28 + 0.72 * sqrt(cl(waterPuddle.amount)));
+    waterPuddle.mesh.scale.setScalar(size);
+    const drinkers = cats.filter((c) => c.mode === 'drink' && c.drinkTarget === 'puddle');
+    if (drinkers.length) {
+      const pulse = (t * 2.1) % 1;
+      waterPuddle.ripple.scale.setScalar(1 + 5.5 * pulse);
+      waterPuddle.ripple.material.opacity = 0.55 * (1 - pulse);
+    } else {
+      waterPuddle.ripple.material.opacity = 0;
+    }
   }
 }

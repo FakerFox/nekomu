@@ -116,6 +116,7 @@ function strideTick(c, dt, speed) {
       'highNap',
       'stretch',
       'eat',
+      'drink',
       'sit',
       'spar',
       'groom',

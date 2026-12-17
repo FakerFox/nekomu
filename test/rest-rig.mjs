@@ -6,7 +6,7 @@ import { checkDescent, checkProfiles } from './cats.mjs';
 import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
-import { checkSocialAffinity, checkSnuggleContact, checkSparContact } from './social.mjs';
+import { checkSocialAffinity, checkSnuggleContact, checkSparContact, checkWrestle } from './social.mjs';
 import { checkPlush, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
 import { checkSleep, checkFurnitureRest, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
@@ -50,6 +50,86 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkSocialAffinity);
   await runScenario(browser, checkSnuggleContact);
   await runScenario(browser, checkSparContact);
+  await runScenario(browser, checkWrestle);
+  await runScenario(browser, checkMotionViewer);
+}
+
+function checkMotionViewer() {
+  function check(ok, message) {
+    if (!ok) throw Error(message);
+  }
+  // Neither a single-cat household nor modified bonds should alter the examples.
+  count(1, false);
+  setAffinity(0, 1, -0.8);
+  setAffinity(0, 2, 0.9);
+  startHand(cats[0]);
+  const live = cats, areas = walkAreas, clock = t, random = seed, hand = handCat;
+  const state = () => JSON.stringify([
+    [...affinityMap], [...changedBonds], journals, pets, cats.map(c => [c.mode, c.p, c.partner?.id, c.root.visible]),
+    foodLeft, milkLeft, shots, vel, mouseDir, scamper, nuisanceSeed, handMat.opacity, ballOwner?.id,
+    [ball, ballAO, mouseToy, visitor, stalk, milk, milkLiquid, food, bits, wandRig, handRig, handMesh]
+      .map(o => [o.visible, o.position, o.quaternion, o.scale, o.material?.opacity]),
+  ]);
+  const before = state();
+  const kinds = [...document.querySelectorAll('[data-pass]')].map(b => b.dataset.pass);
+  check(new Set(kinds).size === kinds.length && Object.keys(motionClips).every(k => kinds.includes(k)), 'missing clip');
+  let hold;
+  for (const kind of ['wrestle', ...kinds]) {
+    beginReview(kind);
+    const frames = review.frames, phases = frames.map(f => f[0].phase);
+    check(frames.length > 60 && phases.every(Boolean), kind + ' missing phases');
+    for (const frame of frames) for (const f of frame) {
+      check(f.bones.every(Number.isFinite) && Number.isFinite(f.p.lengthSq()), kind + ' invalid pose');
+      if (f.props) for (const [p, q, s] of f.props)
+        check(Number.isFinite(p.lengthSq() + q.lengthSq() + s.lengthSq()), kind + ' invalid prop');
+    }
+    if (kind === 'snuggle') {
+      const [a, b] = frames.at(-1);
+      check(phases.includes('背中を寄せる') && range(a.p, b.p) < 0.25, 'no contact during nap');
+    }
+    if (kind === 'spar' || kind === 'wrestle') {
+      check(review.hz === 120 && review.speed === 1, 'fight playback speed');
+      // Verify the poses in the recording, including the answering cat.
+      for (const [i, frame] of review.impacts.entries()) {
+        if (frame < 0) continue;
+        const actor = i % 2;
+        const side = (actor ? 1 : -1) * (i < 3 ? 1 : -1);
+        const toe = V(side * 0.044, 0.016, 0.137).applyMatrix4(
+          M().fromArray(frames[frame][actor].bones, (side > 0 ? 13 : 9) * 16));
+        check(toe.y > 0.19 && toe.z > 0.24, 'missing strike ' + i + ' in ' + kind);
+      }
+    }
+    if (kind === 'wrestle') {
+      const i = phases.indexOf('肩に前足を掛ける');
+      check(i > 0 && phases.indexOf('横に転がる') > i && phases.indexOf('後ろ足で蹴り返す') > i &&
+        phases.at(-1) === 'にらみ合う', 'incomplete replay');
+      const frame = frames[i + 45][1];
+      if (hold) check(frame.bones.every((n, j) => n === hold[j]), 'different poses on replay');
+      hold = frame.bones;
+    }
+    if (kind === 'ball' || kind === 'mouse') {
+      check(phases.includes('前足で弾く') && frames[0][0].props[0][0].distanceTo(frames.at(-1)[0].props[0][0]) > 0.2,
+        kind + ' did not move');
+    }
+    if (kind === 'knock' || kind === 'bump') {
+      const height = frame => frame[0].props[1][0].y;
+      check(height(frames[0]) - height(frames.at(-1)) > 0.45, kind + ' did not fall');
+    }
+    if (kind === 'pet' || kind === 'punch' || kind === 'carry') {
+      const idx = Math.floor(frames.length / 2);
+      seekReview(idx);
+      showReview(0);
+      const mid = propFrame(review.stage.objects);
+      seekReview(0);
+      showReview(0);
+      seekReview(idx);
+      showReview(0);
+      check(JSON.stringify(mid) === JSON.stringify(propFrame(review.stage.objects)), kind + ' scrub drift');
+    }
+    check(t === clock && seed === random && cats === live && areas === walkAreas && handCat === hand, kind + ' changed room');
+  }
+  endReview();
+  check(state() === before, 'replay changed household, cats or props');
 }
 
 function checkStartup() {

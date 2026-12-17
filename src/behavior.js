@@ -302,6 +302,7 @@ function hear(c, source, duration) {
   c.alertPoint = source.clone();
 }
 function act(c, mode, seconds = 0) {
+  if (c.wrestle && mode !== 'spar') cancelPair(c);
   // Don't rewind a torso that's already upside down on a second click.
   if (mode === 'roll' && c.mode === mode && c.rollPlan && t - c.since < c.timer) return;
   if (mode === 'roll') {
@@ -368,6 +369,8 @@ function go(c, p, m = 'walk') {
 function cancelPair(c) {
   let o = c.partner;
   if (o) {
+    c.wrestle = o.wrestle = null;
+    c.manualSpar = o.manualSpar = false;
     o.partner = c.partner = null;
     c.socialCooldown = max(c.socialCooldown || 0, t + rn(5, 9));
     o.socialCooldown = max(o.socialCooldown || 0, t + rn(5, 9));
@@ -462,6 +465,8 @@ function addCat(entering, id = homeOrder[cats.length]) {
   c.scratch = c.wash = c.careTime = 0;
   c.rolling = c.rollAge = c.recline = c.sleepFeet = c.tailShow = c.loaf = c.sideSit = 0;
   c.rollPlan = c.sleepPlan = null;
+  c.wrestle = c.grip = null;
+  c.manualSpar = false;
   c.rim = null;
   c.quietUntil = 0;
   c.dazzleAt = -Infinity;
@@ -653,6 +658,7 @@ function tryQuietNap(c) {
   return true;
 }
 function next(c) {
+  if (inReplay(c)) return act(c, 'wait', 12);
   if (c.place) {
     drop(c);
     return;
@@ -786,6 +792,7 @@ function pair(c, style, user = false) {
   o.partner = c;
   c.social = o.social = style;
   if (style === 'spar') {
+    c.manualSpar = o.manualSpar = user;
     c.sparPaw = choosePaw(c, 0);
     o.sparPaw = choosePaw(o, 0);
   }
@@ -1286,6 +1293,7 @@ function tick(c, dt) {
     almost = false,
     resting = 0;
   c.wantMove = false;
+  if (m === 'spar' && o && !c.wrestle && age > c.timer) tryWrestle(c, o);
   if (tucked(c)) {
     denTick(c);
     return;
@@ -1447,7 +1455,7 @@ function tick(c, dt) {
         if (c.social === 'plush') {
           for (const k of [c, o]) act(k, 'tug', 3.45);
         } else {
-          let duration = c.social === 'spar' ? 4.28 : 4.44;
+          let duration = c.social === 'spar' ? sparDuration : 4.44;
           for (let k of [c, o]) act(k, k.social === 'spar' ? 'spar' : k.lead ? 'groom' : 'groomed', duration);
         }
       } else if (!almost) {
@@ -1647,7 +1655,7 @@ function tick(c, dt) {
     }
   }
   // Either cat can start the bout while the other still has a walking heading.
-  if (c.mode === 'spar' && c.partner) c.heading = yaw(p, c.partner.p);
+  if (c.mode === 'spar' && c.partner && !c.wrestle) c.heading = yaw(p, c.partner.p);
   if (c.mode === 'eat') c.heading = yaw(p, food.position);
   if (c.mode === 'drink')
     c.heading = yaw(p, c.drinkTarget === 'puddle' ? waterPuddle.pos : milk.position);
@@ -1741,6 +1749,7 @@ function stepGroup(dt) {
     a.pz = a.p.z;
     tick(a, dt);
   }
+  for (const a of cats) if (a.wrestle && a.lead) moveWrestlers(a, a.partner);
   separate(dt);
   for (let a of cats) {
     let speed = a.flight?.step

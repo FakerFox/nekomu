@@ -49,6 +49,7 @@ function baseAffinity(ia, ib) {
 function catAffinity(a, b) {
   const key = pairId(a, b);
   if (!key) return 0;
+  if (actors?.includes(a) && actors.includes(b)) return baseAffinity(a.id, b.id);
   if (!affinityMap.has(key)) {
     const ia = typeof a === 'number' ? a : a.id;
     const ib = typeof b === 'number' ? b : b.id;
@@ -66,6 +67,7 @@ function setAffinity(a, b, value) {
 }
 
 function nudgeAffinity(a, b, delta) {
+  if (inReplay(a)) return;
   setAffinity(a, b, catAffinity(a, b) + delta);
 }
 
@@ -189,7 +191,6 @@ function tickSocial(c, dt) {
     c.humanBlend = 0;
     c.catBlend = 0;
     c.catAlert = 0;
-    c.snuggleWith = null;
     return;
   }
 

@@ -409,7 +409,7 @@ function plushGrip(c) {
   return grip;
 }
 
-function posePlush() {
+function posePlush(pieces = plushPool) {
   for (const c of cats) {
     const p = c.plush;
     if (!p || c.mode === 'plushSearch') continue;
@@ -459,7 +459,7 @@ function posePlush() {
       root.quaternion.copy(held);
     }
   }
-  for (const p of plushPool) {
+  for (const p of pieces) {
     if (!p.root.visible) continue;
     const pos = p.root.position;
     p.shadow.position.set(pos.x, 0.002, pos.z);

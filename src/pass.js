@@ -444,6 +444,7 @@ function separate(dt) {
       }
 }
 function mobility(c, other) {
+  if (c.wrestle) return 0;
   // On the approach, let the visitor take the whole correction.
   if (other.flock?.back && other.flock.leader === c) return 0;
   if (c.mode === 'claw') return 0;

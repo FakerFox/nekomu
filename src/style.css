@@ -1002,6 +1002,9 @@ aside {
   border-right: 1px solid #caa88170;
   padding: 0 8px;
 }
+#reviewTop .modes button {
+  padding: 0 clamp(6px, 1vw, 14px);
+}
 #reviewBar {
   bottom: max(18px, env(safe-area-inset-bottom));
   flex-direction: column;
@@ -1151,6 +1154,9 @@ aside {
     border: 0;
     padding: 0;
   }
+  #reviewTop .modes button {
+    padding: 0 clamp(3px, 1vw, 7px);
+  }
   #reviewTop button {
     height: 29px;
     font-size: 12px;
@@ -1204,7 +1210,7 @@ aside {
 @media (max-width: 364px) {
   #reviewTop .modes button {
     font-size: 11px;
-    padding: 0 5px;
+    padding: 0 3px;
   }
   .reviewLine .hint {
     display: none;
@@ -1229,7 +1235,7 @@ aside {
   }
 }
 
-:is(#passModes, #soloModes):not([hidden]) {
+#reviewTop > [id$="Modes"]:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1241,6 +1247,20 @@ aside {
   box-shadow: 0 4px 18px #45271316;
   border-radius: 25px;
   padding: 4px 8px;
+  max-width: 96vw;
+}
+@media (max-width: 610px) {
+  #reviewTop > [id$="Modes"]:has(:nth-child(6)):not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    border-radius: 20px;
+    width: 100%;
+    justify-content: stretch;
+  }
+  #reviewTop > [id$="Modes"]:has(:nth-child(6)) button {
+    font-size: clamp(10px, 3vw, 12px);
+    padding: 0 3px;
+  }
 }
 #legend {
   display: flex;
@@ -1265,7 +1285,7 @@ aside {
   }
   .reviewLine #demoPhase {
     min-width: 0;
-    font-size: clamp(11px, 3.4vw, 14px);
+    font-size: clamp(11px, 3.1vw, 14px);
   }
   #reviewTop #soloModes button {
     padding: 0 2px;
@@ -1274,11 +1294,11 @@ aside {
   .reviewLine .hint {
     display: none;
   }
-  #reviewTop :is(#passModes, #soloModes) {
+  #reviewTop > [id$="Modes"]:not([hidden]) {
     padding: 3px 4px;
     width: 100%;
   }
-  #reviewTop :is(#passModes, #soloModes) button {
+  #reviewTop > [id$="Modes"] button {
     padding: 0 4px;
     font-size: 11px;
   }
@@ -1287,7 +1307,7 @@ aside {
   }
 }
 @media (max-width: 330px) {
-  #reviewTop :is(#passModes, #soloModes) button {
+  #reviewTop > [id$="Modes"] button {
     font-size: 10px;
     padding: 0 2px;
   }

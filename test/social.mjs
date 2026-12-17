@@ -84,7 +84,8 @@ export function checkSparContact() {
       go(c, ahead(c.p, c.dir, 1));
     }
     if (!pair(a, 'spar', true)) throw Error('could not start sparring');
-    const hits = [0, 0];
+    const hits = [0, 0], paws = [[], []];
+    const beats = [];
     for (let frame = 0; frame < 600 && a.partner; frame++) {
       update(dt);
       for (const c of cats) {
@@ -98,15 +99,192 @@ export function checkSparContact() {
         const age = t - c.since;
         if (age >= 0.75 && age - dt < 0.75) checkDisplay(c);
         const action = interaction(c, age);
+        const samples = paws[c.id];
+        samples.push([-1, 1].map(s => V(s * 0.044, 0.016, 0.137).applyMatrix4(c.m[s > 0 ? 13 : 9])));
         if (action.reach < 0.999) continue;
         if (angle > 0.06) throw Error('sparring cat turned away');
         const gap = pawGap(c, action.paw);
         if (!(gap < 0.004 && gap > -0.012)) throw Error(c.name + ' ' + action.kind + ' paw gap ' + gap);
-        if (interaction(c, age - dt).reach < 0.999) hits[c.id]++;
+        if (interaction(c, age - dt).reach >= 0.999) throw Error('held the paw against the face');
+        const k = action.paw > 0 ? 1 : 0;
+        const d = samples.at(-1)[k].clone().sub(samples.at(-3)[k]);
+        if (action.kind === 'bat' && -action.paw * d.x < max(0.08, 1.5 * abs(d.z)))
+          throw Error('swat did not come in from the side');
+        if (action.kind === 'poke' && d.y > -0.018) throw Error('no downward stroke');
+        if (interaction(c, age + 0.11).reach > 0.02) throw Error('slow withdrawal');
+        beats.push(age);
+        hits[c.id]++;
       }
     }
     if (hits[0] !== 4 || hits[1] !== 3) throw Error('incomplete exchange: ' + hits);
+    if (beats[2] - beats[0] > 0.33 || beats[3] - beats[2] < 0.37 || beats[6] - beats[3] > 0.43)
+      throw Error('expected two short volleys');
   }
+}
+
+export function checkWrestle() {
+  seed = 28;
+  const [a, third, b] = cats;
+  cats = [a, b];
+  homeOrder.splice(0, 3, 0, 2, 1);
+  count(2, false);
+  function check(ok, msg) {
+    if (!ok) throw Error(msg + ' at ' + t.toFixed(2));
+  }
+  function step(n = 1) {
+    while (n--) {
+      update(1 / 60);
+      for (const c of cats) {
+        pose(c, 1 / 60);
+        c.root.updateMatrixWorld();
+      }
+    }
+  }
+  function start(lead, side, left = 1, right = 1) {
+    latest = -1e9;
+    for (const c of cats) {
+      disconnect(c);
+      resetSlip(c);
+      c.ground = c.place = c.flight = null;
+      c.speed = c.actual = c.curl = c.recline = c.sit = c.stretch = 0;
+      c.size = c === a ? left : right;
+      c.root.scale.setScalar(c.size);
+      c.model.geometry = modelHigh;
+      c.p.set(c === a ? -0.59 : 0.59, 0, 0.13);
+      c.dir = c.heading = c.root.rotation.y = c.lastDir = c === a ? PI / 2 : -PI / 2;
+      c.socialCooldown = t + 30;
+      act(c, 'wait', 6);
+    }
+    select(lead);
+    doAction('spar');
+    lead.sparPaw = side;
+    for (let i = 0; i < 500 && !lead.wrestle; i++) step();
+    check(a.wrestle && a.wrestle === b.wrestle && t - a.since >= sparDuration, 'exchange cut short or no shared clock');
+  }
+  const { position, skinIndex } = nearBody.attributes, p = V();
+  function contact(c, front, s) {
+    const other = c.partner, toe = joints[front ? 0 : 1][3];
+    const pad = V(s * toe.x, 0.016, toe.z + 0.006).applyMatrix4(c.m[(front ? 9 : 17) + (s > 0 ? 4 : 0)]);
+    other.root.worldToLocal(c.root.localToWorld(pad));
+    let gap = Infinity;
+    for (let i = 0; i < position.count; i++) {
+      const bone = skinIndex.getX(i);
+      if (bone > 5 || bone < (front ? 4 : 2)) continue;
+      other.model.applyBoneTransform(i, p.fromBufferAttribute(position, i));
+      gap = min(gap, pad.distanceTo(p) * other.size);
+    }
+    return gap;
+  }
+  function checkLimbs(c, frame) {
+    const head = c.partner.root.localToWorld(c.partner.head.clone());
+    const feet = [];
+    for (let leg = 0; leg < 4; leg++) {
+      const side = leg % 2 ? 1 : -1;
+      let from;
+      for (const [j, ref] of joints[leg < 2 ? 0 : 1].entries()) {
+        const p = V(side * ref.x, ref.y, ref.z).applyMatrix4(c.m[6 + leg * 4 + j]);
+        c.root.localToWorld(p);
+        if (from) {
+          const nearest = new T.Line3(from, p).closestPointToPoint(head, true, V());
+          check(nearest.distanceTo(head) > 0.04 * c.partner.size, 'leg through head ' + leg + ' frame ' + frame);
+        }
+        from = p;
+      }
+      feet.push(from);
+    }
+    return feet;
+  }
+  for (const [lead, side, left, right] of [[a, 1, 1, 1], [b, -1, 0.84, 1.075], [a, -1, 0.84, 1.075]]) {
+    start(lead, side, left, right);
+    const other = lead.partner;
+    const initial = lead.dir;
+    let planted;
+    for (let i = 0; i < 138; i++) {
+      check(a.p.x < b.p.x && a.partner === b && b.partner === a, 'swapped sides or separated early');
+      check(a.root.localToWorld(a.head.clone()).distanceTo(b.root.localToWorld(b.head.clone())) > 0.1, 'heads crossed');
+      const feet = checkLimbs(lead, i);
+      checkLimbs(other, i);
+      if (i === 42) planted = feet;
+      if (i > 42 && i < 73)
+        check([2, 3].every(j => feet[j].distanceTo(planted[j]) < 0.003), 'sliding rear support');
+      if (i === 17) {
+        check(!other.grip.roll && cats.every((c) => contact(c, true, side) < 0.024), 'missing shoulder hold');
+      }
+      if (i === 39) {
+        check(side * ang(lead.dir - initial) > 0.35 && side * ang(other.dir - initial - PI) < -0.3, 'no pivot');
+      }
+      if ([46, 54, 63, 71].includes(i)) {
+        const paw = i === 46 || i === 63 ? side : -side;
+        check(cats.every((c) => contact(c, true, side) < 0.024), 'lost shoulder hold');
+        check(contact(other, false, paw) < 0.025 && contact(other, false, -paw) > 0.055, 'missed kick');
+      }
+      if (i % 6 === 0) for (const c of cats) {
+        let lowest = Infinity;
+        for (let j = 0; j < position.count; j++) {
+          c.model.applyBoneTransform(j, p.fromBufferAttribute(position, j));
+          check(p.y >= -0.002, 'sank below floor');
+          if (skinIndex.getX(j) <= 2) lowest = min(lowest, p.y);
+        }
+        if (c === other && i >= 42 && i <= 72) check(lowest < 0.014, 'floating flank');
+      }
+      if (i > 105) check(range(a.p, b.p) > 0.65 && abs(ang(a.dir - yaw(a.p, b.p))) < 0.1, 'no face-off');
+      const x = a.p.clone(), y = b.p.clone();
+      step();
+      check(max(range(x, a.p), range(y, b.p)) < 0.029, 'teleport');
+    }
+    step(9);
+    check(cats.every((c) => !c.wrestle && !c.partner), 'did not release');
+  }
+  start(a, 1);
+  step(52);
+  select(b);
+  doAction('call');
+  step(20);
+  check(cats.every((c) => !c.wrestle && !c.partner && !c.grip), 'stuck after recall');
+  start(b, -1);
+  step(61);
+  count(1, false);
+  step(20);
+  check([a, b].every((c) => !c.wrestle && !c.partner && !c.grip), 'stuck during departure');
+
+  // The original exchange must still end normally when the extension is unsafe.
+  a.partner = b;
+  b.partner = a;
+  a.mode = b.mode = 'spar';
+  a.manualSpar = true;
+  a.lead = true;
+  a.sparPaw = 1;
+  a.p.set(-0.26, 0, 0);
+  b.p.set(0.26, 0, 0);
+  b.exit = null;
+  for (const key of ['foodFight', 'place', 'flight', 'exit']) {
+    b[key] = true;
+    tryWrestle(a, b);
+    check(!a.wrestle, 'unexpected bout with ' + key);
+    b[key] = null;
+  }
+  third.p.set(0.4, 0, 0);
+  third.root.visible = true;
+  cats.push(third);
+  tryWrestle(a, b);
+  check(!a.wrestle, 'blocked escape');
+  cats.pop();
+  const areas = walkAreas;
+  walkAreas = [{ left: -0.3, right: 0.3, back: -1, front: 1 }];
+  tryWrestle(a, b);
+  check(!a.wrestle, 'escape through furniture');
+  walkAreas = areas;
+  a.manualSpar = false;
+  seed = 1;
+  tryWrestle(a, b);
+  check(!a.wrestle, 'every exchange escalates');
+  seed = 2000;
+  tryWrestle(a, b);
+  check(a.wrestle, 'no spontaneous bout');
+  third.p.copy(a.wrestle.first.away);
+  cats.push(third);
+  moveWrestlers(a, b);
+  check(!a.partner && !b.partner && !a.wrestle && !b.wrestle, 'late obstruction did not interrupt bout');
 }
 
 export function checkSnuggleContact() {

@@ -57,9 +57,20 @@
     <div class="inReview glass" id="reviewTop">
       <button id="leaveReview" title="部屋に戻る（Esc）">‹　部屋に戻る</button>
       <div class="modes">
-        <button data-pass="up">飛び乗り</button><button data-pass="down">飛び降り</button
-        ><button data-pass="hop">幅跳び</button><button id="passTab">すれ違い</button>
-        <button id="soloTab">しぐさ</button>
+        <button id="jumpTab" aria-controls="jumpModes">ジャンプ</button>
+        <button id="passTab" aria-controls="passModes">すれ違い</button>
+        <button id="soloTab" aria-controls="soloModes">しぐさ</button>
+        <button aria-controls="restModes">休む</button>
+        <button aria-controls="dailyModes">日常</button>
+        <button aria-controls="playModes">遊ぶ</button>
+        <button aria-controls="reactionModes">反応</button>
+        <button aria-controls="pairModes">2匹</button>
+      </div>
+      <div id="jumpModes" hidden>
+        <button data-pass="up">飛び乗り</button><button data-pass="down">飛び降り</button>
+        <button data-pass="hop">幅跳び</button>
+        <button data-pass="tower">タワー</button><button data-pass="steps">階段下り</button>
+        <button data-pass="bed">ベッド</button>
       </div>
       <div id="passModes" hidden>
         <button data-pass="head">正面</button><button data-pass="offset">少しずれて</button
@@ -70,6 +81,38 @@
         <button data-pass="turn">振り向く</button><button data-pass="corner">角を曲がる</button>
         <button data-pass="gait">歩く・走る</button>
         <button data-pass="wash">前足をなめる</button><button data-pass="scratch">背中をかく</button>
+      </div>
+      <div id="restModes" hidden>
+        <button data-pass="sit">座る</button><button data-pass="loaf">香箱座り</button>
+        <button data-pass="sideSit">片寄せ</button><button data-pass="listen">聞き耳</button>
+        <button data-pass="roll">ごろごろ</button><button data-pass="nap">昼寝</button>
+        <button data-pass="hug">抱っこ寝</button>
+        <button data-pass="stretch">伸び</button>
+      </div>
+      <div id="dailyModes" hidden>
+        <button data-pass="tail">しっぽ</button><button data-pass="stare">見上げる</button>
+        <button data-pass="flehmen">フレーメン</button><button data-pass="eat">おやつ</button>
+        <button data-pass="drink">ミルク</button><button data-pass="box">箱の出入り</button>
+        <button data-pass="claw">爪とぎ</button>
+        <button data-pass="litter">トイレ</button>
+      </div>
+      <div id="playModes" hidden>
+        <button data-pass="ball">ボール</button><button data-pass="mouse">ネズミ</button>
+        <button data-pass="punch">バネ遊び</button><button data-pass="flick">羽根を追う</button>
+        <button data-pass="carry">ぬいぐるみ</button>
+        <button data-pass="wand">頬ずり</button>
+        <button data-pass="knock">前足で落とす</button><button data-pass="bump">肩で押す</button>
+      </div>
+      <div id="reactionModes" hidden>
+        <button data-pass="pet">なでる</button>
+        <button data-pass="rub">呼ぶ・すりすり</button><button data-pass="bird">小鳥を追う</button>
+        <button data-pass="rain">雨粒に触る</button><button data-pass="thunder">雷に驚く</button>
+      </div>
+      <div id="pairModes" hidden>
+        <button data-pass="groom">毛づくろい</button><button data-pass="snuggle">添い寝</button>
+        <button data-pass="tease">ちょっかい</button><button data-pass="pursue">追いっこ</button>
+        <button data-pass="tug">引っ張り合い</button>
+        <button data-pass="spar">猫パンチ</button><button data-pass="wrestle">取っ組み合い</button>
       </div>
       <button id="overhead">真上に戻す</button>
       <button id="hideReview" title="操作を隠す（H）" aria-label="操作を隠す" aria-keyshortcuts="H">
@@ -558,7 +601,7 @@
       </section>
       <section role="tabpanel" id="watchGuide" aria-labelledby="watchTab" tabindex="0" hidden>
         <dl>
-          <div><dt>動きを選ぶ</dt><dd>下の「動きを見る」で、ジャンプやすれ違いをスロー再生。「しぐさ」では方向転換やお手入れも観察できます。</dd></div>
+          <div><dt>動きを選ぶ</dt><dd>下の「動きを見る」で、ジャンプやしぐさ、昼寝、食事、遊びをスロー再生。「2匹」では添い寝や取っ組み合いも観察できます。</dd></div>
           <div><dt>コマ送り</dt><dd>スライダーか <kbd>←</kbd> <kbd>→</kbd> で前後のコマへ。画面をタップするか <kbd>Space</kbd> で再生・一時停止します。</dd></div>
           <div><dt>肩・腰と足跡</dt><dd>チェックで目印を切り替えます。「振り向く」「角を曲がる」では足跡も表示できます。緑は前足、赤は後ろ足です。</dd></div>
           <div><dt>後ろ足の骨格</dt><dd>股関節から膝、飛節、足先までを線で結びます。黄色い点が膝、水色の点が飛節です。ドラッグで観察する角度を変えられます。</dd></div>

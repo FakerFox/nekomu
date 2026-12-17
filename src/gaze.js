@@ -87,6 +87,8 @@ function findCrossingTarget(c, g) {
     consider('cat:' + o.id, V(o.p.x, o.p.y + 0.22 * o.size, o.p.z), vx, vz, spd, jumping ? 1.15 : 0);
   }
 
+  // A toy in the paused room must not draw a demonstration cat's eyes.
+  if (inReplay(c)) return best;
   if (mouseMode && (t < scamper || ballSkyDrop || ball.position.y > 0.08)) {
     const vx = ballSkyDrop ? vel.x : sin(mouseDir) * 1.45;
     const vz = ballSkyDrop ? vel.z : cos(mouseDir) * 1.45;

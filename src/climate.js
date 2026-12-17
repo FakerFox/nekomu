@@ -122,7 +122,7 @@ function avoidChill(c) {
   }
   return false;
 }
-// Odds of lying belly up, scaled for warmth: rare in the cold, likely in sun.
+// Odds of rolling around, scaled for warmth: rare in the cold, likely in sun.
 function rollOdds(c) {
   if (climate.off) return c.habit.roll;
   if (sunny(c.p)) return min(0.9, c.habit.roll + 0.25);

@@ -209,7 +209,12 @@ export function checkSleepingPoses() {
     for (let i = 0; i < 500; i++) {
       seed = nextSeed(seed);
       const before = seed;
-      const nap = planNap(c, 30, false);
+      const nap = planNap(c, 150, false);
+      if (nap.poses) {
+        const rolls = nap.poses.filter((p) => p.kind === 'sleepBack');
+        check(rolls.length <= 1 && (!rolls.length || rolls[0].length <= 4.2), 'prolonged upside-down nap');
+        check(nap.poses.at(-1).kind === 'sleepSide', 'nap extension would keep paws in the air');
+      }
       if (nap.poses?.[0].kind === 'sleepSide') side++;
       if (nap.poses?.[0].kind === 'sleepBack') back++;
       if (nap.twitches.length) twitch++;
@@ -221,8 +226,10 @@ export function checkSleepingPoses() {
     }
     return { side, back, twitch, slip };
   }
-  const quiet = sample(sleepy), relaxed = sample(laidBack), active = sample(lively);
-  check(quiet.side > 2 * relaxed.side && relaxed.back > 2 * quiet.back, 'missing posture preferences');
+  const calm = sample(ordinary), quiet = sample(sleepy), relaxed = sample(laidBack), active = sample(lively);
+  check(quiet.side > 1.5 * calm.side && relaxed.back > 2 * quiet.back, 'missing posture preferences');
+  for (const sample of [calm, quiet, relaxed, active])
+    check(sample.back < 55 && sample.side > 6 * sample.back, 'belly-up sleep too common');
   check(active.twitch > relaxed.twitch && relaxed.twitch > quiet.twitch, 'missing movement preferences');
   check(active.slip > quiet.slip && active.slip < 125, 'wrong fall frequency');
 
@@ -231,6 +238,7 @@ export function checkSleepingPoses() {
   act(c, 'nap', 24);
   check(!c.sleepPlan.poses, 'stretched into furniture');
   c.p.z = 0;
+  seed = 2; // A restless nap with one turn after stretching out.
   act(c, 'nap', 24);
   advance(132);
   const plan = c.sleepPlan, since = c.since;
@@ -241,13 +249,28 @@ export function checkSleepingPoses() {
   const up = paw(1), down = paw(-1);
   advance(Math.round((plan.twitches[0] + 0.1 - (t - since)) * 60));
   check(paw(1).distanceTo(up) > 0.008 && paw(-1).distanceTo(down) < 0.005, 'wrong paw twitch');
-  advance(Math.round((plan.poses[1].start + 1.3 - (t - since)) * 60));
+  const turn = plan.poses[1];
+  check(turn?.kind === 'sleepBack', 'missing occasional sleeping turn');
+  advance(Math.round((turn.start + 1.3 - (t - since)) * 60));
   check(chest().y < -0.95 && c.eyeOpen < 0.01 && c.head.y < 0.085, 'did not roll in sleep');
+  const end = turn.start + turn.length;
   doAction('sleep');
-  advance(60);
+  advance(6);
   check(c.sleepPlan === plan && c.since === since && chest().y < -0.95, 'repeated sleep rewound the roll');
   status();
   check($('state').textContent === '仰向けでお昼寝', 'wrong sleeping label');
+  advance(Math.round((end + 1.25 - (t - since)) * 60));
+  check(c.timer > 24 && abs(chest().y) < 0.16 && paw(-1).y < 0.032, 'extended the back pose instead of resting on the flank');
+  c.habit = { ...sleepy, sprawl: 0, bellyUp: 1, restless: 0 };
+  act(c, 'nap', 100);
+  const duration = c.sleepPlan.poses[0].length;
+  advance(Math.round((0.85 + 0.3 * duration) * 60));
+  const face = V(0, 1, 0).transformDirection(c.m[39]);
+  const hock = () => V(-0.047, 0.093, -0.149).applyMatrix4(c.m[16]).y;
+  check(hock() < 0.024, 'lower hock in the air');
+  advance(Math.round(0.26 * duration * 60));
+  check(hock() < 0.024 && face.angleTo(V(0, 1, 0).transformDirection(c.m[39])) > 0.2, 'rigid sleeping turn');
+  check(chest().y < -0.95 && c.eyeOpen < 0.01, 'expected brief belly-up rest');
   doAction('walk', V(0, 0, 1));
   advance(1);
   check(chest().y < -0.8, 'interrupted pose snapped upright');

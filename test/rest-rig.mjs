@@ -22,6 +22,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkNeckStability);
   await runScenario(browser, checkFullRoom);
   await runScenario(browser, checkRest);
+  await runScenario(browser, checkRolling);
   await runScenario(browser, checkSleep);
   await runScenario(browser, checkFurnitureRest);
   await runScenario(browser, checkSleepingPoses);
@@ -108,6 +109,62 @@ function checkEyes() {
         }
       }
     }
+  }
+}
+
+function checkRolling() {
+  seed = 17;
+  const check = (ok, msg) => { if (!ok) throw Error(msg + ' at ' + t.toFixed(3)); };
+  for (const c of [cats[0], cats[3]]) {
+    for (const other of cats) if (other !== c) other.p.set(2, 0, 1);
+    c.p.set(0, 0, 0);
+    c.dir = c.heading = c.root.rotation.y = 0;
+    c.blink = Infinity;
+    const side = c.id % 2 ? -1 : 1;
+    const axis = (i) => V(0, 1, 0).transformDirection(c.m[i]);
+    const paw = (s) => V(s * 0.044, 0.019, 0.127).applyMatrix4(c.m[s > 0 ? 13 : 9]);
+    const until = (age) => {
+      while (t - c.since < age - 1e-6) {
+        const head = axis(39);
+        t += 1 / 60;
+        pose(c, 1 / 60);
+        check(axis(39).dot(head) > 0.95, 'head snapped during roll');
+      }
+    };
+    act(c, 'wait', 1);
+    until(1);
+    act(c, 'roll', 24);
+    const cross = c.rollPlan.find((m) => m.kind === 'across');
+    const peek = c.rollPlan.find((m) => m.kind === 'peek');
+    check(cross && peek && cross.start < 4.2 && peek.start < 11, 'missing first bout or look');
+    check(c.rollPlan.filter((m) => ['across', 'turn', 'rub'].includes(m.kind)).length >= 4, 'too few turns');
+    until(cross.start);
+    check(axis(2).x * side < -0.9 && paw(-side).y < 0.034, 'wrong starting flank');
+    until(cross.start + cross.length * 0.23);
+    check(axis(2).y < -0.98 && axis(0).x * side < -0.35 && axis(39).x * side > 0.3, 'head and hips turned together');
+    until(cross.start + cross.length * 0.49);
+    check(axis(2).x * side > 0.9 && paw(side).y < 0.034 && paw(-side).y > 0.04, 'did not change supporting paw');
+    until(cross.start + cross.length * 0.735);
+    check(axis(2).y < -0.98 && axis(0).x * side > 0.35, 'did not roll back');
+    until(cross.start + cross.length);
+    check(axis(2).x * side < -0.9 && paw(-side).y < 0.034, 'did not return to first flank');
+    until(peek.start);
+    const face = V(0, 0, 1).transformDirection(c.m[39]), lower = paw(-side), cheek = c.head.y;
+    until(peek.start + peek.length * 0.28);
+    check(face.angleTo(V(0, 0, 1).transformDirection(c.m[39])) > 0.17 && c.eyeOpen > 0.45, 'no glance before head lift');
+    until(peek.start + peek.length * 0.64);
+    check(c.head.y > cheek + 0.024 && paw(-side).distanceTo(lower) < 0.006, 'expected head lift with resting paw');
+    act(c, 'wait', 1);
+    until(1);
+    act(c, 'roll', 20);
+    const next = c.rollPlan.find((m) => m.kind === 'across');
+    until(next.start + next.length * 0.5);
+    act(c, 'wait', 1);
+    until(1);
+    check(!c.recline && axis(2).y > 0.98, 'interrupted far flank did not unwind');
+    cats[1].p.set(-side * 0.36, 0, 0);
+    const crowded = planRoll(c, 24);
+    check(!crowded.some((m) => m.kind === 'across') && crowded.some((m) => m.kind === 'rub'), 'rolled into neighbour');
   }
 }
 
@@ -221,8 +278,10 @@ function checkRest() {
       for (const cat of cats) pose(cat, 1 / 60);
     }
   };
-  for (const mode of ['roll', 'nap']) {
-    const side = mode === 'roll' ? -1 : 1;
+  for (const posture of ['roll', 'curled', 'side']) {
+    const mode = posture === 'roll' ? 'roll' : 'nap';
+    const side = posture === 'curled' ? 1 : -1;
+    host.habit = mode === 'roll' ? laidBack : { ...laidBack, sprawl: +(posture === 'side'), bellyUp: 0 };
     for (const cat of cats) {
       resetSlip(cat);
       cat.ground = null;
@@ -243,7 +302,7 @@ function checkRest() {
     advance(47);
     const paw = host.paws[side > 0 ? 1 : 0];
     check(side * paw.position.x > 0.16 && host.head.y > 0.096, 'no paw or head response');
-    check((mode === 'nap' ? host.curl : host.recline) > 0.95, 'host stood up to swat');
+    check((posture === 'curled' ? host.curl : host.recline) > 0.95, 'host stood up to swat');
     advance(44);
     check(!host.partner && !visitor.partner && visitor.mode === 'walk', 'pair did not separate');
     check(!pair(visitor, 'tease'), 'immediate repeat visit');
@@ -263,6 +322,7 @@ function checkRest() {
     disconnect(visitor);
     check(host.mode === mode && !host.partner && host.since === since, 'recall woke the host');
   }
+  host.habit = laidBack;
   select(host);
   doAction('walk', V(0, 0, 1));
   advance(90);

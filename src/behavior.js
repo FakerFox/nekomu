@@ -88,7 +88,7 @@ let labels = {
   napCircle: '寝る位置を決めています',
   nap: '丸まってお昼寝',
   listen: '寝転んで聞き耳',
-  roll: '仰向けでごろごろ',
+  roll: '寝転んでごろごろ',
   tail: 'しっぽをゆらゆら',
   wand: '羽根を目で追う',
   flick: '羽根にくぎづけ',
@@ -306,7 +306,7 @@ function act(c, mode, seconds = 0) {
   if (mode === 'roll' && c.mode === mode && c.rollPlan && t - c.since < c.timer) return;
   if (mode === 'roll') {
     seconds ||= c.habit.linger ? rn(48, 96) : rn(18, 28);
-    c.rollPlan = planRoll(seconds, c.habit.linger);
+    c.rollPlan = planRoll(c, seconds);
   }
   if (mode === 'nap') seconds ||= c.habit.linger ? rn(65, 150) : rn(7, 13);
   c.sleepPlan = mode === 'nap' || mode === 'highNap' ? planNap(c, seconds, mode === 'highNap') : null;

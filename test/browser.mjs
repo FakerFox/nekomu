@@ -273,7 +273,7 @@ try {
   await extra('listen');
   await waitForState('寝転んで聞き耳');
   await extra('roll');
-  await waitForState('仰向けでごろごろ');
+  await waitForState('寝転んでごろごろ');
   await extra('tail');
   await waitForState('しっぽをゆらゆら');
   await extra('pot');

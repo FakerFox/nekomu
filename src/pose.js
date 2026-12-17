@@ -513,7 +513,7 @@ function pose(c, dt) {
     if (rest) {
       reclineSpine(rest, i, p);
       roll = roll * (1 - rest.body) + rest.angle[i];
-      yaw = mix(yaw, (i - 1) * rest.side * (0.17 + 0.13 * rest.back - 0.12 * rest.reach), rest.flank);
+      yaw = mix(yaw, (i - 1) * rest.bendSide * (0.17 + 0.13 * rest.back - 0.12 * rest.reach), rest.flank);
     }
     pivot(
       m[i],

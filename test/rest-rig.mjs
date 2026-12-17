@@ -8,7 +8,7 @@ import { checkClimate } from './climate.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
 import { checkSocialAffinity, checkSparContact } from './social.mjs';
 import { checkPlush, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
-import { checkSleep, checkSleepingPoses } from './sleep.mjs';
+import { checkSleep, checkFurnitureRest, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
 import { checkClaws } from './claws.mjs';
 import { checkToyContact, checkLapping, checkSupport, checkTugFit } from './contact.mjs';
@@ -23,6 +23,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkFullRoom);
   await runScenario(browser, checkRest);
   await runScenario(browser, checkSleep);
+  await runScenario(browser, checkFurnitureRest);
   await runScenario(browser, checkSleepingPoses);
   await runScenario(browser, checkActivity);
   await runScenario(browser, checkRoom);

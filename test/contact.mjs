@@ -75,10 +75,9 @@ export function checkSupport() {
 
   // Sample the actual skinned belly and paws, including the plumper build.
   const { position, skinIndex, skinWeight } = nearBody.attributes;
-  for (const plump of [0, 1]) {
-    c.plump = plump;
-    act(c, 'nap', 30);
-    c.sleepPlan.poses = null;
+  function checkRestContact(mode) {
+    act(c, mode, 30);
+    if (c.sleepPlan) c.sleepPlan.poses = null;
     for (let i = 0; i < 135; i++) {
       update(1 / 60);
       pose(c, 1 / 60);
@@ -98,7 +97,23 @@ export function checkSupport() {
       if (torso > 0.6) belly = min(belly, q.y);
       floor = min(floor, q.y);
     }
-    check(floor > -0.001 && belly < 0.014, 'floating or buried nap ' + [plump, floor, belly]);
+    check(floor > -0.001 && belly < 0.014, 'floating or buried ' + mode + ' ' + [c.plump, floor, belly]);
+  }
+  const start = c.p.clone();
+  for (const plump of [0, 1]) {
+    c.plump = plump;
+    checkRestContact('nap');
+    c.place = shelfSpots[0];
+    c.p.copy(c.place.top);
+    c.dir = c.heading = yaw(c.p, c.place.base);
+    checkRestContact('loaf');
+    for (let i = 0; i <= 16; i++) {
+      const tail = V(0, 0, -0.35 * i / 16).applyMatrix4(c.m[22 + i]);
+      check(abs(tail.z) < shelfDepth / 2 - 0.025 && abs(tail.x) < 0.16, 'tail outside the shelf resting area');
+    }
+    c.place = null;
+    c.p.copy(start);
+    c.loaf = 0;
   }
 
   // A whole gallop cycle, from hind drive to fore reach and collection.

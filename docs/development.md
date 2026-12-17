@@ -88,7 +88,7 @@
 | [test/reactions.mjs](../test/reactions.mjs) | なでる手に対するまぶた・顔の傾き・片前足反応、稲光と雷鳴での反応分岐、うずくまり姿勢での肘の床面貫通防止 |
 | [test/social.mjs](../test/social.mjs) | 猫同士の相性（仲良しの寄り添い・相性の悪い相手の牽制・孤高タイプの独立性）、威嚇中の背中と首の輪郭・開口・逆毛、直角に出会う場合と体格の異なる2匹が正面から出会う場合の猫パンチ全7打の向きと接触（`checkSparContact`） |
 | [test/plush.mjs](../test/plush.mjs)、[test/claws.mjs](../test/claws.mjs) | ぬいぐるみの運搬・引っぱり合い・破損・抱っこ寝・探索、おもちゃの落下と器の水平降下（`checkSkyDrops`）、各面での爪とぎ接触・中断・修復（`checkClaws`） |
-| [test/sleep.mjs](../test/sleep.mjs)、[test/activity.mjs](../test/activity.mjs) | 床での睡眠前の位置決めと家具上での即時睡眠、性格別500試行の寝相分布・横向き下側手首の接地・最上段からの寝返り落下と空中姿勢回復・着地後の前足なめ（`checkSleepingPoses`）、部屋の活動量設定 |
+| [test/sleep.mjs](../test/sleep.mjs)、[test/activity.mjs](../test/activity.mjs) | 床での睡眠前の位置決めと家具上での即時睡眠、ソファ・本棚での見回しから休憩・昼寝への移行と途中の呼び戻し（`checkFurnitureRest`）、性格別500試行の寝相分布・横向き下側手首の接地・最上段からの寝返り落下と空中姿勢回復・着地後の前足なめ（`checkSleepingPoses`）、部屋の活動量設定 |
 
 ### 主な定量検証の記録
 

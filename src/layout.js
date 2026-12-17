@@ -237,7 +237,7 @@ function settleRoom(previous) {
     if (c === passenger) continue;
     const perch = !c.flight && c.place;
     const den = c.mode === 'boxsleep' && c.den;
-    if (den || (perch && !c.partner && ['highNap', 'perch', 'bedrest'].includes(c.mode))) {
+    if (den || (perch && !c.partner && (restingOnFurniture(c) || c.mode === 'bedrest'))) {
       const id = den ? 'box' + dens.indexOf(den) : perch === bedSpot ? 'bed' :
         perch.shelf ? 'shelf' : perch.route === platforms ? 'tower' : perch.route ? null : 'sofa';
       if (id) {

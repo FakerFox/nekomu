@@ -104,6 +104,11 @@ function doAction(id, point) {
     }
     disconnect(c);
     if (id === 'sleep') return c.place ? highNap(c) : startFloorNap(c, { manual: true });
+    if ((id === 'loaf' && c.place?.shelf) || ((id === 'loaf' || id === 'sideSit') && spots.includes(c.place))) {
+      // A request made on landing should still let the cat turn away from the backrest.
+      if (abs(ang(yaw(c.p, c.place.base) - c.dir)) > 0.12) return restAtGoal(c, id);
+      return settleOnFurniture(c, id);
+    }
     if (id === 'claw' && (!c.place || (point === 'cushion' && spots.includes(c.place)))) {
       if (!seekClaws(c, point)) {
         act(c, c.place ? 'perch' : 'wait', 1.2);
@@ -127,7 +132,11 @@ function doAction(id, point) {
       return;
     }
     if (id === 'shelf' && c.place?.shelf) return drop(c);
-    if (id === 'sofa' && c.place === point) return restAtGoal(c);
+    if (id === 'sofa' && c.place === point) {
+      if (c.mode === 'perch') c.restAfterWatch ??= 'auto';
+      else if (!restingOnFurniture(c)) restAtGoal(c);
+      return;
+    }
     if (route && c.place?.route === route) {
       if (!point) return leaveSteps(c, true);
       if (!changeStep(c, point)) notify('下の段にほかの猫がいます');
@@ -140,7 +149,7 @@ function doAction(id, point) {
     }
     if (id === 'sofa') {
       // Recheck the seat in case it was taken during a queued descent.
-      if (!jumpUp(c, point, restAtGoal)) notify('この席は使用中です');
+      if (!jumpUp(c, point)) notify('この席は使用中です');
       return;
     }
     if (id === 'shelf') {
@@ -273,6 +282,8 @@ function status() {
     msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
   if (c.mode === 'perch' && spots.includes(c.place)) msg = 'ソファでひと休み';
+  if (c.place && c.mode === 'loaf') msg = c.place.shelf ? '本棚の上で香箱座り' : 'ソファで香箱座り';
+  if (c.place && c.mode === 'sideSit') msg = 'ソファでのんびり';
   if (c.mode === 'perch' && c.place?.route)
     msg = (c.place.route === wallSteps ? '壁の階段' : '猫タワー') + 'の' + (c.place.level + 1) + '段目でひと休み';
   if (c.mode === 'highNap' && !c.place.route)

@@ -445,7 +445,9 @@ function relaxedTail(rest, pleased, angle, yaw, tm, f, lounge) {
     const loafYaw = side * (0.28 + 2.75 * sm(0.06, 0.92, f)) + sway;
     const sideYaw = side * (0.36 + 2.25 * sm(0.08, 0.94, f)) + sway * 1.4;
     angle = mix(angle, targetAngle, w);
-    yaw = mix(yaw, mix(loafYaw, sideYaw, u), w);
+    // Turn beside the haunch before reaching a back cushion or the shelf edge.
+    const wrapped = side * (0.96 + 2.85 * sm(0, 0.86, f)) + sway;
+    yaw = mix(yaw, lounge.perched ? wrapped : mix(loafYaw, sideYaw, u), w);
   }
   if (rest) {
     const { down, side, hips } = rest;
@@ -486,6 +488,7 @@ function loungeFrame(c, age, dt) {
     weight: cl(total),
     u: sideSit / total,
     side,
+    perched: !!c.place,
     plump: c.plump,
     breath,
     closed,
@@ -497,6 +500,7 @@ function loungeSpine(l, i, p, pitch, yaw, roll) {
   const { weight, u, side, plump, breath } = l;
   const b = 0.0017 * sin(breath + 0.2 * i);
   const loafP = V(0, [0.09, 0.104, 0.1][i] + [0.014, 0.018, 0.014][i] * plump + b, [-0.132, -0.01, 0.096][i]);
+  if (l.perched) loafP.y -= 0.024;
   const sideP = V(
     side * [-0.024, -0.01, 0.002][i],
     [0.076, 0.144, 0.194][i] + [0.014, 0.014, 0.01][i] * plump + b,
@@ -536,7 +540,8 @@ function loungeLeg(l, m, front, s, root, mid, ankle, toe, pawQ) {
     // Loaf: elbows close to ribs, wrists angled inward and paws tucked neatly under the chest.
     loafMid = V(s * 0.056, 0.044, 0.052);
     loafAnkle = V(s * 0.03, 0.025, 0.114);
-    loafToe = V(s * 0.011, 0.019, 0.092);
+    // The long axis of the folded paw is nearly vertical under the chest.
+    loafToe = V(s * 0.011, l.perched ? 0.033 : 0.019, 0.092);
     loafQ = rot(1.38, -s * 1.32, s * 0.22);
     // SideSit: forepaws planted on the floor to support the relaxed chest.
     sideToe = V(s * 0.036 - side * 0.006, 0.019, 0.094 + (s === side ? 0.008 : -0.006));

@@ -350,6 +350,7 @@ function act(c, mode, seconds = 0) {
   }
   c.mode = mode;
   c.guided = false;
+  c.restAfterWatch = null;
   c.quietNap = false;
   c.since = t;
   c.timer = seconds;
@@ -614,7 +615,8 @@ function finishJump(c) {
   if (c.place) {
     if (style === 'stepDown') return act(c, 'descendStep', c.habit.linger ? rn(0.3, 0.68) : rn(0.08, 0.21));
     if (c.place.route) return act(c, 'climbStep', rn(0.16, 0.37));
-    act(c, c.place === bedSpot ? 'bedrest' : 'perch', c.place.shelf ? rn(3.6, 7) : rn(1.5, 4.5));
+    if (c.place === bedSpot) return act(c, 'bedrest', rn(1.5, 4.5));
+    restAtGoal(c);
     if (onPerch) onPerch(c);
     else if (c.place.shelf && c !== selected && rand() < (outside.darkMode ? 0.78 : 0.22)) {
       const options = shelfProps.filter((p) => p.spot === c.place && p.state === 'ready');
@@ -1537,7 +1539,12 @@ function tick(c, dt) {
     knockTick(c, age);
   } else if (m === 'perch' || m === 'bedrest') {
     c.heading = yaw(p, c.place.base);
-    if (age > c.timer) drop(c);
+    if (age > c.timer) {
+      if (c.restAfterWatch) settleOnFurniture(c, c.restAfterWatch);
+      else drop(c);
+    }
+  } else if (c.place && (m === 'loaf' || m === 'sideSit')) {
+    if (age >= c.timer) finishFurnitureRest(c);
   } else if (m === 'stalk') {
     c.heading = yaw(p, ball.position);
     if (age > c.timer && abs(ang(c.dir - c.heading)) < 0.21) {

@@ -888,7 +888,7 @@ function updateContagion() {
 
     const isInspect = leader.mode === 'inspect' || leader.mode === 'punch';
     const isStare = leader.mode === 'stare';
-    const isPerch = leader.mode === 'highNap' || leader.mode === 'perch';
+    const isPerch = restingOnFurniture(leader);
     const isRest = REST_SNUGGLE_MODES.has(leader.mode) && !leader.place;
     const anchor = isInspect && visitor.visible
       ? visitor.position.clone()

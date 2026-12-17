@@ -144,10 +144,15 @@ function setup() {
     move('sofa', [0.8, -0.2, 1]);
     doAction('sofa', spots[1]);
     until(() => c.mode === 'perch' && c.place === spots[1], 'sofa');
+    until(() => c.loaf + c.sideSit > 0.98, 'relax on the sofa');
+    const seated = c.mode;
+    installLayout(initialLayout, inspectLayout(initialLayout));
+    if (c.mode !== seated || c.place !== spots[1] || !c.p.equals(spots[1].top)) throw Error('lost resting cat during layout change');
     back();
     move('shelf', [1, 1.4, 1]);
     doAction('knock', shelfProps[0]);
     until(() => shelfProps[0].state !== 'ready', 'pot');
+    until(() => !c.place && !c.flight, 'leave the shelf after knocking down the pot');
     move('box0', [0, -1.8, 1]);
     doAction('box', dens[0]);
     until(() => c.mode === 'boxsleep', 'carton');

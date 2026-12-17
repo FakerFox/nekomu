@@ -1,3 +1,70 @@
+// Both an invitation and an autonomous jump should lead to rest on the same seat.
+export function checkFurnitureRest() {
+  cats.length = 1;
+  count(1);
+  const c = selected;
+  const check = (ok, message) => {
+    if (!ok) throw Error(message + ' at ' + t.toFixed(2) + ' (' + c.mode + ')');
+  };
+  function advance(frames) {
+    for (let i = 0; i < frames; i++) {
+      update(1 / 60);
+      pose(c, 1 / 60);
+      check(c.m.every((m) => m.elements.every(Number.isFinite)), 'invalid perch pose');
+    }
+  }
+  function until(done) {
+    for (let i = 0; i < 1200 && !done(); i++) advance(1);
+    check(done(), 'furniture rest stalled');
+  }
+  for (const [seat, guided] of [[spots[0], true], [shelfSpots[1], false], [spots[1], false], [shelfSpots[0], true]]) {
+    seed = 164;
+    c.p.copy(seat.base);
+    c.ground = null;
+    c.dir = c.heading = yaw(c.p, seat.top);
+    c.habit = sleepy;
+    if (guided) doAction(seat.shelf ? 'shelf' : 'sofa', seat);
+    else {
+      latest = -10;
+      check(jumpUp(c, seat), 'autonomous jump refused');
+    }
+    until(() => c.mode === 'perch');
+    advance(60);
+    check(c.perchWatch > 0.75 && c.place === seat, 'skipped the first look around');
+    c.needs.sleep = 1;
+    until(() => c.mode !== 'perch');
+    check(c.mode === 'loaf' || (!seat.shelf && c.mode === 'sideSit'), 'wrong resting pose');
+    advance(90);
+    check(c.loaf + c.sideSit > 0.98 && c.perchWatch < 0.01, 'still standing guard');
+    check(!available(seat) && c.p.equals(seat.top), 'drifted off the seat');
+    check(journalScene(c) === (seat.shelf ? 'shelf' : 'sofa'), 'lost the journal visit');
+    if (guided && !seat.shelf) {
+      doAction('sofa', seat);
+      check(c.mode === 'sideSit', 'tapping the same seat restarted the visit');
+      for (const mode of ['loaf', 'sideSit']) {
+        doAction(mode);
+        advance(90);
+        check(c[mode] > 0.98 && c.place === seat && !c.flight, 'changed seats to switch posture');
+      }
+      doAction('walk', V());
+      until(() => c.flight?.ready);
+      check(c.sideSit < 0.08, 'launched with the hind legs still tucked');
+    } else {
+      if (guided) {
+        doAction('loaf');
+        check(c.mode === 'loaf' && c.place === seat && !c.flight, 'left the shelf to tuck paws');
+      }
+      until(() => c.mode === 'highNap');
+      advance(100);
+      check(!c.sleepPlan.poses && c.sleepPlan.slipAt === Infinity, 'planned a roll off the edge');
+      check(c.curl > 0.98 && c.eyeOpen < 0.03 && c.place === seat && c.p.equals(seat.top), 'did not doze off in place');
+      doAction('walk', V());
+    }
+    until(() => !c.flight && !c.place);
+    check(available(seat) && c.mode === 'walk' && !c.queue, 'lost the command or kept the seat');
+  }
+}
+
 // Runs in the offline rig with the real command handler, gait and poses.
 export function checkSleep() {
   seed = 7;

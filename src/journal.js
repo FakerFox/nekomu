@@ -35,7 +35,7 @@ function journalScene(c) {
   if (c.mode === 'windowWatch') return c.windowKind;
   if (c.mode === 'boxsleep' && c.den) return 'box';
   if ((c.mode === 'bedrest' || c.mode === 'highNap') && c.place === bedSpot) return 'bed';
-  if (c.mode === 'perch' || c.mode === 'highNap') {
+  if (restingOnFurniture(c)) {
     if (c.place?.shelf) return 'shelf';
     if (spots.includes(c.place)) return 'sofa';
     if (c.mode === 'highNap' && c.place === lookout) return 'tower';

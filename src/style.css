@@ -990,7 +990,7 @@ aside {
 }
 #reviewTop select:hover { background: #ebc199 }
 #reviewTop select:focus-visible { outline: 2px solid #ad5123 }
-#reviewPartner { margin-right: 6px }
+#reviewPartner, #reviewTarget { margin-right: 6px }
 #reviewTop button,
 #reviewBar button {
   font-size: 13px;
@@ -1298,16 +1298,23 @@ aside {
     grid-template-columns: auto repeat(5, auto);
     border-radius: 20px;
   }
-  #pairModes #reviewPartner {
+  #pairModes:has(#reviewTarget[hidden]) #reviewPartner {
     grid-row: span 2;
+  }
+  #reviewTop #pairModes #reviewTarget {
+    grid-column: 1;
+    grid-row: 2;
   }
 }
 @media (min-width: 611px) and (max-width: 790px) {
   #reviewTop #pairModes button { padding: 0 4px }
 }
 @media (max-width: 610px) {
-  #reviewTop #pairModes #reviewPartner {
+  #reviewTop #pairModes:has(#reviewTarget[hidden]) #reviewPartner {
     grid-column: span 2;
+  }
+  #reviewTop #pairModes select {
+    min-width: 0;
     width: 100%;
     margin-right: 0;
     margin-bottom: 3px;

@@ -52,6 +52,41 @@ function joint(a, b, l1, l2, sign, s, down = 0) {
   let h = sqrt(max(0.00002, l1 * l1 - u * u));
   return a.clone().addScaledVector(d, u).addScaledVector(axis, h);
 }
+// Work back from the pad. Folding the carpus shortens the elbow-to-pad
+// chord. Rotating the forearm moves the wrist AND the underside of the paw
+// around that chord, so the toes cannot swivel independently of the hand.
+function strikeArm(root, mid, wrist, pad, pawQ, s, action, weight) {
+  const side = action.sweep ?? +(action.kind === 'bat');
+  const swing = action.reach, open = action.wind ?? action.lift;
+  const upper = 0.102, fore = 0.098, hand = 0.039;
+  const high = sm(-0.09, 0, pad.y - root.y);
+  const flex = 0.53 + 0.61 * action.curl + (mix(-0.19, 0.44, high) - 0.59 * side * high) * swing;
+  const chord = sqrt(fore * fore + hand * hand + 2 * fore * hand * cos(flex));
+  // Let the shoulder travel on the rib cage at the limit of the reach.
+  // Keep the elbow out and behind the wrist as the paw comes back in.
+  const shoulder = root.clone();
+  shoulder.z -= (0.045 + 0.029 * high) * swing * sm(0.208, 0.122, root.distanceTo(pad));
+  shoulder.x += s * 0.022 * high * swing;
+  shoulder.y += 0.018 * high * open;
+  const d = shoulder.distanceTo(pad);
+  const span = upper + chord - 0.009;
+  if (d > span) shoulder.lerp(pad, 1 - span / d);
+  const aim = pad.clone().sub(shoulder).normalize();
+  const elbow = limbPoint(shoulder, pad, upper, min(chord, d + upper - 0.002),
+    V(s * (0.74 + 0.22 * side), -max(0.35, aim.z), aim.y));
+  const turn = side * (0.75 * open + 0.5 * swing);
+  const axis = pad.clone().sub(elbow).normalize();
+  const back = V(s * sin(turn), cos(turn), 0)
+    .applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 0, 1), axis));
+  const right = back.clone().cross(axis).normalize();
+  const carpus = limbPoint(elbow, pad, fore, hand, back);
+  const forward = pad.clone().sub(carpus).normalize();
+  const up = forward.clone().cross(right);
+  root.lerp(shoulder, weight);
+  mid.lerp(elbow, weight);
+  wrist.lerp(carpus, weight);
+  pawQ.slerp(new T.Quaternion().setFromRotationMatrix(M().makeBasis(right, up, forward)), weight);
+}
 const hump = (u) => sin(PI * cl(u)),
   sat = (x) => cl(x),
   mixVec = (a, b, t) => a.lerp(b, cl(t));
@@ -261,7 +296,7 @@ function pose(c, dt) {
   const rim = rimFrame(c, age, dt);
   const jerk = rim ? rim.jerk * rim.weight : 0;
   const twitch = rim ? rim.flick * rim.weight : napTwitch(c, age);
-  const rest = restFrame(c, age, dt, wake, rim);
+  const rest = restFrame(c, age, dt, wake, rim, reply);
   const rimRoll = rest?.onRim ? rest.down : 0;
   const lounge = loungeFrame(c, age, dt);
   const st = stretchFrame(c, age, dt);
@@ -314,6 +349,7 @@ function pose(c, dt) {
     toyWarn = duel - spar;
   // Show the flank first, then square the shoulders before the first swat.
   const warning = action?.warning;
+  const stance = action?.stance, rise = stance?.rise || 0;
   const display = warning ? spar * sm(warning.release + 0.28, warning.release, age) : 0;
   const lowGuard = display * (warning?.low || 0);
   const hiss = warning ? (display - 0.14 * lowGuard) * restPulse(age - warning.start, 0.1, 0.32, 0.49, 0.7) : 0;
@@ -469,6 +505,12 @@ function pose(c, dt) {
     chest.y += (1 - action.sweep) * (0.013 * raise - 0.018 * slap);
   }
   rear.z -= 0.006 * spar + 0.018 * toyWarn + 0.024 * recoil;
+  if (stance) {
+    rear.y -= 0.041 * stance.lift + 0.031 * stance.brace;
+    rear.z += 0.026 * stance.lift;
+    chest.y += 0.122 * rise - 0.012 * stance.brace;
+    chest.z -= 0.047 * rise + 0.016 * stance.brace;
+  }
   if (action?.coil) {
     // Set the hips over the rear feet. Keep the free shoulder low and
     // the head behind it while the paw probes beyond the muzzle.
@@ -575,6 +617,11 @@ function pose(c, dt) {
       reclineSpine(rest, i, p);
       roll = roll * (1 - rest.body) + rest.angle[i];
       yaw = mix(yaw, (i - 1) * rest.bendSide * (0.17 + 0.13 * rest.back - 0.12 * rest.reach), rest.flank);
+    }
+    // Flinch away from a touch on the back without shifting the pelvis.
+    if (reply?.part === 'body' && i) {
+      p.x += (rest?.side ?? 1) * (i === 1 ? 0.014 : 0.008) * reply.react;
+      p.y += 0.009 * reply.react;
     }
     pivot(
       m[i],
@@ -772,8 +819,10 @@ function pose(c, dt) {
   hp.z += walkLoad * (-0.009 + 0.0026 * sin(2 * cyc - 0.7));
   hp.z += 0.007 * curiousPose - 0.033 * slap * curiousPose - 0.006 * duel;
   // Let the shoulder lead the strike without pushing both muzzles together.
-  hp.z -= 0.034 * drawBack + 0.025 * spar * lunge;
+  hp.z -= 0.034 * drawBack + 0.025 * spar * lunge - 0.022 * rise;
+  pitch += 0.11 * rise;
   hp.x += 0.023 * deflect;
+  if (spar && action.paw) hp.x -= 0.019 * action.paw * slap;
   look += 0.42 * deflect;
   hp.y -= 0.021 * spar * (recoil - abs(deflect));
   // Keep the crown just above the hollow behind the ears. The low neck
@@ -851,6 +900,12 @@ function pose(c, dt) {
     hp.y += 0.024 * claws.weight + 0.012 * claws.startle;
   }
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
+  if (reply?.part === 'face') {
+    hp.z -= 0.017 * reply.react;
+    headQ.multiply(rot(-0.16 * reply.react, -restingPaw(c) * 0.42 * reply.react));
+  } else if (reply?.part === 'head') {
+    headQ.multiply(rot(0.23 * reply.react, 0, -restingPaw(c) * 0.31 * reply.react));
+  }
   if (mutual && mode === 'groom') groomContact(c, mutual, hp, headQ, groom);
   lowerToDrink(c, hp, headQ, lap, age, dt);
   c.head.copy(hp);
@@ -998,7 +1053,16 @@ function pose(c, dt) {
       if (front) foot.z -= 0.014 * display;
       foot.z += (front ? 0.018 : -0.016) * s * flank;
     }
+    if (stance && !front) {
+      // The other hind paw takes the weight before this one leaves the floor.
+      const delay = s === c.sparPaw ? 0 : 0.086;
+      const stepIn = sm(delay, delay + 0.084, stance.u);
+      const stepOut = sm(0.17 - delay, 0.086 - delay, stance.left);
+      foot.z += 0.097 * stepIn * (1 - stepOut);
+      foot.y += 0.021 * (hump(stepIn) + hump(stepOut));
+    }
     if (front) {
+      if (stance) foot.lerp(V(s * 0.078, chest.y - 0.093, chest.z + 0.119), stance.lift);
       if (bat && hit > 0) {
         // Extend to the near surface, then retract as the toy rolls away.
         const q = c.batTarget;
@@ -1126,16 +1190,8 @@ function pose(c, dt) {
       ankle.lerp(ank, sprint);
       mid.lerp(bend, sprint);
     }
-    if (striking && (mode === 'spar' || action.contact || swatArc != null)) {
-      // The wrist trails the pad around the cheek and folds underneath on return.
-      const wrist = toe.clone().add(V(s * 0.025 * slap, 0.018 * action.curl, -0.039));
-      if (swatArc != null) {
-        wrist.x += s * (swatArc - 0.7) * 0.025 * slap;
-        wrist.y += (1 - swatArc) * 0.023 * slap;
-      }
-      ankle.lerp(wrist, raise);
-      mid.lerp(limbPoint(root, wrist, 0.102, 0.098, V(s * (0.42 + 0.7 * (swatArc || 0)), -1, -0.65)), raise);
-    } else if (striking && raise > 0) {
+    const punch = striking && (mode === 'spar' || mode === 'punch' || mode === 'tease');
+    if (striking && !punch && raise > 0) {
       ankle.lerp(toe.clone().add(V(0, 0.034 - 0.033 * slap, 0.012 - 0.052 * slap)), raise);
       mid.lerp(
         V()
@@ -1148,12 +1204,16 @@ function pose(c, dt) {
       1 -
       cl(
         sprint + curl + sit + aim + stretchBody + eat + duel + bat + curiousPose +
-          (striking && (action.kind === 'edge' || action.contact || swatArc != null) ? raise : 0) + ((j && !j.step) || D || lt ? 1 : 0),
+          (striking && (action.kind === 'edge' || punch) ? raise : 0) + ((j && !j.step) || D || lt ? 1 : 0),
       );
     root.lerp(walkRoot, procedural);
     if (front) {
       ankle.lerp(walk.ankle, procedural);
       mid.lerp(walk.mid, procedural);
+      if (punch || stance) {
+        const strength = max(punch ? raise : 0, stance?.lift ?? 0);
+        if (strength) strikeArm(root, mid, ankle, toe, pawQ, s, punch ? action : foldedGuard, strength);
+      }
       if (cower > 0.001) {
         // Fold the wrist over the planted paw as the chest drops. A long
         // last stride can otherwise drive the elbow through the floor.
@@ -1273,6 +1333,10 @@ function pose(c, dt) {
     if (c === passenger) angle = mix(angle, -0.36 + 0.28 * f, sm(-2.3, -2.93, c.p.x));
     if (rest || lounge || pleased > 0.001) {
       ({ angle, yaw } = relaxedTail(rest, pleased, angle, yaw, tm, f, lounge));
+    }
+    if (reply?.part === 'rump') {
+      yaw += (rest?.side ?? 1) * 0.91 * f * reply.react;
+      angle += 0.36 * f * reply.react;
     }
     if (st && st.body > 0.001) {
       ({ angle, yaw } = stretchTail(st, angle, yaw, tm, f));

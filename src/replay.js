@@ -300,6 +300,7 @@ function beginReview(kind) {
   jumpBench.visible = kind === 'up' || kind === 'down';
   jumpBench.position.x = kind === 'up' ? 1.125 : -0.226;
   $(clip?.pair ? 'pairModes' : 'passModes').prepend($('reviewPartner'));
+  $('reviewTarget').hidden = !['tease', 'spat', 'burst', 'tiptoe'].includes(kind);
   for (const tab of reviewTabs) {
     const modes = $(tab.getAttribute('aria-controls'));
     modes.hidden = !modes.querySelector('[data-pass="' + kind + '"]');
@@ -609,15 +610,19 @@ const reviewTabs = document.querySelectorAll('#reviewTop [aria-controls]');
 for (const tab of reviewTabs)
   tab.onclick = () => beginReview($(tab.getAttribute('aria-controls')).querySelector('[data-pass]').dataset.pass);
 $('leaveReview').onclick = endReview;
+function rerecordReview() {
+  clearStage();
+  review.frames = recordPass(review.kind);
+  $('scrub').max = review.frames.length - 1;
+  review.at = min(review.at, review.frames.length - 1);
+  showReview(0);
+}
+$('reviewTarget').onchange = rerecordReview;
 for (const [i, picker] of reviewPickers.entries()) {
   picker.onchange = () => {
     const other = reviewPickers[1 - i];
     if (picker.value === other.value) other.value = actors[i].id;
-    clearStage();
-    review.frames = recordPass(review.kind);
-    $('scrub').max = review.frames.length - 1;
-    review.at = min(review.at, review.frames.length - 1);
-    showReview(0);
+    rerecordReview();
   };
 }
 for (let b of document.querySelectorAll('[data-pass]')) b.onclick = () => beginReview(b.dataset.pass);

@@ -1,5 +1,6 @@
 // The motion viewer uses the same seven contacts on every replay.
 const sparDuration = 2.65;
+const foldedGuard = { reach: 0, curl: 1, lift: 1, sweep: 0.16 };
 const sparBeats = [
   { at: 1.20, lead: true,  hand: 1, kind: 'bat' },
   { at: 1.35, lead: false, hand: 1, kind: 'bat' },
@@ -55,13 +56,14 @@ function planSpar(lead, other) {
   }));
   const beats = [];
   let at = 1.2 + (1 - intensity) * draw(0, 0.17);
-  let actor = 0;
+  let actor = 0, restart;
   for (let round = 0; round < 2; round++) {
     const count = 2 + Math.round(cl(intensity + draw(-0.4, 0.4)) * (2 + round));
     if (round) {
       at += draw(0.39, 0.55) + 0.14 * (1 - intensity);
       // A keen cat may take the initiative again after the pause.
       actor = draw() < 0.5 + 0.4 * (energy[0] - energy[1]) ? 0 : 1;
+      restart = { at, lead: !actor };
     }
     for (let i = 0; i < count; i++) {
       const { swat, secondHand } = style[actor];
@@ -72,7 +74,23 @@ function planSpar(lead, other) {
   }
   const warnings = planWarnings(pair, energy, edge, beats[0].at, draw);
   const bout = planWrestle(lead.retaliating ? [1, 1] : energy, edge, intensity, draw);
-  return { beats, duration: at + 0.3, intensity, warnings, bout };
+  const rise = draw() < 0.14 + 0.5 * intensity ? restart : null;
+  return { beats, duration: at + 0.3, intensity, warnings, bout, rise };
+}
+
+// Step under the hips during the pause. The answering cat follows a
+// fraction later. Both are back on all fours before a possible grapple.
+function sparStance(c, age, duration) {
+  const first = c.sparPlan ? c.sparPlan.rise : review?.kind === 'spar' && sparBeats[3];
+  if (!first) return null;
+  const lead = first.lead === !!c.lead;
+  const u = age - first.at + (lead ? 0.37 : 0.313);
+  const left = duration - age;
+  if (u <= 0) return null;
+  const lift = sm(0.079, 0.295, u) * sm(0.072, 0.25, left);
+  const height = cl((lead ? 1 : 0.84) + 0.86 * (c.partner.size / c.size - 1), 0.68, 1.09);
+  const brace = restPulse(u, 0, 0.09, 0.108, 0.22);
+  return { lift, rise: lift * height, brace, u, left };
 }
 
 function startSpar(a, b) {
@@ -91,7 +109,7 @@ function sparAction(c, age, dt) {
   if (crossed) age = crossed.at;
   const warning = sparWarning(c);
   const warn = restPulse(age, warning.start, warning.start + warning.rise, duration - 0.25, duration);
-  const action = { warning, warn, lift: 0, reach: 0, flinch: 0 };
+  const action = { warning, warn, stance: sparStance(c, age, duration), lift: 0, reach: 0, flinch: 0 };
   for (const [i, beat] of beats.entries()) {
     const a = age - beat.at;
     if (a < -0.20 || a > 0.20) continue;

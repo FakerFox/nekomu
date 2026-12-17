@@ -143,6 +143,25 @@ function checkMotionViewer() {
         check(toe.y > 0.19 && toe.z > 0.24, 'missing strike ' + i + ' in ' + kind);
       }
     }
+    if (kind === 'spar') {
+      check(phases.includes('上体を起こす'), 'missing upright volley');
+      const [first, , , rise, , , last] = review.impacts;
+      for (const actor of [0, 1]) {
+        const bone = (i, j) => M().fromArray(frames[i][actor].bones, 16 * j);
+        const chest = i => V(0, 0.214, 0.115).applyMatrix4(bone(i, 2)).y;
+        const feet = i => [-1, 1].map(s => V(s * 0.047, 0.019, -0.118).applyMatrix4(bone(i, s > 0 ? 21 : 17)));
+        const stance = feet(rise);
+        for (let i = first; i < frames.length; i++) {
+          const rear = feet(i);
+          check(min(...rear.map(p => p.y)) < 0.022, 'both hind paws airborne in spar');
+          if (i < rise || i > last) continue;
+          check(chest(i) > chest(first) + 0.06, 'chest did not rise');
+          check(rear.every((p, j) => p.distanceTo(stance[j]) < 0.003), 'hind paws sliding under raised chest');
+          for (const s of [-1, 1])
+            check(V(s * 0.044, 0.019, 0.127).applyMatrix4(bone(i, s > 0 ? 13 : 9)).y > 0.13, 'dropped guard');
+        }
+      }
+    }
     if (kind === 'wrestle') {
       const i = phases.indexOf('肩に前足を掛ける');
       check(i > 0 && phases.indexOf('横に転がる') > i && phases.indexOf('後ろ足で蹴り返す') > i &&
@@ -195,6 +214,14 @@ function checkMotionViewer() {
     showReview(0);
     check(camera.position.distanceTo(eye) < 0.001, 'camera followed visitor during swat');
     const ordinary = min(...frames.map(([a, b]) => range(a.p, b.p)));
+    const pad = (a, c, s) => V(s * 0.044, 0.019, 0.127)
+      .applyMatrix4(M().fromArray(a.bones, (s > 0 ? 13 : 9) * 16))
+      .multiplyScalar(c.size).applyAxisAngle(V(0, 1, 0), a.yaw).add(a.p);
+    const pawGap = (a, b) => {
+      const target = pad(b, actors[1], restingPaw(actors[1]));
+      return min(...[-1, 1].map(s => pad(a, actors[0], s).distanceTo(target)));
+    };
+    check(frames.every(([a, b]) => pawGap(a, b) > 0.035), 'paws crossed during a single tap');
     for (const kind of ['burst', 'tiptoe']) {
       beginReview(kind);
       const clip = review.frames, start = clip.findIndex(([a]) => a.phase !== '寝ている猫に寄る');
@@ -202,13 +229,9 @@ function checkMotionViewer() {
       check(review.speed === 1 && start > 0 && pivot > start, kind + ' missing approach or escape');
       const contacts = [];
       let touching = false;
-      const pad = (a, c, s) => V(s * 0.044, 0.019, 0.127)
-        .applyMatrix4(M().fromArray(a.bones, (s > 0 ? 13 : 9) * 16))
-        .multiplyScalar(c.size).applyAxisAngle(V(0, 1, 0), a.yaw).add(a.p);
       for (let i = start; i < pivot; i++) {
         const [a, b] = clip[i];
-        const target = pad(b, actors[1], restingPaw(actors[1]));
-        const gap = min(...[-1, 1].map(s => pad(a, actors[0], s).distanceTo(target)));
+        const gap = pawGap(a, b);
         check(gap > 0.035, kind + ' paws crossed during the reply');
         const near = gap < 0.061;
         if (near && !touching) contacts.push(i);
@@ -240,6 +263,30 @@ function checkMotionViewer() {
         check(range(a.p, b.p) > ordinary + 0.025, 'cautious visitor came too close');
       }
     }
+    // Inspect the recorded bones in the sleeper's frame, independently of
+    // the approach goal. The crown and cheek share a bone but not a target.
+    const s = restingPaw(actors[1]);
+    for (const [part, bone, point, lo, hi] of [
+      ['paw', s > 0 ? 13 : 9, V(s * 0.044, 0.019, 0.127), 0.035, 0.061],
+      ['hind', s > 0 ? 21 : 17, V(s * 0.047, 0.019, -0.118), 0.035, 0.061],
+      ['rump', 0, V(0, 0.221, -0.129), 0.085, 0.12],
+      ['body', 1, V(0, 0.214, -0.007), 0.08, 0.113],
+      ['head', 39, V(s * 0.023, 0.048, 0.009), 0.02, 0.05],
+      ['face', 39, V(s * 0.044, -0.022, 0.042), 0.02, 0.05],
+    ]) {
+      $('reviewTarget').value = part;
+      beginReview('tease');
+      const clip = review.frames;
+      const start = clip.findIndex(([a]) => a.phase === '前足を伸ばす');
+      check(start > 0 && clip.at(-1)[0].phase === '離れる', 'incomplete visit to ' + part);
+      const [a, b] = clip[start + 33];
+      const target = point.applyMatrix4(M().fromArray(b.bones, bone * 16));
+      const gap = min(...[-1, 1].map(hand => pad(a, actors[0], hand)
+        .sub(b.p).applyAxisAngle(V(0, 1, 0), -b.yaw).divideScalar(actors[1].size).distanceTo(target)));
+      check(gap > lo && gap < hi, part + ' missed or buried the paw ' + gap);
+      check(clip.every(([, host]) => range(host.p, b.p) < 0.001), part + ' displaced the sleeper');
+    }
+    $('reviewTarget').value = 'paw';
   }
   endReview();
   check(state() === before, 'replay changed household, cats or props');

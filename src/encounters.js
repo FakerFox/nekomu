@@ -90,6 +90,51 @@ function teaseExitFree(from, exit, visitor, host) {
     clear(from.clone().lerp(exit, 0.5), 0.3, visitor, host);
 }
 
+// Plan from the exposed side of the resting pose, before the visitor walks
+// over. A sleeping cat lies farther back than a cat rolling on the rug.
+function teaseSpots(host) {
+  const s = restingPaw(host);
+  const curled = host.mode === 'nap' && !host.sleepPlan.poses;
+  const shift = host.mode === 'nap' && !curled ? 0.078 : 0;
+  const spot = (part, x, z, angle) => ({
+    part, contact: worldFoot(host, s * (x - shift), z), toward: host.dir + s * angle,
+  });
+  // The paws and muzzle are tucked inside a curled sleeper.
+  if (curled) return [
+    spot('head', 0.112, 0.053, 1.36),
+    spot('body', -0.105, 0, -PI / 2),
+    spot('rump', 0.038, -0.145, 2.64),
+  ];
+  return [
+    spot('paw', 0.15, 0.16, PI / 2),
+    spot('hind', shift ? 0.199 : 0.183, -0.05, 1.93),
+    spot('rump', 0.047, -0.17, 2.65),
+    spot('body', -0.062, -0.01, -PI / 2),
+    spot('head', 0.015, 0.245, -0.91),
+    spot('face', 0.108, 0.256, 0.56),
+  ];
+}
+
+// Aim once at the resting skeleton. Never follow a paw or cheek into
+// the air when the sleeper recoils. Heights include the visitor's pad.
+function teaseContact(visitor, host, part) {
+  const s = restingPaw(host);
+  function on(bone, point, up, out = 0) {
+    const p = point.applyMatrix4(host.m[bone]).multiplyScalar(host.size)
+      .applyQuaternion(host.root.quaternion).add(host.p);
+    p.y += up * host.size + 0.019 * visitor.size;
+    return ahead(p, yaw(p, visitor.p), out * host.size);
+  }
+  switch (part) {
+    case 'paw': return on(s > 0 ? 13 : 9, V(s * 0.044, 0.019, 0.127), 0.025);
+    case 'hind': return on(s > 0 ? 21 : 17, V(s * 0.047, 0.019, -0.118), 0.024);
+    case 'rump': return on(0, V(0, 0.221, -0.129), 0.058, 0.054);
+    case 'body': return on(1, V(0, 0.214, -0.007), 0.052, 0.052);
+    case 'head': return on(39, V(s * 0.023, 0.048, 0.009), 0.004, 0.011);
+    case 'face': return on(39, V(s * 0.044, -0.022, 0.042), 0.004, 0.009);
+  }
+}
+
 // The first tap tests the waters. Only an unanswered tap earns a pair
 // of quick strokes. Once the host swats, there is no next pair.
 function planFlurry(visitor, host, draw, persistence, energy) {
@@ -145,7 +190,7 @@ function planTease(visitor, host) {
   if (style === 'tiptoe') {
     const touch = demo ? 1.04 : draw(0.86, 1.24);
     return { style, taps: [{ at: touch, paw: visitor.sparPaw }], duration: touch + 0.64,
-      outcome: 'leave', contact: approach.contact, exit: approach.exit };
+      outcome: 'leave', exit: approach.exit };
   }
   const burst = style === 'burst';
   const taps = burst ? planFlurry(visitor, host, draw, persistence, energy) : [];
@@ -190,24 +235,14 @@ function planTease(visitor, host) {
     if (teaseExitFree(visitor.p, goal, visitor, host)) exit = goal;
   }
   planTeaseStrokes(visitor, taps, draw, energy);
-  return { style, taps, outcome, duration: burst ? taps.at(-1).at + 0.68 : at, escape, exit, contact: approach?.contact };
+  return { style, taps, outcome, duration: burst ? taps.at(-1).at + 0.68 : at, escape, exit };
 }
 
 function startTease(c, host) {
   act(c, 'tease');
   c.visitPlan = planTease(c, host);
-  if (c.visitPlan.style !== 'tap') {
-    // The exposed paw can drift during the approach. Aim once at the
-    // resting wrist, never track it into the air when it strikes back.
-    const s = restingPaw(host);
-    const paw = V(s * 0.044, 0.019, 0.127).applyMatrix4(host.m[s > 0 ? 13 : 9])
-      .multiplyScalar(host.size).applyQuaternion(host.root.quaternion).add(host.p);
-    const contact = c.visitPlan.contact;
-    const offset = paw.sub(contact);
-    contact.y = cl(offset.y, 0.024, 0.115) + 0.044;
-    offset.y = 0;
-    contact.add(offset.clampLength(0, 0.063 * c.size));
-  }
+  c.visitPlan.part = c.teaseApproach.part;
+  c.visitPlan.contact = teaseContact(c, host, c.visitPlan.part);
   c.teaseApproach = null;
   c.timer = c.visitPlan.duration;
   host.quietUntil = t + c.timer + rn(11, 23);
@@ -226,6 +261,8 @@ function flurryPhase(plan, age) {
 
 function teaseFrame(visitor, age) {
   const plan = visitor.visitPlan;
+  const part = plan?.part;
+  const head = part === 'head' || part === 'face';
   if (plan?.style === 'burst' || plan?.style === 'tiptoe') {
     const { taps, contact } = plan, paw = taps[0].paw;
     const wary = plan.style === 'tiptoe', last = taps.at(-1).at, u = age - last;
@@ -258,27 +295,31 @@ function teaseFrame(visitor, age) {
     const angry = plan.outcome !== 'leave' && u > 0.04;
     const swat = wary ? restPulse(u, 0.085, 0.27, 0.31, 0.57)
       : max(restPulse(u, 0.052, 0.18, 0.21, 0.36), angry ? restPulse(u, 0.27, 0.41, 0.44, 0.63) : 0);
-    const wake = restPulse(u, -0.08, wary ? 0.19 : 0.15, 0.39, plan.duration - last);
+    const wake = restPulse(u, head ? 0.025 : -0.08, wary ? 0.19 : 0.15, 0.39, plan.duration - last);
     const flinch = restPulse(u, wary ? 0.035 : -0.015, 0.18, 0.33, 0.64);
     const coil = restPulse(age, 0, wary ? 0.52 : 0.26, last + 0.22, plan.duration) * (1 - 0.42 * watch);
-    return { kind: 'probe', paw, lift, reach, contact, wary, coil, flinch, swat, wake, angry, rebound, sweep,
+    return { kind: 'probe', paw, lift, reach, contact, wary, coil, flinch, swat, wake, angry, rebound, sweep, part,
+      react: restPulse(u, 0.05, 0.18, 0.22, 0.55),
       curl: lift * (1 - reach) * (wary ? 0.55 : 0.86 - 0.33 * rebound), drive: reach * (wary ? 0.7 : 0.31),
-      pitch: 0.54 - 0.32 * flinch - 0.21 * watch,
+      pitch: 0.54 + 0.19 * reach - 0.32 * flinch - 0.21 * watch,
       gaze: paw * (wary ? 0.26 * coil - 0.69 * sm(0.1, 0.4, u) : 0.06 * coil) + watch * 0.25 * restingPaw(visitor.partner),
       tilt: -paw * coil * (wary ? 0.47 : 0.22) };
   }
   const tap = plan?.taps.findLast(b => age >= b.at);
   const u = tap ? (age - tap.at) * 1.4 / tap.span : age;
   const angry = tap?.angry;
-  const swat = angry ? max(restPulse(u, 0.48, 0.65, 0.69, 0.91), restPulse(u, 0.83, 0.98, 1.01, 1.26))
-    : restPulse(u, 0.53, 0.78, 0.81, 1.09) * (tap?.reply ?? 1);
-  const wake = restPulse(u, 0.31, 0.61, angry ? 1.17 : 0.96, 1.39);
+  // A paw being tapped must wait until the visiting paw starts to lift.
+  const pawTap = part === 'paw';
+  const swat = angry ? max(restPulse(u, pawTap ? 0.66 : 0.48, 0.78, 0.81, 0.98), restPulse(u, 0.92, 1.05, 1.09, 1.3))
+    : restPulse(u, pawTap ? 0.66 : 0.53, 0.78, 0.81, 1.09) * (tap?.reply ?? 1);
+  const wake = restPulse(u, head ? 0.59 : 0.31, head ? 0.77 : 0.61, angry ? 1.17 : 0.96, 1.39);
   const lift = restPulse(u, 0.09, 0.34, 0.77, 1.01);
-  const reach = restPulse(u, 0.29, 0.51, 0.67, 0.88);
+  const reach = restPulse(u, 0.29, 0.51, pawTap ? 0.57 : 0.67, pawTap ? 0.75 : 0.88);
   const flinch = angry ? restPulse(u, 0.61, 0.75, 1.1, 1.39) * (0.72 + 0.42 * swat)
     : restPulse(u, 0.75, 0.89, 1.03, 1.38) * (tap?.reply ?? 1);
-  return { paw: tap?.paw ?? visitor.sparPaw, kind: 'probe', lift, reach, sweep: tap?.sweep, curl: lift - reach,
-    flinch, pitch: 0.55 - 0.33 * flinch, swat, wake, angry };
+  return { paw: tap?.paw ?? visitor.sparPaw, kind: 'probe', lift, reach, contact: plan?.contact, sweep: tap?.sweep,
+    part, react: restPulse(u, 0.63, 0.8, 0.86, 1.19) * (tap?.reply ?? 1),
+    curl: lift - reach, flinch, pitch: 0.55 + 0.19 * reach - 0.33 * flinch, swat, wake, angry };
 }
 
 function finishTease(visitor, host) {

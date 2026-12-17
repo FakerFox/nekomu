@@ -41,7 +41,7 @@ const motionClips = {
   spat:    { seconds: 18, pair: true, elevation: 0.72, distance: 1.8 },
   pursue:  { seconds: 3, pair: true, elevation: 0.62, distance: 1.96 },
   tug:     { seconds: tugDuration + tugRecovery, pair: true, elevation: 0.49, distance: 1.72 },
-  spar:    { seconds: sparDuration, pair: true, elevation: 0.96, angle: -0.24, distance: 1.35, hz: 120 },
+  spar:    { seconds: sparDuration, pair: true, elevation: 0.48, angle: -0.24, distance: 1.4, hz: 120 },
   wrestle: { seconds: sparDuration + wrestleDuration, pair: true, elevation: 0.83, distance: 1.52, trim: 1.75, hz: 120 },
 };
 let clipWindow, clipSparrow, clipDrop;
@@ -370,16 +370,23 @@ function stageClip(stage, kind, clip, a, b, place) {
     case 'tiptoe':
     case 'spat':
     case 'tease': {
-      // Mirror the approach for cats resting on the other flank.
+      // Rotate the sleeper to keep the selected contact in view, with
+      // the visitor always coming in across the frame.
       const paw = restingPaw(b);
-      place(b, -paw * 0.19, 0, 0);
+      place(b, 0, 0, 0);
       act(b, 'roll', 12);
+      const target = teaseSpots(b).find(spot => spot.part === $('reviewTarget').value);
+      b.dir = b.heading = b.lastDir = b.root.rotation.y = paw * side - target.toward;
+      target.toward = paw * side;
+      target.contact.applyAxisAngle(V(0, 1, 0), b.dir);
+      b.p.copy(ahead(target.contact, target.toward, 0.33 * a.size)).multiplyScalar(-0.5);
+      target.contact.add(b.p);
       b.quietNap = true;
       b.rollPlan = [];
       b.since = -2;
       pose(b, 1);
-      place(a, paw * 0.47, 0.12 * b.size, -paw * side);
-      visitRestingCat(a, b);
+      place(a, target.contact.x + paw * 0.51, target.contact.z, -paw * side);
+      visitRestingCat(a, b, target);
       break;
     }
     case 'pursue':
@@ -497,6 +504,7 @@ function clipPhase(kind, c) {
     case 'spar':
     case 'wrestle': {
       if (age < 1.05) return '背中を丸める';
+      if (kind === 'spar' && age > 1.61 && age < 1.84) return '上体を起こす';
       const beat = sparBeats.find(({ at }) => age >= at - 0.105 && age < at + 0.068);
       if (beat) return beat.kind === 'bat' ? '横から払う' : '上から叩く';
       return 'にらみ合う';

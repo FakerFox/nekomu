@@ -37,9 +37,14 @@ function resetSlip(c) {
   c.lastPass = -2;
 }
 function closeContact(a, b) {
+  if (a.partner !== b) return false;
+  // The broad sleeping discs include empty space above the flank. Let
+  // the visitor lean over it only on the final step to the chosen spot.
+  const visitor = a.teaseApproach || a.visitPlan ? a : b;
+  if (visitor.visitPlan || (visitor.teaseApproach && range(visitor.p, visitor.goal) < 0.14)) return true;
   // A plush spans the gap between two muzzles. Keep the usual collision
   // avoidance on the approach, even when one cat has to pass the other.
-  return a.partner === b && a.mode !== 'pursue' && a.mode !== 'flee' &&
+  return a.mode !== 'pursue' && a.mode !== 'flee' &&
     !(a.mode === 'meet' && a.social === 'plush') && !guardsRest(a) && !guardsRest(b);
 }
 function planRoutes() {

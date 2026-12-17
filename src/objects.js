@@ -264,7 +264,7 @@ function strikingPaw(c, action, foot) {
     // it cuts inward, then curves back around the muzzle to the chest.
     const guard = V(s * 0.105, 0.185, 0.183);
     const wind = bat ? V(s * 0.181, target.y + 0.009, target.z - 0.04)
-      : V(s * 0.061, target.y + 0.08, target.z - 0.047);
+      : V(s * 0.092, target.y + 0.044, target.z - 0.025);
     foot.lerp(guard.lerp(wind, action.wind), lift);
     target.z -= 0.026 * follow;
     if (bat) target.x -= s * 0.078 * follow;

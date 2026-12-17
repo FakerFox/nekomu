@@ -67,14 +67,15 @@ export function checkSparContact() {
   // Compare the same pair and start times in two moods. Choosing the whole
   // exchange once should not advance the room's random number stream.
   const initialTime = t, initialSeed = seed;
-  const counters = new Set(), warnings = new Set(), hands = new Set();
+  const counters = new Set(), warnings = new Set(), hands = new Set(), stances = new Set();
   function sample(play) {
     const [first, second] = cats.map(c => ({ ...c, sparPaw: -1, needs: { play, sleep: 1 - play } }));
     let punches = 0, kicks = 0;
     const lengths = new Set(), bursts = new Set();
     for (let i = 0; i < 48; i++) {
       t = initialTime + i * 0.821;
-      const { beats, warnings: [one, two], bout } = planSpar(first, second);
+      const { beats, warnings: [one, two], bout, rise } = planSpar(first, second);
+      stances.add(!!rise);
       warnings.add(one.start < two.start);
       hands.add(beats.at(-1).hand);
       let pause = 0;
@@ -89,6 +90,8 @@ export function checkSparContact() {
       }
       if (pause < 2 || pause > 4 || beats.length - pause < 2 || beats.length - pause > 5)
         throw Error('expected two short volleys');
+      if (rise && (rise.at !== beats[pause].at || rise.lead !== beats[pause].lead))
+        throw Error('reared up outside the pause');
       counters.add(bout.counter);
       lengths.add(beats.length);
       bursts.add(bout.kicks.length);
@@ -101,7 +104,7 @@ export function checkSparContact() {
   const sleepy = sample(0), playful = sample(1);
   t = initialTime;
   if (seed !== initialSeed || playful.punches <= sleepy.punches || playful.kicks <= sleepy.kicks ||
-      counters.size !== 2 || warnings.size !== 2 || hands.size !== 2)
+      counters.size !== 2 || warnings.size !== 2 || hands.size !== 2 || stances.size !== 2)
     throw Error('missing sparring variation or shared random state changed');
 
   // Vary the approach distance at the crossing, then meet head-on with unequal builds.
@@ -154,6 +157,14 @@ export function checkSparContact() {
         if (angle > 0.06) throw Error('sparring cat turned away');
         const gap = pawGap(c, action.paw);
         if (!(gap < 0.004 && gap > -0.012)) throw Error(c.name + ' ' + action.kind + ' paw gap ' + gap);
+        const bone = action.paw > 0 ? 13 : 9;
+        const palm = V(0, -1, 0).transformDirection(c.m[bone]);
+        const alignment = beat.kind === 'bat' ? -action.paw * palm.x : -palm.y;
+        if (alignment < 0.55) throw Error('pad facing away from ' + beat.kind);
+        const wrist = V(action.paw * 0.044, 0.057, 0.119).applyMatrix4(c.m[bone - 1]);
+        const hand = V(action.paw * 0.044, 0.019, 0.127).applyMatrix4(c.m[bone]).sub(wrist);
+        if (abs(hand.length() - 0.039) > 0.001 || hand.angleTo(V(0, 0, 1).transformDirection(c.m[bone])) > 0.06)
+          throw Error('toes bent away from the wrist');
         if (interaction(c, beat.at - dt).reach >= 0.999) throw Error('held the paw against the face');
         const k = action.paw > 0 ? 1 : 0;
         // The scheduled impact can fall between frames. Sample two full
@@ -422,7 +433,7 @@ export function checkEncounters() {
   cats = [host, visitor];
   homeOrder.splice(0, 3, 0, 2, 1);
   count(2, false);
-  function reset() {
+  function reset(approach) {
     for (const c of cats) {
       disconnect(c);
       resetSlip(c);
@@ -441,8 +452,14 @@ export function checkEncounters() {
     }
     setAffinity(visitor, host, -0.82);
     act(host, 'roll', 40);
-    host.since = t - 2;
-    pose(host, 1);
+    if (approach == null) {
+      host.since = t - 2;
+      pose(host, 1);
+    } else {
+      visitor.p.copy(ahead(host.p, approach, 0.52));
+      visitor.dir = visitor.heading = visitor.root.rotation.y = yaw(visitor.p, host.p);
+      pose(host, 1 / 60);
+    }
     check(pair(visitor, 'tease', true), 'no approach');
   }
   function step(dt = 1 / 60) {
@@ -575,6 +592,23 @@ export function checkEncounters() {
     check(first && cats.every(c => !c.partner && !c.groomPlan), 'grooming did not finish');
   }
   check(returned && strokes > 12, 'missing return grooming or few licks');
+
+  // A nearby visitor can reach the sleeper while its hips are still
+  // sinking. Don't take aim at the standing skeleton.
+  const parts = new Set();
+  for (let i = 0; i < 54; i++) {
+    reset(i * TAU / 18);
+    const { part } = visitor.teaseApproach;
+    for (let j = 0; j < 150 && visitor.mode === 'meet'; j++) step(1 / 30);
+    check(visitor.visitPlan?.part === part && host.recline > 0.95, 'premature or missed visit to ' + part);
+    parts.add(part);
+  }
+  check(parts.size === 6, 'limited choice of targets ' + [...parts]);
+  cancelPair(visitor);
+  act(host, 'nap', 30);
+  host.sleepPlan.poses = null;
+  check(teaseSpots(host).every(spot => ['body', 'rump', 'head'].includes(spot.part)),
+    'targeted a tucked paw or the muzzle inside a curl');
 }
 
 export function checkSnuggleContact() {

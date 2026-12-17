@@ -750,20 +750,24 @@ function relax(c) {
   else if (a < 0.96 && seekInterfere(c)) return;
   else act(c, 'wait', rn(0.64, 2.3));
 }
-// Approach the exposed paws. Leave the host's clock and position untouched
-// through every tap, including if the visitor is recalled midway.
-function visitRestingCat(c, o) {
-  const curled = o.mode === 'nap' && !o.sleepPlan.poses;
+// Prefer a spot on the side we're coming from. Choose once for the whole
+// visit so a double tap never cuts across the resting cat.
+function visitRestingCat(c, o, requested) {
   const side = restingPaw(o);
-  const paws = ahead(o.p, o.dir, (curled ? 0.065 : 0.12) * o.size);
-  const toward = o.dir + side * PI / 2;
-  const contact = ahead(paws, toward, (curled ? 0.12 : 0.135) * o.size);
   const draw = motionRandom(c);
   const choice = teaseStyle(c, o, draw);
   const hand = inReplay(c) ? side : choosePaw(c, 0, draw);
+  const spots = requested ? [requested] : teaseSpots(o);
+  if (!requested) {
+    for (const spot of spots) {
+      const distance = range(c.p, ahead(spot.contact, spot.toward, 0.33 * c.size));
+      spot.score = distance + draw(0, 0.47);
+    }
+    spots.sort((a, b) => a.score - b.score);
+  }
   for (const style of choice === 'tiptoe' ? ['tiptoe', 'tap'] : [choice]) {
     const wary = style === 'tiptoe';
-    for (const offset of [0, -0.42, 0.32]) {
+    for (const { part, toward, contact } of spots) for (const offset of [0, -0.42, 0.32]) {
       const angle = toward + side * offset;
       const q = ahead(contact, angle, (wary ? 0.38 : 0.328) * c.size);
       if (!valid(q) || !clear(q, 0.36, c, o)) continue;
@@ -781,8 +785,7 @@ function visitRestingCat(c, o) {
       c.partner = o;
       o.partner = c;
       c.social = 'tease';
-      c.teaseApproach = { style, contact, paw, exit };
-      c.facePaws = yaw(q, contact) - (wary ? paw * 0.26 : 0);
+      c.teaseApproach = { part, style, paw, exit, heading: yaw(q, contact) - (wary ? paw * 0.26 : 0) };
       go(c, q, 'meet');
       return true;
     }
@@ -1475,11 +1478,17 @@ function tick(c, dt) {
       } else {
         act(c, 'wait', 0.55);
       }
+    } else if (m === 'meet' && !o) {
+      // A recall during the approach can clear the pair before this tick.
+      act(c, 'wait', 0.55);
     } else if (m === 'meet' && c.social === 'tease') {
-      // The visitor's muzzle can meet the body before its feet reach q.
-      if (dist < (c.teaseApproach?.style === 'tiptoe' ? 0.018 : 0.043)) {
-        c.heading = c.facePaws;
-        if (abs(ang(c.dir - c.heading)) < 0.12 && c.speed < 0.05) {
+      if (dist < (c.teaseApproach.style === 'tiptoe' ? 0.018 : 0.043)) {
+        c.heading = c.teaseApproach.heading;
+        // A nearby visitor can arrive while the sleeper is still folding
+        // its legs. Wait for the resting pose before fixing the contact.
+        const settled = o.mode === 'nap' && !o.sleepPlan.poses
+          ? o.curl > 0.97 : o.recline > 0.96 && !o.rolling;
+        if (settled && abs(ang(c.dir - c.heading)) < 0.12 && c.speed < 0.05) {
           startTease(c, o);
         }
       } else {

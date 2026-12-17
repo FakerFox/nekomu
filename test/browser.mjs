@@ -268,6 +268,19 @@ try {
   assert.equal(await page.innerText('#demoPhase'), '後ろ足で蹴り返す');
   await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(() => document.querySelector('#scrub').value === '215');
+  assert.ok(await page.isHidden('#reviewTarget'));
+  await page.click('[data-pass="tease"]');
+  await seek(65, 60);
+  await page.selectOption('#reviewTarget', 'face');
+  assert.equal(await page.inputValue('#scrub'), '65');
+  for (const kind of ['tease', 'spat', 'burst', 'tiptoe']) {
+    await page.click('[data-pass="' + kind + '"]');
+    assert.ok(await page.isVisible('#reviewTarget'));
+    assert.equal(await page.inputValue('#reviewTarget'), 'face');
+    assert.ok(await page.locator('#pairModes').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  }
+  await page.click('[data-pass="groom"]');
+  assert.ok(await page.isHidden('#reviewTarget'));
   await page.click('#leaveReview');
   assert.ok(await page.locator('#help:focus').count());
   assert.equal(await page.innerText('#number'), '1匹');

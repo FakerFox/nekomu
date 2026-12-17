@@ -215,7 +215,7 @@ function rollPose(c, time, weight) {
   }
   return pose;
 }
-function restFrame(c, age, dt, wake, rim) {
+function restFrame(c, age, dt, wake, rim, reply) {
   const rolling = c.mode === 'roll';
   const sprawled = !!c.sleepPlan?.poses;
   const hugging = c.mode === 'plushNap';
@@ -224,7 +224,8 @@ function restFrame(c, age, dt, wake, rim) {
   const side = rim?.side ?? (c.id % 2 ? -1 : 1);
   const target = active ? min(max(c.recline || 0, age / 1.14), hugging ? 1 : cl((c.timer - age) / 1.04)) : 0;
   // Unwind to the flank on interruptions. A repeated command can start from there.
-  const turning = (rolling || sprawled) && c.partner?.mode !== 'tease';
+  const approaching = c.partner?.teaseApproach && range(c.partner.p, c.partner.goal) < 0.34;
+  const turning = (rolling || sprawled) && !approaching && c.partner?.mode !== 'tease';
   const weight = (c.rolling = cl((c.rolling || 0) + (turning ? 1 : -1) * 2.4 * dt));
   // Pausing a turn to swat must not slide the supporting flank across the floor.
   const offset = (c.rollOffset = cl((c.rollOffset || 0) + (rolling ? 1 : -1) * 2.4 * dt));
@@ -260,7 +261,8 @@ function restFrame(c, age, dt, wake, rim) {
   const sound = listening && c.alertUntil > t && c.alertPoint;
   const direction = sound
     ? cl(ang(yaw(c.p, c.alertPoint) - c.dir), -1.1, 1.1)
-    : side * (wake ? 1.1 : age < 3.6 ? 0.88 : -0.56);
+    : wake && reply ? cl(ang(yaw(c.p, c.partner.p) - c.dir), -1.25, 1.25)
+    : side * (age < 3.6 ? 0.88 : -0.56);
   let attention = 0, glance = 0;
   if (sound) {
     attention = 1;
@@ -287,7 +289,9 @@ function restFrame(c, age, dt, wake, rim) {
   return {
     angle,
     onRim: !!rim,
-    kick: rim ? rim.kick * rim.weight : 0,
+    kick: rim ? rim.kick * rim.weight : reply?.part === 'hind' ? 0.57 * reply.react : 0,
+    touched: reply?.part,
+    turn: reply ? direction : side,
     asleep,
     sleepFeet: rim ? 0 : sm(0, 1, c.sleepFeet) * sm(0.46, 0.94, down),
     hug,
@@ -356,7 +360,7 @@ function restHead(r, chest, hp, q) {
     ),
     settle,
   );
-  const yaw = cheek * (0.3 + 0.21 * neck - 0.24 * reach + 0.66 * r.wake) + 0.54 * look;
+  const yaw = cheek * (0.3 + 0.21 * neck - 0.24 * reach) + 0.66 * r.turn * r.wake + 0.54 * look;
   const roll = r.cross ? side * mix(1.06, TAU - 1.06, far) + cheek * (0.39 * reach - 0.66 * lift)
     : side * (1.06 - 0.66 * lift + 1.02 * neck + 0.39 * reach);
   q.slerp(rot(-0.12 - 0.58 * neck - 0.21 * reach - 0.03 * lift - 0.24 * r.wake, yaw, roll), settle);
@@ -409,13 +413,14 @@ function sleepingHindLeg(r, upper, hip, mid, ankle, toe, pawQ, inverse) {
   const { side, reach, sleepFeet } = r;
   const { femur, shank, metatarsus } = hindLengths;
   const gather = r.hug ? 0.022 * r.hug.snug + 0.011 * r.hug.squeeze : 0;
+  const kick = upper ? r.kick : 0;
   const heel = V(
-    hip.x + side * (upper ? 0.137 : 0.148),
-    upper ? 0.054 : 0.015,
+    hip.x + side * (upper ? 0.137 - 0.04 * kick : 0.148),
+    upper ? 0.054 + 0.03 * kick : 0.015,
     hip.z + (upper ? 0.022 - 0.037 * reach : -0.05 - 0.047 * reach) + gather,
   );
   const knee = limbPoint(hip, heel, femur, shank, V(side * 0.25, upper ? 0.55 : 0.12, 1));
-  const dy = 0.0195 - heel.y, dz = 0.055 - 0.014 * reach;
+  const dy = 0.0195 + 0.044 * kick - heel.y, dz = 0.055 - 0.014 * reach;
   const dx = side * sqrt(metatarsus ** 2 - dy ** 2 - dz ** 2);
   const pad = V(dx, dy, dz).add(heel);
   const orientation = rot(0, atan2(dx, dz), side * PI / 2);
@@ -487,9 +492,13 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twit
     pawQ.slerp(rot(0.08 + 2.83 * wrist, -s * (0.15 + 0.19 * wrist)), crouch);
     if (r.hug) hugPlush(r, upper, mid, ankle, toe, pawQ, inverse);
     if (upper && swat) {
+      // Shield the cheek if the visitor is beyond the shoulder. A touch
+      // near the tail draws the paw in instead of swatting at empty air.
+      const cover = r.touched === 'head' || r.touched === 'face' || r.touched === 'body';
+      if (r.touched === 'rump') swat *= 0.32;
       mid.lerp(V(s * 0.046, 0.144, 0.065).applyMatrix4(inverse), swat);
-      ankle.lerp(V(s * 0.139, 0.152, 0.113).applyMatrix4(inverse), swat);
-      toe.lerp(V(s * 0.176, 0.147, 0.12).applyMatrix4(inverse), swat);
+      ankle.lerp((cover ? V(s * 0.11, 0.18, 0.148) : V(s * 0.139, 0.152, 0.113)).applyMatrix4(inverse), swat);
+      toe.lerp((cover ? V(s * 0.096, 0.197, 0.183) : V(s * 0.176, 0.147, 0.12)).applyMatrix4(inverse), swat);
       pawQ.slerp(rot(0.37, s * 0.4), swat);
     }
     const blade = V(s * 0.042, 0.257, 0.083),

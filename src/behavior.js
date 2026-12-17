@@ -305,6 +305,7 @@ function hear(c, source, duration) {
   c.alertPoint = source.clone();
 }
 function act(c, mode, seconds = 0) {
+  if (mode !== 'plushRecoil') c.getaway = null;
   if (c.mode === 'claw' && !c.place && !c.flight) c.p.y = 0;
   if (c.wrestle && mode !== 'spar') cancelPair(c);
   // Don't rewind a torso that's already upside down on a second click.
@@ -387,8 +388,10 @@ function cancelPair(c) {
   if (o) {
     const resting = guardsRest(o);
     const prank = c.prank;
+    const snatch = c.snatch;
     c.prank = o.prank = null;
     c.snatching = o.snatching = false;
+    c.snatch = o.snatch = null;
     c.reclaim = o.reclaim = null;
     c.groomPlan = o.groomPlan = c.visitPlan = o.visitPlan = null;
     c.teaseApproach = o.teaseApproach = null;
@@ -401,6 +404,8 @@ function cancelPair(c) {
     c.socialCooldown = max(c.socialCooldown || 0, t + rn(5, 9));
     o.socialCooldown = max(o.socialCooldown || 0, t + rn(5, 9));
     if (prank) return settlePrank(o);
+    if (snatch?.owner === o && o.plush)
+      return go(o, snatch.outcome === 'take' ? choose(o, 1.2, o.dir) : snatch.exit, 'carry');
     if (o.mode === 'highNap') return;
     if (o.place?.route) drop(o);
     else if (!resting) act(o, 'wait', 0.64);
@@ -1346,6 +1351,8 @@ function tick(c, dt) {
     almost = false,
     resting = 0;
   c.wantMove = false;
+  if (c.snatch) return;
+  if (c.getaway && age < c.timer) return runWithPrize(c, age, dt);
   if (m === 'spar' && o && !c.wrestle && age > c.timer) tryWrestle(c, o);
   if (tucked(c)) {
     denTick(c);
@@ -1530,7 +1537,7 @@ function tick(c, dt) {
           startGroom(c.lead ? c : o, c.lead ? o : c);
         }
       } else if (!almost) {
-        want = min(c.snatching ? 1.54 : c.plush ? 0.46 : 0.78, dist * 6);
+        want = min(c.plush ? 0.46 : 0.78, dist * 6);
         // Brake on a crossing approach instead of circling the last few centimetres.
         if (c.social === 'spar') want *= sm(1.15, 0.18, abs(ang(c.heading - c.dir)));
         drive = true;
@@ -1829,10 +1836,11 @@ function stepGroup(dt) {
     a.pz = a.p.z;
     tick(a, dt);
   }
+  for (const a of cats) if (a.snatch?.thief === a) stepSnatch(a.snatch, dt);
   for (const a of cats) if (a.wrestle && a.lead) moveWrestlers(a, a.partner);
   separate(dt);
   for (let a of cats) {
-    let speed = a.flight?.step
+    let speed = a.mode === 'claw' && a.clawSite.pass ? a.clawSite.pass.pace : a.flight?.step
       ? a.flight.pace
       : a.flight
         ? 0

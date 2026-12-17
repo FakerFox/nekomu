@@ -75,7 +75,11 @@ function applyProps(objects, frame) {
 function fightClip(prank) {
   if (prank === 'spar') return motionClips.spar;
   const clip = { prank, pair: true, hz: 120, elevation: 0.32 };
-  if (prank === 'snatch') return { ...clip, seconds: 4.4, distance: 2.42, angle: -0.26 };
+  if (prank.startsWith('snatch')) {
+    const snatch = prank === 'snatch' ? 'rear' : ['snatchFront', 'snatchCounter'].includes(prank) ? 'front' : 'side';
+    const outcome = prank === 'snatchDodge' ? 'dodge' : prank === 'snatchCounter' ? 'counter' : 'take';
+    return { ...clip, snatch, outcome, seconds: 3.22, distance: 2.06, angle: snatch === 'front' ? 0.57 : 1.07, elevation: 0.53 };
+  }
   const sofa = prank === 'sofa', spring = prank === 'spring', above = prank === 'swoop';
   const spot = sofa ? spots[0] : spring ? platforms[1] : lookout;
   const focus = spot.top.clone().lerp(spot.base, 0.5);
@@ -105,7 +109,7 @@ function stageClip(stage, kind, clip, a, b, place) {
     return copy;
   }
   place(a, 0, 0, 0);
-  if (clip.prank === 'snatch') kind = 'snatch';
+  if (clip.snatch) kind = 'snatch';
   else if (clip.prank) {
     const { spot, prank } = clip, above = prank === 'swoop', sofa = prank === 'sofa';
     furniture(sofa ? sofaGroup : tower);
@@ -349,11 +353,13 @@ function stageClip(stage, kind, clip, a, b, place) {
       if (kind !== 'tug') use([root]);
       const p = { root, model, kind: 'bunny', height: 0.04, side: 0, biteAt: null, floorQ: rot(-side, 0) };
       if (kind === 'snatch') {
-        place(b, -0.65, 0.15, side);
-        place(a, 0.79, -0.66, -0.91);
+        place(b, -0.49, 0.15, side);
+        if (clip.snatch === 'rear') place(a, -1.07, -0.31, 1.62);
+        else if (clip.snatch === 'front') place(a, 1.14, 0.04, -2.23);
+        else place(a, -0.36, -1.19, 0.58);
         b.plush = p;
         act(b, 'carry', 2);
-        snatchPlush(a, b);
+        snatchPlush(a, b, clip.snatch, clip.outcome);
       } else if (kind === 'hug') {
         a.plush = p;
         a.hugPlan = planHug(a, p);
@@ -500,10 +506,15 @@ function stageClip(stage, kind, clip, a, b, place) {
 
 function clipPhase(kind, c) {
   const age = t - c.since;
-  if (review.clip?.prank === 'snatch') {
-    if (c.mode === 'meet') return '横から割り込む';
-    if (c.mode === 'tug') return 'くわえて引き抜く';
-    return 'ぬいぐるみを持ち逃げ';
+  if (review.clip?.snatch) {
+    if (c.snatch) {
+      if (c.snatch.outcome !== 'take' && t - c.snatch.since >= c.snatch.hit - 0.15)
+        return c.snatch.outcome === 'counter' ? '猫パンチで反撃' : '身をかわす';
+      if (c.mode === 'tug') return 'くわえて引き抜く';
+      if (t - c.snatch.since >= c.snatch.wait) return '横から飛び込む';
+      return c.snatch.style === 'rear' ? '後ろから忍び寄る' : '素知らぬ顔で近づく';
+    }
+    return review.clip.outcome === 'take' ? 'ぬいぐるみを持ち逃げ' : '横取り失敗';
   }
   if (c.prank) {
     const { phase, fall, hit } = c.prank;

@@ -125,6 +125,35 @@ export function checkSleepingFeet() {
 
 export function checkSeatedCare() {
   const p = V(), q = V(), v = V();
+  // From below, isolate the last 3 mm above the floor under the haunches.
+  // Each opaque pixel covers 1 mm². Render the actual skin shader without
+  // the tail, guard hairs or contact shadow, which could hide a small gap.
+  const below = new T.OrthographicCamera(-0.11, 0.11, 0.05, -0.05, 0.1, 0.103);
+  below.position.set(0, -0.1, -0.172);
+  below.up.set(0, 0, 1);
+  below.lookAt(0, 0, -0.172);
+  const stage = new T.Scene(), target = new T.WebGLRenderTarget(220, 100);
+  const pixels = new Uint8Array(220 * 100 * 4);
+  function contactArea(c, geometry) {
+    const body = new T.SkinnedMesh(geometry, c.model.material);
+    body.bindMode = T.DetachedBindMode;
+    body.bind(c.model.skeleton, M());
+    // We advanced the pose several times within the same renderer frame.
+    body.skeleton.update();
+    body.frustumCulled = false;
+    stage.add(body);
+    const alpha = renderer.getClearAlpha();
+    renderer.setClearAlpha(0);
+    renderer.setRenderTarget(target);
+    renderer.render(stage, below);
+    renderer.readRenderTargetPixels(target, 0, 0, 220, 100, pixels);
+    renderer.setRenderTarget(null);
+    renderer.setClearAlpha(alpha);
+    stage.remove(body);
+    let area = 0;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) area++;
+    return area;
+  }
   function checkSkin(c, geometry, side, frame) {
     const { position, skinIndex, skinWeight } = geometry.attributes;
     const knee = joints[1][1].clone();
@@ -148,6 +177,13 @@ export function checkSeatedCare() {
     const label = [c.mode, c.id, side, frame, geometry === nearBody ? 'near' : 'far'];
     if (!(seat > -0.001 && seat < 0.003)) throw Error('rump contact ' + [label, seat]);
     if (c.scratch > 0.95 && !(abs(top - knee.y) < 0.012)) throw Error('stifle spike ' + [label, top, knee.y]);
+    if (frame === 59 || frame === 165) {
+      const area = contactArea(c, geometry);
+      if (area < 7500) throw Error('narrow seat ' + [label, area]);
+      const hip = p.set(0, 0.221, -0.129).applyMatrix4(c.m[0]);
+      const chest = q.set(0, 0.214, 0.115).applyMatrix4(c.m[2]);
+      if (chest.z - hip.z > 0.18) throw Error('weight too far forward ' + label);
+    }
   }
   for (const c of [cats[0], cats[3]]) {
     c.dir = c.heading = c.lastDir = c.speed = c.actual = 0;
@@ -155,16 +191,20 @@ export function checkSeatedCare() {
     for (const mode of ['wash', 'scratch']) for (const side of [-1, 1]) {
       act(c, 'wait', 1);
       pose(c, 1);
+      if (c.coatUniforms.seatPressure.value || c.shadow.position.z) throw Error('seat persisted after standing');
       act(c, mode, mode === 'wash' ? 4.7 : 3.65);
       c.careSide = side;
       for (let frame = 1; frame <= 216; frame++) {
         t += 1 / 60;
         pose(c, 1 / 60);
+        if (frame === 21 && (c[mode] > 0.01 || c.coatUniforms.seatPressure.value < 0.75))
+          throw Error('paw lifted before sitting back');
         if (![42, 54, 59, 105, 165, 216].includes(frame)) continue;
         for (const g of [nearBody, farBody]) checkSkin(c, g, side, frame);
       }
     }
   }
+  target.dispose();
 }
 
 export function checkSupport() {

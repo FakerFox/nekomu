@@ -132,6 +132,13 @@ function verify() {
       actor.strap.visible === !!cat.collar && actor.charm.visible === cat.bell, 'wrong review appearance');
     check(review.angle === 1.45 && review.zoom === 0.8 && !review.running && review.at === 65, 'reset review');
   }
+  for (const frame of [65, 0, 165]) {
+    seekReview(frame);
+    showReview(0);
+    const actor = actors[0];
+    check(actor.coatUniforms.seatPressure.value === (frame ? 1 : 0) &&
+      (actor.shadow.position.z < -0.1) === !!frame, 'stale seat or shadow after seeking');
+  }
   endReview();
   check(selected === active && clock === t && random === seed && cats[0] === b, 'review changed room state');
   const before = window.snapshot();

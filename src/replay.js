@@ -93,7 +93,7 @@ function recordPass(kind) {
       c.offset = role * 1.3;
       c.phase = 0;
       c.careSide = null;
-      c.wash = c.scratch = c.careTime = c.gait = c.initialStride = 0;
+      c.wash = c.scratch = c.careSeat = c.careTime = c.gait = c.initialStride = 0;
       for (let name of [
         'actual',
         'speed',
@@ -175,6 +175,7 @@ function recordPass(kind) {
             bones,
             phase: jump ? jumpPhase(c) : solo ? soloPhase(c, kind, i) : 'すれ違い',
             shadowY,
+            seatPressure: c.coatUniforms.seatPressure.value,
             air: c.mode === 'air',
             feet: isTurn(kind)
               ? c.ground.map((g) => {
@@ -365,6 +366,7 @@ function showReview(dt) {
     c.root.rotation.y = p.yaw;
     c.shadow.visible = !p.air;
     c.shadow.position.y = 0.004 + p.shadowY;
+    seatContact(c, p.seatPressure);
     for (let pad of c.paws) {
       pad.visible = !p.air;
       pad.position.y = 0.004 + p.shadowY;

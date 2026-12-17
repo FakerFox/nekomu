@@ -212,12 +212,18 @@ function lowerToDrink(c, hp, headQ, lap, age, dt) {
   if (c.lapOffset) hp.add(c.lapOffset);
 }
 const isCare = (mode) => mode === 'wash' || mode === 'scratch';
+function seatContact(c, pressure, shade = 0.43) {
+  c.coatUniforms.seatPressure.value = pressure;
+  c.shadow.position.z = -0.122 * pressure;
+  c.shadow.material.opacity = shade + 0.23 * pressure;
+}
 function pose(c, dt) {
   let { m, mode, phase, turn, flight: j } = c,
     age = t - c.since,
     tm = t + c.offset,
     cyc = TAU * phase;
   if (!c.ground) strideTick(c, 0.016, 0);
+  const caring = isCare(mode);
   let sprint = sm(1.02, 1.51, c.actual / c.size),
     moving = cl(c.actual / 0.34),
     sleep = mode === 'nap' || mode === 'highNap' || mode === 'boxsleep' || (mode === 'boxout' && age < 0.28);
@@ -230,8 +236,8 @@ function pose(c, dt) {
     curl = fade('curl', +(sleep && !c.sleepPlan?.poses), j?.napSlip ? 12 : 3.25),
     sit = fade(
       'sit',
-      +(isCare(mode) || ['sit', 'groom', 'groomed'].includes(mode) || (mode === 'interfere' && c.interferePose === 'sit')),
-      isCare(mode) ? 8.5 : 5.3,
+      +(caring || ['sit', 'groom', 'groomed'].includes(mode) || (mode === 'interfere' && c.interferePose === 'sit')),
+      caring ? 8.5 : 5.3,
     );
   const tailShow = fade('tailShow', +(mode === 'tail'), 5);
   const bite = mode === 'plushPick' && c.plush.biteAt !== null ? t - c.plush.biteAt : -1;
@@ -269,10 +275,14 @@ function pose(c, dt) {
     stretchBody = st?.body || 0;
   // Seat the cat and transfer its weight before freeing a paw. Keep the last
   // stroke time during an interruption so returning to the floor is continuous.
-  if (isCare(mode)) c.careTime = age;
+  if (caring) c.careTime = age;
   let care = c.careTime || 0,
     hand = c.careSide || 1;
-  const liftIn = sm(0.21, 0.61, age) * sm(c.timer - 0.06, c.timer - 0.51, age);
+  // Shift the trunk over the haunches before the paw leaves the ground.
+  // Keep the weight there through the last stroke and the paw's return.
+  const sitBack = sm(0.47, 0.95, fade('careSeat', +caring, caring ? 8.5 : 4.3));
+  const pressure = sitBack * sm(0.855, 0.987, sit);
+  const liftIn = sm(0.35, 0.62, age) * sm(c.timer - 0.06, c.timer - 0.51, age);
   let wash = fade('wash', mode === 'wash' ? liftIn : 0, 16),
     scratch = fade('scratch', mode === 'scratch' ? liftIn : 0, 16),
     groom = fade('groom', +(mode === 'groom')),
@@ -452,8 +462,8 @@ function pose(c, dt) {
   if (hd?.paw) chest.x -= 0.018 * hd.paw * hd.grab;
   rear.z += 0.021 * bend ** 2;
   chest.z -= 0.021 * bend ** 2;
-  chest.y -= 0.009 * wash + (0.013 + 0.003 * stroke) * scratch;
-  chest.z += 0.012 * wash - 0.014 * scratch;
+  chest.y -= 0.009 * wash + (0.013 + 0.003 * stroke) * scratch + 0.005 * sitBack;
+  chest.z += 0.012 * wash - 0.014 * scratch - 0.041 * sitBack;
   rear.x += c.hipX * sideWeight;
   chest.x += c.shoulderX * sideWeight;
   let turnArc = c.arc * sideWeight;
@@ -470,11 +480,12 @@ function pose(c, dt) {
     0.008 * spar + 0.022 * display +
     0.044 * toyWarn +
     0.023 * boxTilt +
-    0.024 * sit +
+    0.024 * sit - 0.008 * sitBack +
     0.013 * charge -
     0.018 * stretchFront +
     0.056 * stretchArch -
     0.025 * spineRun;
+  waist.z -= 0.016 * sitBack;
   waist.x -= (c.hipX + c.shoulderX) * 0.39 * sideWeight;
   waist.x -= 0.056 * bend + 0.01 * hand * scratch;
   waist.x += 0.018 * flank;
@@ -529,7 +540,7 @@ function pose(c, dt) {
           breath * 2.8 +
           0.045 * stretchYawn +
           curl * 0.08 + settle * 0.056 +
-          plump * (i === 1 ? 0.39 : 0.22),
+          plump * (i === 1 ? 0.39 : 0.22) + (i === 0 ? 0.1 * pressure : 0),
         1 + breath * 2.3 + 0.045 * stretchYawn - 0.06 * curl + plump * (i === 1 ? 0.31 : 0.17) +
           (i === 2 ? -0.08 : 0.12) * display,
         1 + 0.075 * spineRun,
@@ -695,7 +706,7 @@ function pose(c, dt) {
     washRoll = hand * (-0.12 + 0.24 * high);
   let contactHead;
   if (wash > 0.001) {
-    contactHead = V(hand * 0.008, 0.257 + 0.038 * high, 0.168 - 0.032 * high);
+    contactHead = V(hand * 0.008, 0.248 + 0.038 * high, 0.116 - 0.032 * high);
     hp.lerp(contactHead, wash);
     hp.x += wash * hand * 0.006 * brush;
     hp.y += wash * 0.017 * (1 - lick);
@@ -927,7 +938,7 @@ function pose(c, dt) {
       }
       if (striking) strikingPaw(c, action, foot);
       foot.x += s * 0.013 * scratch;
-      foot.z += 0.011 * scratch;
+      foot.z += 0.011 * scratch - 0.015 * sitBack;
     }
     let ledge = D ? denLeg(c, l) : null;
     if (ledge) foot.copy(ledge.p);
@@ -981,8 +992,8 @@ function pose(c, dt) {
       // describe a much larger arc as the sole turns up towards the neck.
       heel = V(
         s * (0.094 + 0.014 * plump + 0.005 * stroke),
-        0.105 + 0.013 * tap - 0.006 * stroke,
-        0.007 + 0.008 * stroke,
+        0.1 + 0.013 * tap - 0.006 * stroke,
+        -0.019 + 0.008 * stroke,
       );
       const axis = V(
         -s * (0.045 + 0.47 * tap),
@@ -1069,17 +1080,17 @@ function pose(c, dt) {
       }
       let brace = cl(scratch + (s !== hand ? wash : 0));
       ankle.lerp(toe.clone().add(V(0, 0.037, -0.006)), brace);
-      mid.lerp(V(s * 0.046 - 0.01 * hand, 0.121, 0.042), brace);
+      mid.lerp(V(s * 0.046 - 0.01 * hand, 0.118, 0.009), brace);
     }
     if (washing > 0.001) {
       ankle.lerp(toe.clone().add(V(s * 0.016, 0.009 + 0.004 * high, -0.03)), washing);
-      mid.lerp(V(s * (0.068 + 0.016 * high), 0.115 + 0.044 * high, 0.074 + 0.022 * high), washing);
+      mid.lerp(V(s * (0.068 + 0.016 * high), 0.115 + 0.044 * high, 0.025 + 0.022 * high), washing);
     }
     if (J) root.lerp(jumpLeg.root, jump);
     if (!front) {
       root.x += 0.006 * s * scratching;
-      root.z += 0.023 * scratching;
-      root.y += 0.024 * scratching;
+      root.z -= 0.003 * scratching;
+      root.y += 0.019 * scratching;
       const walking = walkLoad * procedural * (1 - sm(0.66, 1.05, c.actual / c.size));
       ({ mid, ankle } = hindChain(root, toe, s, sit, scratching, -bend + turnArc, g, walking, heel));
     } else if (J) {
@@ -1226,8 +1237,8 @@ function pose(c, dt) {
     c.head.applyMatrix4(front);
   }
   c.shadow.position.x = rest && !rest.onRim ? waist.x * rest.down : 0;
-  c.shadow.material.opacity = (0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0) + 0.14 * (lounge?.weight || 0)) *
-    (rim ? 1 - rim.shift * rim.weight : 1);
+  const shade = 0.43 + 0.23 * curl + 0.1 * aim + 0.29 * (rest?.down || 0) + 0.14 * (lounge?.weight || 0);
+  seatContact(c, pressure, shade * (rim ? 1 - rim.shift * rim.weight : 1));
   tickFurFx(c, dt);
   c.furUniforms.bristle.value = bristle;
 }

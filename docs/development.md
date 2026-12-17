@@ -31,7 +31,8 @@
 | [src/travel.js](../src/travel.js)、[src/jump.js](../src/jump.js)、[src/pose.js](../src/pose.js) | 四肢の接地保持と踏み替え、低い縁のまたぎ、跳躍・昇降軌道、全身の関節姿勢と後肢計算 |
 | [src/rest.js](../src/rest.js)、[src/gaze.js](../src/gaze.js) | 聞き耳・寝返り・尻尾・香箱座り・片寄せ、視線追従・細い目・虚空凝視・フレーメン反応 |
 | [src/needs.js](../src/needs.js)、[src/social.js](../src/social.js)、[src/behavior.js](../src/behavior.js) | 内部欲求（空腹・甘え・遊び・眠気・好奇心・高所／狭所）、対人／対猫の態度切り替え・相性・群がり、行動選択と状態遷移 |
-| [src/door.js](../src/door.js)、[src/tower.js](../src/tower.js) | 猫用ドアの出入り、本棚・壁の階段・猫タワーの昇降と寝場所の取り合い |
+| [src/door.js](../src/door.js)、[src/noren.js](../src/noren.js) | 猫用ドアの出入り。和室では同じ通路に暖簾を掛け、通過中の猫の位置・向き・体格に合わせて左右の布をたわませる |
+| [src/tower.js](../src/tower.js) | 棚・壁の階段・猫タワーの昇降と寝場所の取り合い |
 | [src/floor.js](../src/floor.js) | 家具の位置と寸法に合わせた床の通行範囲、タップ位置の補正、直進できないときの経路選択。家具の配置を変えるときは通路の幅と曲がり角も確認 |
 | [src/finish.js](../src/finish.js)、[src/garden.js](../src/garden.js) | 床の模様、障子・座布団・縁側・塀の描画、屋外の雨と日向ぼっこ・雨宿りの場所選び。平面図と本番で同じ模様を使い、描画用の乱数はシミュレーションと分離 |
 | [src/furnishings.js](../src/furnishings.js) | 園芸棚・ピクニック・お昼寝マットの形状、木目と配色、家具の切り替え。`nekomu.layout.v2` の `look` にソファの色、棚の素材、内装ごとの床材や色、室内と庭それぞれの棚と敷物の種類を保存。不明な値は項目単位で初期値に戻す |
@@ -89,7 +90,7 @@
 | [test/household.mjs](../test/household.mjs) | ファイルの再読み込み、編集とキャンセル、並び替え、指定した猫の退出と帰宅、全員の入れ替え、旧保存形式の読み込み、体格・毛柄・首輪と鈴・性格・相性・ちぎれたお気に入りの装いの保持、同じ姿勢でのプレビュー画像の一致、保存データの破損や保存不可の場合 |
 | [test/journal.mjs](../test/journal.mjs) | 手帳への記録、重複防止、ふたりの視点、改名と並べ替え、保存・再読み込み、破損データと編集の下書きの保護 |
 | [test/window.mjs](../test/window.mjs)、[test/climate.mjs](../test/climate.mjs) | 2026年12月の月相照合、日なた／日陰判定と日向ぼっこ、寒さによる場所選び、窓辺での小鳥・雨粒追従 |
-| [test/finishes.mjs](../test/finishes.mjs) | 両方の広さでの床材・爪とぎ跡・寝床の切り替え、座布団への往復、芝生での日向ぼっこから降雨時の縁側への移動、雨の中での操作優先 |
+| [test/finishes.mjs](../test/finishes.mjs) | 両方の広さでの床材・爪とぎ跡・寝床・建具の切り替え、座布団への往復、暖簾をくぐる入退室と途中の内装変更、芝生での日向ぼっこから降雨時の縁側への移動、雨の中での操作優先 |
 | [test/reactions.mjs](../test/reactions.mjs) | なでる手に対するまぶた・顔の傾き・片前足反応、稲光と雷鳴での反応分岐、うずくまり姿勢での肘の床面貫通防止 |
 | [test/social.mjs](../test/social.mjs) | 猫同士の相性（仲良しの寄り添い・相性の悪い相手の牽制・孤高タイプの独立性）、威嚇中の構えの差と背中・首の輪郭、開口、逆毛、直角に出会う場合と体格の異なる2匹が正面から出会う場合の猫パンチ各打の向きと接触（`checkSparContact`）、取っ組み合いの支持と蹴り返し（`checkWrestle`） |
 | [test/plush.mjs](../test/plush.mjs)、[test/claws.mjs](../test/claws.mjs) | ぬいぐるみの運搬・引っぱり合い・破損・抱っこ寝・探索、おもちゃの落下と器の水平降下（`checkSkyDrops`）、各面での爪とぎ接触・中断・修復（`checkClaws`） |

@@ -40,6 +40,11 @@ export function checkFinishes() {
       check(floor.position.y === 0 && floor.material.map === floor.material.bumpMap, 'changed floor plane');
       check(screens.visible === (finish === 'tatami') && roundBed.visible !== zabuton.visible &&
         zabuton.visible === (finish === 'tatami'), 'wrong screen or bedding');
+      const japanese = finish === 'tatami';
+      check(hingedDoor.visible !== japanese && glassRail.visible !== japanese &&
+        !!roomTrim.get(size)?.sliding.visible === japanese, 'wrong hall door in ' + finish);
+      check(catFlap.visible !== japanese && flapPaw.visible !== japanese && noren.visible === japanese,
+        'wrong cat door in ' + finish);
       check(sidePanel.visible === (finish !== 'garden'), 'wrong wall in ' + finish);
       check(bookcaseGroup.getObjectByName('herbs').visible === (finish === 'garden') &&
         workArea.g.getObjectByName('picnic').visible === (finish === 'garden') &&
@@ -100,4 +105,35 @@ export function checkFinishes() {
     skyTick(0);
     check(!gardenRain.visible && !seekCover(c), 'rain indoors');
   }
+  // Follow an actual arrival and departure. Switching finishes partway
+  // through must leave the passenger in place and the cloth clear of it.
+  climate.off = true;
+  setWeather('clear', true);
+  applyFinish('tatami');
+  const rest = curtainLeaves.map(({ geo }) => geo.attributes.position.array.slice());
+  function checkCurtain(direction) {
+    for (const [index, leaf] of curtainLeaves.entries()) {
+      const pos = leaf.geo.attributes.position;
+      const seam = curtainRows * (curtainCols + 1) + (leaf.side < 0 ? curtainCols : 0);
+      check(pos.getZ(seam) * direction > 0.06 && pos.getX(seam) * leaf.side > 0.055,
+        'curtain did not part around passenger');
+      check(pos.array.every(Number.isFinite) && pos.array.slice(0, 3 * (curtainCols + 1))
+        .every((v, i) => v === rest[index][i]), 'curtain came off its pole');
+    }
+  }
+  count(2, false);
+  advance(() => passenger?.mode === 'enter' && passenger.p.x >= hallX + 0.08, 'enter through noren');
+  checkCurtain(1);
+  const visitor = passenger, point = visitor.p.clone();
+  applyFinish('wood');
+  check(catFlap.visible && !noren.visible, 'flap did not return');
+  applyFinish('tatami');
+  check(passenger === visitor && passenger.p.equals(point), 'changed passenger during crossing');
+  checkCurtain(1);
+  advance(() => !passenger, 'finish entering');
+  count(1, false);
+  advance(() => passenger?.mode === 'leave' && passenger.p.x <= hallX + 0.08, 'leave through noren');
+  checkCurtain(-1);
+  advance(() => cats.length === 1 && curtainLeaves.every((leaf, index) =>
+    leaf.geo.attributes.position.array.every((v, i) => v === rest[index][i])), 'noren did not settle');
 }

@@ -32,6 +32,7 @@ const parts = [
   'wrestle',
   'behavior',
   'door',
+  'noren',
   'tower',
   'pass',
   'objects',

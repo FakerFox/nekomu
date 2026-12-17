@@ -13,9 +13,9 @@ export async function checkLayout(browser) {
     await page.addStyleTag({ content: css });
     await page.addScriptTag({ content: script });
   }
-  async function at(x, z) {
+  async function at(x, z, wide = false) {
     const b = await page.locator('#planInput').boundingBox();
-    return [b.x + b.width * (0.5 + x / 6.6), b.y + b.height * (0.5 + z / 5.6)];
+    return [b.x + b.width * (x + 3.3) / (wide ? 9.6 : 6.6), b.y + b.height * (z + 2.8) / (wide ? 8 : 5.6)];
   }
   async function save() {
     assert.equal(await page.isDisabled('#saveRoom'), false, await page.innerText('#layoutMessage'));
@@ -36,8 +36,43 @@ export async function checkLayout(browser) {
     assert.ok(Math.abs(result.bed[0] + 0.4) < 0.025 && Math.abs(result.bed[1] - 0.6) < 0.025);
     assert.equal(result.bed[2], 1);
     assert.ok(result.attached && result.clear);
+    // Simulate a returning user whose browser only has the original layout.
+    await page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('nekomu.layout.v2'));
+      localStorage.setItem('nekomu.layout.v1', JSON.stringify(saved.rooms.standard));
+      localStorage.removeItem('nekomu.layout.v2');
+    });
     await openRoom();
     assert.deepEqual(await page.evaluate(() => window.layoutState()), result);
+    const wide = '[data-room-size="wide"]', standard = '[data-room-size="standard"]';
+    await page.click('#decorate');
+    await page.click(wide);
+    assert.equal(await page.getAttribute(wide, 'aria-pressed'), 'true');
+    assert.ok(await page.isDisabled('#resetRoom'));
+    await page.mouse.click(...await at(5.62, 3.2, true));
+    await page.click(standard);
+    assert.ok(await page.isDisabled('#undoMove'));
+    await page.click(wide);
+    assert.ok(await page.isEnabled('#undoMove'));
+    await save();
+    const large = await page.evaluate(() => window.layoutState());
+    assert.ok(large.attached && large.clear && large.size === 'wide');
+    await page.evaluate(() => window.checkOverview());
+    assert.ok(Math.abs(large.bed[0] - 5.62) < 0.025 && Math.abs(large.bed[1] - 3.2) < 0.025);
+    await openRoom();
+    assert.deepEqual(await page.evaluate(() => window.layoutState()), large);
+    await page.click('#decorate');
+    await page.click(standard);
+    await save();
+    assert.deepEqual(await page.evaluate(() => window.layoutState()), result);
+    await openRoom();
+    await page.click('#decorate');
+    await page.click(wide);
+    await save();
+    assert.deepEqual(await page.evaluate(() => window.layoutState()), large);
+    await page.click('#decorate');
+    await page.click(standard);
+    await save();
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.isVisible('#decorate'));
     assert.ok(await page.isHidden('#extras'));
@@ -61,6 +96,18 @@ export async function checkLayout(browser) {
     assert.equal(await page.getAttribute('body', 'data-changing'), null);
     assert.ok(await page.isHidden('#decorate'));
     await page.tap('#toggleUI');
+    await page.tap('#decorate');
+    await page.tap(wide);
+    await page.tap('#resetRoom');
+    await page.touchscreen.tap(...await at(-2.51, -1.92, true));
+    assert.ok(await page.isDisabled('#saveRoom'));
+    await page.tap(standard);
+    assert.ok(await page.isDisabled('#saveRoom'));
+    await page.tap(wide);
+    await page.tap('#undoMove');
+    await page.tap('#cancelRoom');
+    await page.waitForSelector('body > #world');
+    assert.deepEqual(await page.evaluate(() => window.layoutState()), result);
     await page.tap('#decorate');
     await page.selectOption('#pieceSelect', 'bed');
     await page.touchscreen.tap(...await at(-2.51, -1.92));
@@ -97,10 +144,24 @@ function setup() {
   paused = true;
   climate.off = true;
   window.layoutState = () => ({
-    bed: homeLayout.bed, tower: homeLayout.tower,
+    size: roomSize.id, bed: homeLayout.bed, tower: homeLayout.tower,
     attached: cats[4].place === lookout && range(cats[4].p, lookout.top) < 0.001,
     clear: cats.every((c) => c.place || valid(c.p)),
   });
+  window.checkOverview = () => {
+    focusMode(false);
+    for (const angle of [wideAngle, 0, PI / 4, PI / 2]) {
+      wideAngle = angle;
+      resetView = true;
+      view(0);
+      for (const x of [roomSize.left, roomSize.right]) for (const z of [roomSize.back, roomSize.front]) {
+        const corner = V(x, 0, z).project(camera);
+        if (!(abs(corner.x) <= 1 && abs(corner.y) <= 1 && abs(corner.z) <= 1))
+          throw Error('wide room corner out of view at ' + angle);
+      }
+    }
+    focusMode(false);
+  };
   window.checkRoutes = () => {
     const c = selected;
     cats = [c];
@@ -162,5 +223,38 @@ function setup() {
     seekLitter(c);
     until(() => c.mode === 'litter', 'tray');
     until(() => !c.litter, 'leave tray');
+    for (const layout of [defaultLayouts.wide, homeLayouts.wide]) {
+      disconnect(c);
+      c.p.copy(landing);
+      c.speed = c.actual = 0;
+      act(c, 'wait', 1);
+      const plan = inspectLayout(layout, roomSizes.wide);
+      if (plan.error) throw Error(plan.error);
+      installLayout(layout, plan);
+      window.checkOverview();
+      if (bendDistances.some((row) => row.includes(Infinity))) throw Error('lost a path in the wide room');
+      if (!straightWalk(V(1, 0, -2.1), V(4.3, 0, -2.1)) ||
+          !straightWalk(V(-2.8, 0, 1.8), V(5.6, 0, 1.8))) throw Error('blocked wide room lanes');
+      doAction('bed');
+      until(() => c.mode === 'bedrest' && range(c.p, bed.position) < 0.01, 'wide room bed');
+      back();
+    }
+    seed = 24;
+    const points = Array.from({ length: 500 }, randomPoint);
+    if (points.filter(p => p.x > 3.3 || p.z > 2.8).length < 180 ||
+        !points.every(p => valid(p))) throw Error('wide room destinations');
+    doAction('walk', V(0, 0, 1.8));
+    until(() => range(c.p, V(0, 0, 1.8)) < 0.08, 'start of run');
+    c.dir = c.heading = PI / 2;
+    seed = 682; // first turn is almost straight ahead along the open lane
+    doAction('sprint');
+    until(() => c.p.x > 5, 'long sprint');
+    doAction('claw', 'wall');
+    until(() => c.mode === 'claw' && c.p.x > 5.9, 'wide room wall');
+    back();
+    doAction('walk', V(5.2, 0, 4.5));
+    until(() => c.p.x > 4.9 && c.p.z > 4.2, 'wide corner');
+    installLayout(initialLayout, inspectLayout(initialLayout, roomSizes.standard));
+    if (!valid(c.p) || c.p.x > 3.3 || c.p.z > 2.8) throw Error('cat left outside after shrinking');
   };
 }

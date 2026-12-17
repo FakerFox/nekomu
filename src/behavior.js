@@ -138,13 +138,15 @@ const ahead = (p, a, d) => p.clone().add(V(sin(a) * d, 0, cos(a) * d)),
   yaw = (p, q) => atan2(q.x - p.x, q.z - p.z),
   range = (p, q) => hypot(p.x - q.x, p.z - q.z);
 function randomPoint() {
-  return within(V(rn(-2.33, 2.27), 0, rn(-2, 1.86)));
+  return within(V(rn(roomSize.left + 0.97, roomSize.right - 1.03), 0,
+    rn(roomSize.back + 0.8, roomSize.front - 0.94)));
 }
 function pickSkyDropSpot(margin = 0.55) {
   let best = null,
     bestScore = -1e9;
   for (let i = 0; i < 36; i++) {
-    const q = within(V(rn(-1.68, 1.58), 0, rn(-1.38, 1.28)));
+    const q = within(V(rn(roomSize.left + 1.62, roomSize.right - 1.72), 0,
+      rn(roomSize.back + 1.42, roomSize.front - 1.52)));
     if (!valid(q)) continue;
     let approach = false;
     for (let a = 0; a < TAU; a += PI / 3) {
@@ -171,7 +173,7 @@ function pickSkyDropSpot(margin = 0.55) {
       best = q;
     }
   }
-  return best || within(V(rn(-0.8, 0.8), 0, rn(-0.7, 0.7)));
+  return best || within(V(roomSize.x + rn(-0.8, 0.8), 0, roomSize.z + rn(-0.7, 0.7)));
 }
 function alertCatsToDrop(pos, radius = 3.2) {
   for (const c of cats) {
@@ -362,9 +364,10 @@ function act(c, mode, seconds = 0) {
 function go(c, p, m = 'walk') {
   c.goal.copy(m === 'windowWalk' || m === 'clawWalk' ? p : within(p.clone()));
   c.goal.y = 0;
-  // A slow cat can take more than 14 seconds to walk around the bed and
-  // across the room. Include the detour and time to turn at the corners.
-  const timeout = m === 'walk' ? 4 + floorRoute(c.p, c.goal).distance / (0.466 * c.nature) : 0;
+  // A distant bed or climbing spot can take longer than the usual 14 s.
+  // Include the detour and turns, while retaining the separate stuck check.
+  const timed = m === 'walk' || (roomSize !== roomSizes.standard && !inReplay(c) && m !== 'pursue' && m !== 'chase');
+  const timeout = timed ? 4 + floorRoute(c.p, c.goal).distance / (0.466 * c.nature) : 0;
   act(c, m, timeout);
 }
 function cancelPair(c) {
@@ -643,7 +646,7 @@ function finishJump(c) {
   act(c, 'wait', rn(0.4, 1.32));
 }
 function beam(c) {
-  let q = choose(c, 3.76, c.dir + rn(-1.36, 1.36));
+  let q = choose(c, 3.76 * roomSize.travelScale, c.dir + rn(-1.36, 1.36));
   go(c, q, 'sprint');
 }
 // Offer extra naps only at a natural break. Keep the chosen nap intact
@@ -691,7 +694,7 @@ function next(c) {
   else if (v < 0.61 && seekRub(c)) return;
   else if (v < 0.64 && seekInterfere(c)) return;
   else if (isAloof(c) && rand() < 0.68 && seekAloneSpot(c)) return;
-  else go(c, choose(c, rn(1.04, 3.9), c.dir + rn(-2.9, 2.9)));
+  else go(c, choose(c, rn(1.04, 3.9 * roomSize.travelScale), c.dir + rn(-2.9, 2.9)));
 }
 function settleDown(c, settled = false) {
   if (!settled && avoidChill(c)) return;
@@ -1425,7 +1428,7 @@ function tick(c, dt) {
       c.guided = false;
       c.stuck = 0;
       c.heading = courseYaw(c, steer(p, c.goal));
-    } else if (age > (m === 'walk' ? max(14, c.timer) : 14) || c.stuck > 1.45) {
+    } else if (age > max(14, c.timer) || c.stuck > 1.45) {
       disconnect(c);
       if ((c.overlap || 0) > 0.03 && !inReplay(c)) {
         const away = c.pushX || c.pushZ ? atan2(c.pushX, c.pushZ) : c.dir + PI;

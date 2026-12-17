@@ -3,7 +3,6 @@
 // cold days and nights they keep away from the chilly glass and curl up
 // tighter. Only autonomous choices change; buttons still do what they say.
 const climate = { off: false };
-const pane = { left: -2.58, right: 0.58, bottom: 0.134, top: 2.46, z: -2.84 };
 const sunRay = V();
 
 // A soft bias at both crossings of the horizon, and full nocturnal drive
@@ -24,13 +23,17 @@ function coldNow() {
 // Test only fixed shadow casters between the walkable floor and the pane.
 // A wall or shelf hidden for the camera should still block the sun.
 const shadeRay = new T.Raycaster(), shadeHits = [], shadeMeshes = [];
-room.updateMatrixWorld(true);
-room.traverse((obj) => {
-  if (!obj.isMesh || !obj.castShadow) return;
-  const bounds = new T.Box3().setFromObject(obj);
-  if (bounds.max.y > 0.05 && bounds.min.z < 1.9 && bounds.min.x < 2.3 && bounds.max.x > -2.6)
-    shadeMeshes.push(obj);
-});
+function refreshShade() {
+  shadeMeshes.length = 0;
+  room.updateMatrixWorld(true);
+  room.traverse((obj) => {
+    if (!obj.isMesh || !obj.castShadow) return;
+    const bounds = new T.Box3().setFromObject(obj);
+    if (bounds.max.y > 0.05 && bounds.min.z < roomSize.front - 0.9 &&
+        bounds.min.x < roomSize.right - 1 && bounds.max.x > hallX + 0.7) shadeMeshes.push(obj);
+  });
+}
+refreshShade();
 function inShadow(p, height, d, distance) {
   shadeRay.ray.origin.set(p.x, height, p.z);
   shadeRay.ray.direction.copy(d);
@@ -282,7 +285,8 @@ function canBolt(c) {
 function hidingPlace(c) {
   const box = dens.filter((d) => !d.owner).sort((a, b) => range(c.p, a.base) - range(c.p, b.base))[0];
   if (box && range(c.p, box.base) < 3 && rand() < 0.6) return box;
-  const corners = [V(-2.2, 0, 1.75), V(2.1, 0, 1.6), V(-2.2, 0, -0.4), V(2.1, 0, 0.2), V(-0.9, 0, 1.75)];
+  const far = roomSize.front - 1.05, side = roomSize.right - 1.2;
+  const corners = [V(-2.2, 0, far), V(side, 0, far - 0.15), V(-2.2, 0, -0.4), V(side, 0, 0.2), V(-0.9, 0, far)];
   let best = null,
     score = -1e9;
   for (const q of corners) {

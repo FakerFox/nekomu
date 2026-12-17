@@ -2,8 +2,20 @@
 // Only transforms in this preview change until the user saves the layout.
 const layoutEditor = $('layoutEditor');
 const planInput = $('planInput');
-let draftLayout, draftPlan, chosenPiece, movingPiece, planPreview;
-const moveHistory = [];
+let draftSize, draftLayouts, draftLayout, draftPlan, chosenPiece, movingPiece, planPreview;
+let moveHistory, histories, invalidRooms;
+for (const size of Object.values(roomSizes)) {
+  const button = document.createElement('button');
+  button.dataset.roomSize = size.id;
+  button.textContent = size.name;
+  const dimensions = document.createElement('small');
+  dimensions.textContent = size.width.toFixed(1) + ' × ' + size.depth.toFixed(1) + ' m';
+  button.append(dimensions);
+  button.onclick = () => {
+    if (!movingPiece && draftSize !== size) showRoomPlan(size);
+  };
+  $('roomSizes').append(button);
+}
 const pieceSymbols = {
   sofa: 'M4 12V8q0-3 3-3h10q3 0 3 3v4M5 20v-2m14 2v-2M2 11h4v3h12v-3h4v7H2Z',
   bed: 'M2 13a10 7 0 1 1 20 0 10 7 0 1 1-20 0M6 13a6 4 0 1 0 12 0 6 4 0 1 0-12 0',
@@ -25,12 +37,17 @@ for (const { id, name } of roomPieces) {
   $('pieceList').append(button);
   $('pieceSelect').add(new Option(name, id));
 }
+// The plan can show a different room from the live scene. Its plank
+// repeat and placement must not change the room behind the dialog.
+const planFloor = floor.clone();
+planFloor.material = floor.material.clone();
+planFloor.material.map = planFloor.material.bumpMap = planks.clone();
 function buildPlanPreview() {
   const model = new T.Scene();
   const light = new T.DirectionalLight(0xfff5e8, 2.1);
   light.position.set(-3, 7, -2);
   model.add(light, new T.HemisphereLight(0xfffbf6, 0xffd8ae, 1.8));
-  const overhead = new T.OrthographicCamera(-3.3, 3.3, 2.8, -2.8, 0.01, 12);
+  const overhead = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 12);
   overhead.position.set(0, 8, 0);
   overhead.up.set(0, 0, -1);
   overhead.lookAt(0, 0, 0);
@@ -44,7 +61,7 @@ function buildPlanPreview() {
     for (const child of object.children) if (child.visible) node.add(copy(child));
     return node;
   }
-  model.add(copy(floor), copy(wallShelves));
+  model.add(planFloor, copy(wallShelves));
   const pieces = roomPieces.map((piece) => {
     const node = copy(piece.group);
     model.add(node);
@@ -52,9 +69,34 @@ function buildPlanPreview() {
   });
   return { model, overhead, pieces };
 }
+function showRoomPlan(size) {
+  draftSize = size;
+  draftLayout = draftLayouts[size.id];
+  moveHistory = histories[size.id] ??= [];
+  for (const b of $('roomSizes').children) b.setAttribute('aria-pressed', b.dataset.roomSize === size.id);
+  fitFloor(planFloor, size);
+  const { left, right, back, front, width, depth } = size;
+  const { overhead } = planPreview;
+  Object.assign(overhead, { left, right, top: -back, bottom: -front });
+  overhead.updateProjectionMatrix();
+  const style = $('floorPlan').style;
+  style.aspectRatio = width + ' / ' + depth;
+  style.width = 'min(100cqw, ' + (100 * width / depth) + 'cqh)';
+  style.setProperty('--foot-width', 37 / width + '%');
+  const win = planInput.querySelector('.planWindow');
+  win.style.left = (pane.left - left) / width * 100 + '%';
+  win.style.width = (pane.right - pane.left) / width * 100 + '%';
+  for (const [selector, z, half] of [['.planFlap', doorZ, flapW], ['.planDoor', hallEntry.z, hallEntry.half]]) {
+    const marker = planInput.querySelector(selector);
+    marker.style.top = (z - half - back) / depth * 100 + '%';
+    marker.style.height = 200 * half / depth + '%';
+  }
+  refreshPlan();
+  sizePlan();
+}
 function setPlanPoint(el, x, z) {
-  el.style.left = (x / 6.6 + 0.5) * 100 + '%';
-  el.style.top = (z / 5.6 + 0.5) * 100 + '%';
+  el.style.left = (x - draftSize.left) / draftSize.width * 100 + '%';
+  el.style.top = (z - draftSize.back) / draftSize.depth * 100 + '%';
 }
 function drawPlan() {
   if (!layoutEditor.open) return;
@@ -74,7 +116,10 @@ function sizePlan() {
   drawPlan();
 }
 function refreshPlan() {
-  draftPlan = inspectLayout(draftLayout);
+  draftLayouts[draftSize.id] = draftLayout;
+  draftPlan = inspectLayout(draftLayout, draftSize);
+  if (draftPlan.error) invalidRooms.add(draftSize);
+  else invalidRooms.delete(draftSize);
   const { id, name } = chosenPiece;
   $('pieceTitle').textContent = name;
   $('pieceSelect').value = id;
@@ -82,14 +127,15 @@ function refreshPlan() {
   $('turnPiece').disabled = id === 'rug';
   $('undoMove').disabled = !moveHistory.length;
   $('resetRoom').disabled = draftPlan.stock === true;
-  $('saveRoom').disabled = !!draftPlan.error;
-  $('layoutMessage').textContent = draftPlan.error || layoutReadError || 'このブラウザに配置を保存します。';
-  $('layoutMessage').classList.toggle('invalid', !!draftPlan.error || !!layoutReadError);
+  $('saveRoom').disabled = invalidRooms.size > 0;
+  const error = draftPlan.error || (invalidRooms.size && '「' + [...invalidRooms][0].name + '」の配置を確認してください。');
+  $('layoutMessage').textContent = error || layoutReadError || '広さごとに家具の配置を保存します。';
+  $('layoutMessage').classList.toggle('invalid', !!error || !!layoutReadError);
   const [x, z] = draftLayout[id], rect = furnitureRect(chosenPiece, draftLayout[id]);
   const frame = $('pieceFrame');
   setPlanPoint(frame, x, z);
-  frame.style.width = (rect.right - rect.left) / 6.6 * 100 + '%';
-  frame.style.height = (rect.front - rect.back) / 5.6 * 100 + '%';
+  frame.style.width = (rect.right - rect.left) / draftSize.width * 100 + '%';
+  frame.style.height = (rect.front - rect.back) / draftSize.depth * 100 + '%';
   frame.classList.toggle('invalid', !!draftPlan.error);
   frame.classList.toggle('round', ['bed', 'fern', 'tree', 'rug'].includes(id));
   const feet = $('planFeet');
@@ -119,8 +165,10 @@ function rememberMove() {
 function changePiece(x, z, turn) {
   const { id } = chosenPiece;
   const rect = furnitureRect(chosenPiece, [0, 0, turn]);
-  const snap = (n, limit) => cl(Math.round(n * 100), -Math.floor(limit * 100), Math.floor(limit * 100)) / 100;
-  const value = [snap(x, 3.29 - rect.right), snap(z, 2.79 - rect.front), turn];
+  const snap = (n, lo, hi, half) => cl(Math.round(n * 100),
+    Math.ceil((lo + half + 0.01) * 100), Math.floor((hi - half - 0.01) * 100)) / 100;
+  const value = [snap(x, draftSize.left, draftSize.right, rect.right),
+    snap(z, draftSize.back, draftSize.front, rect.front), turn];
   if (value.every((v, i) => v === draftLayout[id][i])) return;
   if (!movingPiece?.changed) rememberMove();
   if (movingPiece) movingPiece.changed = true;
@@ -129,7 +177,8 @@ function changePiece(x, z, turn) {
 }
 function planPoint(e) {
   const b = planInput.getBoundingClientRect();
-  return V(((e.clientX - b.left) / b.width - 0.5) * 6.6, 0, ((e.clientY - b.top) / b.height - 0.5) * 5.6);
+  return V(draftSize.left + (e.clientX - b.left) / b.width * draftSize.width, 0,
+    draftSize.back + (e.clientY - b.top) / b.height * draftSize.depth);
 }
 planInput.onpointerdown = (e) => {
   if (movingPiece || e.button !== 0) return;
@@ -170,7 +219,7 @@ $('undoMove').onclick = () => {
 };
 $('resetRoom').onclick = () => {
   rememberMove();
-  draftLayout = initialLayout;
+  draftLayout = defaultLayouts[draftSize.id];
   refreshPlan();
 };
 layoutEditor.onkeydown = (e) => {
@@ -193,19 +242,20 @@ $('decorate').onclick = () => {
   touches.clear();
   drag = null;
   movingPiece = null;
-  moveHistory.length = 0;
-  draftLayout = homeLayout;
+  histories = {};
+  invalidRooms = new Set();
+  draftLayouts = { ...homeLayouts };
+  chosenPiece = roomPieces.find((f) => f.id === 'bed');
   planPreview = buildPlanPreview();
   planInput.before(canvas);
   layoutEditor.showModal();
-  pickPiece('bed');
-  sizePlan();
+  showRoomPlan(roomSize);
 };
 $('cancelRoom').onclick = () => layoutEditor.close();
 $('saveRoom').onclick = () => {
-  if (draftPlan.error) return;
-  if (JSON.stringify(draftLayout) !== JSON.stringify(homeLayout)) {
-    const error = saveLayout(draftLayout, draftPlan);
+  if (invalidRooms.size) return;
+  if (draftSize !== roomSize || JSON.stringify(draftLayouts) !== JSON.stringify(homeLayouts)) {
+    const error = saveLayout(draftLayouts, draftPlan);
     if (error) {
       $('layoutMessage').textContent = error;
       $('layoutMessage').classList.add('invalid');

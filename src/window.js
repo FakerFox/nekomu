@@ -3,7 +3,7 @@
 function makeSparrow(parent = room) {
   // A narrow outer lip on the crossbar keeps the feet and folded wings
   // on the garden side of the glass.
-  box(parent, trim, -1, 1.175, -2.94, 3.16, 0.03, 0.16, 0.004);
+  box(parent, trim, paneX, 1.175, pane.z - 0.10, paneW, 0.03, 0.16, 0.004);
   const bird = group(group(parent)), body = group(bird), skull = group(body, 0.04, 0.033, 0);
   const wing = [], feet = group(bird);
   const chestnut = mat(0x9d5934), sable = mat(0x49352d), buff = mat(0xffe4b6), black = mat(0x211b19);
@@ -46,7 +46,8 @@ function considerWindow(c) {
 function visitWindow(c) {
   if (cats.some((o) => o !== c && (o.mode === 'windowWalk' || o.mode === 'windowWatch'))) return false;
   const close = windowSubject() === 'rain';
-  const dest = V(-0.95, 0, close ? pane.z + 0.354 * c.size : -1.27);
+  const dest = windowStand.clone();
+  if (close) dest.z = pane.z + 0.354 * c.size;
   if (!clear(dest, 0.4, c)) return false;
   windowNext = t + rn(36, 65);
   go(c, dest, 'windowWalk');
@@ -80,9 +81,9 @@ function birdFrame(age, dir, model = sparrow) {
     beat = sin(52 * age);
   bird.visible = true;
   bird.position.set(
-    -1 + dir * (-2.24 * incoming + 2.24 * outgoing + 0.31 * (hop - 0.5)),
+    paneX + dir * (-2.24 * incoming + 2.24 * outgoing + 0.31 * (hop - 0.5)),
     1.253 + 0.51 * incoming + 0.9 * outgoing + 0.086 * jump + 0.018 * flying * (1 - beat),
-    -2.95 - 0.13 * flying - 0.09 * (incoming + outgoing),
+    pane.z - 0.11 - 0.13 * flying - 0.09 * (incoming + outgoing),
   );
   bird.rotation.y = dir === 1 ? 0 : PI;
   body.rotation.z = 0.22 * outgoing - 0.16 * incoming + 0.1 * jump + 0.03 * sin(age * 6);

@@ -269,7 +269,15 @@ try {
   await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(() => document.querySelector('#scrub').value === '215');
   assert.ok(await page.isHidden('#reviewTarget'));
+  assert.ok(await page.isHidden('#reviewFight'));
+  await page.click('[data-pass="spar"]');
+  await page.selectOption('#reviewFight', 'fall');
+  await seek(670);
+  assert.equal(await page.innerText('#demoPhase'), '二匹で転落');
+  assert.ok(await page.locator('#pairModes').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.selectOption('#reviewFight', 'spar');
   await page.click('[data-pass="tease"]');
+  assert.ok(await page.isHidden('#reviewFight'));
   await seek(65, 60);
   await page.selectOption('#reviewTarget', 'face');
   assert.equal(await page.inputValue('#scrub'), '65');

@@ -322,6 +322,35 @@ function hugPlush(r, upper, mid, ankle, toe, pawQ, inverse) {
   pawQ.slerp(rot(0, 0, -r.angle[2]).multiply(wrist), weight);
 }
 
+function canSnatch(owner) {
+  return owner.mode === 'carry' && owner.plush && !owner.plush.side &&
+    owner.plush !== owner.favoritePlush && !owner.plush.napRequested;
+}
+
+// Intercept the toy across the carrier's path, close enough to take it
+// in a single pull. Don't send either cat through a corner to get there.
+function snatchPlush(thief, owner) {
+  const gap = (owner.size + thief.size) * 0.278 + 0.12;
+  const forward = ahead(owner.p, owner.dir, 0.32);
+  if (!prankSpace(forward, owner, thief) || !straightWalk(owner.p, forward)) return false;
+  const side = ang(yaw(owner.p, thief.p) - owner.dir) < 0 ? -1 : 1;
+  for (const turn of [0.68, 0.26, 1.12]) {
+    const cut = ahead(forward, owner.dir + side * turn, gap);
+    if (!prankSpace(cut, owner, thief) || !straightWalk(forward, cut) || !straightWalk(thief.p, cut)) continue;
+    disconnect(thief);
+    thief.partner = owner;
+    owner.partner = thief;
+    thief.social = owner.social = 'plush';
+    thief.snatching = true;
+    thief.lead = false;
+    owner.lead = true;
+    go(owner, forward, 'meet');
+    go(thief, cut, 'meet');
+    return true;
+  }
+  return false;
+}
+
 function carryPlush(c) {
   const p = c.plush;
   if (c.lastPlush === p.kind || (!c.favoritePlush && c.needs.sleep >= 0.48)) keepPlush(c);
@@ -333,6 +362,8 @@ function carryPlush(c) {
     !o.flight && !o.den && !o.reserved && (free(o) && !guardsRest(o) || o.mode === 'roll')
   ).sort((a, b) => range(a.p, c.p) - range(b.p, c.p));
   for (const o of rivals) {
+    if (!p.side && roomActivity !== 'quiet' && readyForPrank(o, false) && FLOCK_IDLE_MODES.has(o.mode) &&
+        range(o.p, c.p) < 1.65 && motionRandom(o)() < 0.14 + 0.39 * gestureEnergy(o) && snatchPlush(o, c)) return;
     // Leave room to walk with the prize before the other cat catches up.
     const gap = (c.size + o.size) * 0.278 + 0.12;
     for (const offset of [0, 0.72, -0.72, 1.45, -1.45, 2.2, -2.2, PI]) {
@@ -393,6 +424,7 @@ function recoilWithPlush(c) {
 
 function letGoOfPlush(carrier, winner) {
   const p = carrier.plush;
+  const snatched = winner.snatching;
   const loser = carrier === winner ? carrier.partner : carrier;
   // The winner keeps the actual toy, including its outfit. Start at the
   // last shared grip, even if the challenger is now holding the other end.
@@ -405,6 +437,20 @@ function letGoOfPlush(carrier, winner) {
   p.take = true;
   act(loser, 'sit', 1.4);
   recoilWithPlush(winner);
+  if (snatched && !inReplay(winner)) {
+    const reaction = prankResponse(winner, loser, motionRandom(loser));
+    if (reaction === 'crouch') act(loser, 'loaf', 3.4);
+    if (reaction === 'flee') go(loser, choose(loser, 1.7, yaw(winner.p, loser.p)), 'flee');
+    if (['fight', 'play', 'chase'].includes(reaction)) {
+      winner.partner = loser;
+      loser.partner = winner;
+      winner.social = loser.social = 'pursue';
+      winner.lead = false;
+      loser.lead = true;
+      winner.reclaim = reaction;
+      act(loser, 'wait', tugRecovery + 0.6);
+    }
+  }
 }
 
 function plushTick(c, age) {
@@ -427,7 +473,11 @@ function plushTick(c, age) {
       if (c.tugStep?.start !== start) tradeTugStep(c, c.partner, start, reply);
     }
   } else if (age > c.timer) {
-    if (p.take) go(c, choose(c, rn(1.25, 2.1), c.dir + PI + rn(-0.8, 0.8)), 'carry');
+    if (c.reclaim && c.partner) {
+      startPursuit(c.partner, c);
+      if (c.reclaim === 'fight') Object.assign(c.pursuit, { outcome: 'fight', from: c.p.clone() });
+      c.reclaim = null;
+    } else if (p.take) go(c, choose(c, rn(1.25, 2.1), c.dir + PI + rn(-0.8, 0.8)), 'carry');
     else act(c, 'plushDrop', 1.4);
   }
 }
@@ -456,7 +506,9 @@ function planTug(a, b) {
 
 function startPlushTug(a, b) {
   // Share one clock and one outcome. The viewer always shows the full tear.
-  const plan = inReplay(a) ? null : planTug(a, b);
+  const plan = b.snatching
+    ? { winner: b, pace: 1.34, duration: 0.57, mirror: b.pawBias < 0 ? -1 : 1, lead: 0.23, rival: 1.15 }
+    : inReplay(a) ? null : planTug(a, b);
   for (const cat of [a, b]) {
     act(cat, 'tug', plan?.duration ?? tugDuration);
     cat.lead = cat === a;

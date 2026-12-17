@@ -39,7 +39,8 @@
 | [src/furnishings.js](../src/furnishings.js) | 園芸棚・ピクニック・お昼寝マットの形状、木目と配色、家具の切り替え。`nekomu.layout.v2` の `look` にソファの色、棚の素材、内装ごとの床材や色、室内と庭それぞれの棚と敷物の種類を保存。不明な値は項目単位で初期値に戻す |
 | [src/layout.js](../src/layout.js)、[src/decorate.js](../src/decorate.js) | 家具の寸法と基準点、配置からの通路生成・到達検査、真上からの模様替え。`nekomu.layout.v2` に広さ（`active`）、広さごとの配置（`rooms`）、共通の内装（`finish`）を保存。各家具は中心座標と時計回りの四分の一回転の回数で表す。旧 `nekomu.layout.v1` は標準の配置として読み、次の保存時に移行。内装が未指定・未知の場合は板張りで開く |
 | [src/pass.js](../src/pass.js)、[src/objects.js](../src/objects.js) | 猫同士のすれ違いと混雑回避、箱・ベッド・ボール・ネズミ・おやつ・ミルク・猫パンチ |
-| [src/wrestle.js](../src/wrestle.js) | 猫パンチから取っ組み合いに入る条件、2匹の経路と共有時刻、肩に掛ける前足と後ろ足の蹴り返し |
+| [src/wrestle.js](../src/wrestle.js) | 猫パンチの命中・回避・よろけと取っ組み合いに入る条件、2匹の経路と共有時刻、肩に掛ける前足と後ろ足の蹴り返し |
+| [src/mischief.js](../src/mischief.js) | 高低差を使ったいたずらの開始条件、着地点の確認と中断、相性に応じた反応。[test/mischief.mjs](../test/mischief.mjs) で実際の床を使い、横取り後の所有者も検査 |
 | [src/encounters.js](../src/encounters.js) | 毛づくろいのリズム、額への接触、なめ返し、ちょっかいから追い払いや取っ組み合いに進む条件 |
 | [src/litter.js](../src/litter.js)、[src/nuisance.js](../src/nuisance.js) | 匂いスポット探索と猫砂トイレ、8の字すりすりと作業スペース（ノートPC）・視界への割り込み |
 | [src/props.js](../src/props.js)、[src/claws.js](../src/claws.js)、[src/plush.js](../src/plush.js) | 本棚の小物（鉢植え・花瓶と水こぼれ・ひよこ・写真立て）の落下と復元、爪とぎ（場所選び・交互の前足動作・傷や破れと自動修復）、ぬいぐるみの運搬・引っぱり合い・破損・お気に入りの抱っこ寝と探索 |

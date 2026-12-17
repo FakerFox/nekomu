@@ -30,6 +30,7 @@ const parts = [
   'social',
   'encounters',
   'wrestle',
+  'mischief',
   'behavior',
   'door',
   'noren',

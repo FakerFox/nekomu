@@ -231,7 +231,8 @@ function strikingPaw(c, action, foot) {
     const height = (c.partner.p.y - c.p.y) / c.size;
     const edge = (range(c.p, c.partner.p) - 0.18) / c.size;
     foot.lerp(V(s * 0.059, height + 0.082, 0.167), lift);
-    foot.lerp(V(s * 0.042, height + 0.015, min(0.349, edge + 0.048)), reach);
+    const tap = c.prank ? (c.partner.mode === 'highNap' ? 0.105 : 0.174) : 0.015;
+    foot.lerp(V(s * 0.042, height + tap, min(0.349, edge + 0.048)), reach);
     return;
   }
   if (c.mode === 'tease') {

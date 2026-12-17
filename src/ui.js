@@ -109,6 +109,7 @@ function doAction(id, point) {
     if (id === 'mat' && ((workArea.owner && workArea.owner !== c) || !clear(workArea.sitPoint, 0.44, c)))
       return notify('敷物の上はほかの猫が使っています');
     disconnect(c);
+    if (id === 'spar' && tryPrank(c, true)) return;
     if (id === 'sleep') return c.place ? highNap(c) : startFloorNap(c, { manual: true });
     if ((id === 'loaf' && c.place?.shelf) || ((id === 'loaf' || id === 'sideSit') && spots.includes(c.place))) {
       // A request made on landing should still let the cat turn away from the backrest.
@@ -350,7 +351,7 @@ function status() {
   if (c.flight?.napSlip && c.mode === 'air') msg = '寝返りで落ちた！';
   if (c.flight?.style === 'stepDown') msg = '一段ずつ降りています';
   else if (c.flight?.bridge) msg = '最後の段によじ登っています';
-  if (c.mode === 'highNap' && c.partner) {
+  if (c.mode === 'highNap' && c.partner?.mode === 'reachBed') {
     const guard = defendBed(c);
     if (guard.swat > 0) msg = '寝たまま前足でお断り';
     else if (guard.wake > 0) msg = '顔を上げて様子見';
@@ -395,7 +396,14 @@ function status() {
   if (c.mode === 'carry' || (c.mode === 'meet' && c.plush))
     msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'をくわえてお散歩';
   if (c.mode === 'tug') msg = c.partner.name + 'と引っぱりっこ！';
-  if (c.mode === 'plushRecoil') msg = 'あっ、破れた！';
+  if (c.mode === 'plushRecoil') msg = c.plush?.side ? 'あっ、破れた！' : 'ぬいぐるみを手に入れた！';
+  if (c.snatching) msg = c.partner.name + 'のぬいぐるみを横取り！';
+  if (c.prank?.a === c) {
+    if (c.prank.phase === 'swoop') msg = '上から飛びかかる！';
+    if (c.prank.phase === 'approach') msg = c.partner.name + 'のそばへこっそり';
+    if (c.prank.phase === 'spring') msg = '下から猫パンチ！';
+  }
+  if (c.prank?.fall && c.flight?.slip) msg = c.prank.fall === 'both' ? '二匹で落ちた！' : 'おっと、足が滑った！';
   if (c.mode === 'punch')
     msg =
       t - c.since < 0.88

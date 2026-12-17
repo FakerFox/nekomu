@@ -992,7 +992,7 @@ aside {
 }
 #reviewTop select:hover { background: #ebc199 }
 #reviewTop select:focus-visible { outline: 2px solid #ad5123 }
-#reviewPartner, #reviewTarget { margin-right: 6px }
+#reviewPartner, #reviewTarget, #reviewFight { margin-right: 6px }
 #reviewTop button,
 #reviewBar button {
   font-size: 13px;
@@ -1300,10 +1300,10 @@ aside {
     grid-template-columns: auto repeat(5, auto);
     border-radius: 20px;
   }
-  #pairModes:has(#reviewTarget[hidden]) #reviewPartner {
+  #pairModes:has(#reviewTarget[hidden]):has(#reviewFight[hidden]) #reviewPartner {
     grid-row: span 2;
   }
-  #reviewTop #pairModes #reviewTarget {
+  #reviewTop #pairModes :is(#reviewTarget, #reviewFight) {
     grid-column: 1;
     grid-row: 2;
   }
@@ -1312,7 +1312,7 @@ aside {
   #reviewTop #pairModes button { padding: 0 4px }
 }
 @media (max-width: 610px) {
-  #reviewTop #pairModes:has(#reviewTarget[hidden]) #reviewPartner {
+  #reviewTop #pairModes:has(#reviewTarget[hidden]):has(#reviewFight[hidden]) #reviewPartner {
     grid-column: span 2;
   }
   #reviewTop #pairModes select {

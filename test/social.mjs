@@ -70,11 +70,19 @@ export function checkSparContact() {
   const counters = new Set(), warnings = new Set(), hands = new Set(), stances = new Set();
   function sample(play) {
     const [first, second] = cats.map(c => ({ ...c, sparPaw: -1, needs: { play, sleep: 1 - play } }));
-    let punches = 0, kicks = 0;
+    let punches = 0, kicks = 0, hits = 0;
+    const replies = new Set();
     const lengths = new Set(), bursts = new Set();
     for (let i = 0; i < 48; i++) {
       t = initialTime + i * 0.821;
       const { beats, warnings: [one, two], bout, rise } = planSpar(first, second);
+      for (const beat of beats) {
+        replies.add(beat.stumble ? 'stumble' : beat.dodge || (beat.late ? 'late' : 'hit'));
+        if (!beat.dodge) hits++;
+      }
+      if (beats.every(beat => beat.dodge)) throw Error('no contact at all');
+      if (bout.pounce && (!beats.at(-1).stumble || beats.at(-1).lead === bout.counter))
+        throw Error('wrong cat pounced after loss of balance');
       stances.add(!!rise);
       warnings.add(one.start < two.start);
       hands.add(beats.at(-1).hand);
@@ -98,7 +106,8 @@ export function checkSparContact() {
       punches += beats.length;
       kicks += bout.kicks.length;
     }
-    if (lengths.size < 2 || bursts.size < 2) throw Error('identical exchanges across encounters');
+    if (lengths.size < 2 || bursts.size < 2 || replies.size !== 5 || hits < 0.55 * punches)
+      throw Error('missing spar reactions or too few ordinary contacts');
     return { punches, kicks };
   }
   const sleepy = sample(0), playful = sample(1);
@@ -138,7 +147,7 @@ export function checkSparContact() {
       for (const c of cats) {
         const angle = c.partner && abs(ang(c.dir - yaw(c.p, c.partner.p)));
         if (c.mode === 'meet' && angle > PI / 2) throw Error('circled meeting spot');
-        if (c.mode !== 'spar') continue;
+        if (c.mode !== 'spar' || c.wrestle) continue;
         const age = t - c.since;
         plan ??= c.sparPlan;
         if (!plan || c.sparPlan !== plan) throw Error('sparring clocks diverged');
@@ -156,7 +165,8 @@ export function checkSparContact() {
           throw Error('missed scheduled stroke');
         if (angle > 0.06) throw Error('sparring cat turned away');
         const gap = pawGap(c, action.paw);
-        if (!(gap < 0.004 && gap > -0.012)) throw Error(c.name + ' ' + action.kind + ' paw gap ' + gap);
+        if (beat.dodge ? !(gap > 0.012) : !(gap < 0.004 && gap > -0.012))
+          throw Error(c.name + ' ' + action.kind + ' ' + (beat.dodge || 'hit') + ' paw gap ' + gap);
         const bone = action.paw > 0 ? 13 : 9;
         const palm = V(0, -1, 0).transformDirection(c.m[bone]);
         const alignment = beat.kind === 'bat' ? -action.paw * palm.x : -palm.y;

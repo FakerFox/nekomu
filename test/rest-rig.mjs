@@ -6,11 +6,13 @@ import { checkDescent, checkProfiles, checkPawBalance } from './cats.mjs';
 import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkFinishes } from './finishes.mjs';
+import { checkShoji } from './shoji.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
 import { checkSocialAffinity, checkSnuggleContact, checkSparContact, checkWrestle, checkPursuit, checkEncounters } from './social.mjs';
 import { checkPlush, checkTugOutcomes, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
 import { checkSleep, checkFurnitureRest, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
+import { checkPranks } from './mischief.mjs';
 import { checkClaws } from './claws.mjs';
 import { checkToyContact, checkLapping, checkSleepingFeet, checkSeatedCare, checkSupport, checkTugFit } from './contact.mjs';
 
@@ -50,6 +52,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkWindow);
   await runScenario(browser, checkClimate);
   await runScenario(browser, checkFinishes);
+  await runScenario(browser, checkShoji);
   await runScenario(browser, checkPetting);
   await runScenario(browser, checkThunder);
   await runScenario(browser, checkSocialAffinity);
@@ -58,6 +61,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkWrestle);
   await runScenario(browser, checkPursuit);
   await runScenario(browser, checkEncounters);
+  await runScenario(browser, checkPranks);
   await runScenario(browser, checkMotionViewer);
 }
 
@@ -145,6 +149,8 @@ function checkMotionViewer() {
     }
     if (kind === 'spar') {
       check(phases.includes('上体を起こす'), 'missing upright volley');
+      check(['頭を低くしてかわす', 'よけきれずに受ける', '身を引いてかわす'].every(s => phases.includes(s)),
+        'missing dodge or late response');
       const [first, , , rise, , , last] = review.impacts;
       for (const actor of [0, 1]) {
         const bone = (i, j) => M().fromArray(frames[i][actor].bones, 16 * j);
@@ -192,6 +198,20 @@ function checkMotionViewer() {
     check(t === clock && seed === random && cats === live && areas === walkAreas && handCat === hand, kind + ' changed room');
   }
   // Check both resting sides. The navigation point alone misses a sliding skeleton.
+  for (const [scene, label] of [
+    ['swoop', '怒って叩き返す'], ['spring', '下から飛びつく'], ['sofa', '先に逃げる'],
+    ['fall', '二匹で転落'], ['snatch', 'ぬいぐるみを持ち逃げ'],
+  ]) {
+    $('reviewFight').value = scene;
+    beginReview('spar');
+    const frames = review.frames;
+    check(frames.some(([f]) => f.phase === label), 'missing scene ' + scene);
+    check(!review.impacts.length && frames.every(row => row.every(f => f.bones.every(Number.isFinite))),
+      'invalid recording ' + scene);
+    if (scene === 'fall') check(frames.filter(row => row.every(f => f.air)).length > 30, 'no shared fall');
+    if (scene === 'snatch') check(!actors[1].plush && actors[0].plush?.root === review.stage.remove, 'wrong prize');
+  }
+  $('reviewFight').value = 'spar';
   $('reviewCat').value = 0;
   for (const id of [1, 2]) {
     $('reviewPartner').value = id;

@@ -86,6 +86,10 @@ function doAction(id, point) {
       c.queue = command;
       return;
     }
+    if (atShoji(c) && c.p.y > 0) {
+      c.clawSite.afterLanding = command;
+      return;
+    }
     if (tucked(c)) {
       if (id === 'sleep' && c.mode !== 'boxout') {
         c.leaveEarly = false;
@@ -105,6 +109,7 @@ function doAction(id, point) {
     if (id === 'mat' && ((workArea.owner && workArea.owner !== c) || !clear(workArea.sitPoint, 0.44, c)))
       return notify('敷物の上はほかの猫が使っています');
     disconnect(c);
+    if (id === 'spar' && tryPrank(c, true)) return;
     if (id === 'sleep') return c.place ? highNap(c) : startFloorNap(c, { manual: true });
     if ((id === 'loaf' && c.place?.shelf) || ((id === 'loaf' || id === 'sideSit') && spots.includes(c.place))) {
       // A request made on landing should still let the cat turn away from the backrest.
@@ -147,6 +152,20 @@ function doAction(id, point) {
     if (c.place) {
       drop(c);
       if (id !== 'jump' && !(id === 'bed' && c.place === bedSpot)) c.queue = command;
+      return;
+    }
+    if (id === 'shoji') {
+      if (!seekShoji(c, point.action, point.target)) {
+        act(c, 'wait', 0.8);
+        return notify('今は手の届く障子紙がありません');
+      }
+      if (c === selected) {
+        focusMode(true);
+        const site = c.clawSite;
+        site.follow = true;
+        camAngle = shojiAngle(site);
+        elev = 0.14;
+      }
       return;
     }
     if (id === 'sofa') {
@@ -285,6 +304,12 @@ function status() {
     const site = c.clawSite;
     msg = c.clawRip && site.torn ? 'あっ、' + site.title + 'が破れた！' : site.title + 'で爪とぎ中';
   }
+  if (atShoji(c)) {
+    const site = c.clawSite;
+    msg = c.mode === 'clawWalk' ? '障子を狙っています' :
+      site.action === 'punch' ? '次々に穴を開けています' :
+      site.torn ? 'あっ、障子が破れた！' : site.action === 'jump' ? '障子に跳びつきます' : '障子によじ登っています';
+  }
   if (c.mode === 'climb' && c.reserved?.route)
     msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
   if (c.mode === 'perch' && c.place?.shelf) msg = shelfName() + 'の上でひと休み';
@@ -326,7 +351,7 @@ function status() {
   if (c.flight?.napSlip && c.mode === 'air') msg = '寝返りで落ちた！';
   if (c.flight?.style === 'stepDown') msg = '一段ずつ降りています';
   else if (c.flight?.bridge) msg = '最後の段によじ登っています';
-  if (c.mode === 'highNap' && c.partner) {
+  if (c.mode === 'highNap' && c.partner?.mode === 'reachBed') {
     const guard = defendBed(c);
     if (guard.swat > 0) msg = '寝たまま前足でお断り';
     else if (guard.wake > 0) msg = '顔を上げて様子見';
@@ -371,7 +396,14 @@ function status() {
   if (c.mode === 'carry' || (c.mode === 'meet' && c.plush))
     msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'をくわえてお散歩';
   if (c.mode === 'tug') msg = c.partner.name + 'と引っぱりっこ！';
-  if (c.mode === 'plushRecoil') msg = 'あっ、破れた！';
+  if (c.mode === 'plushRecoil') msg = c.plush?.side ? 'あっ、破れた！' : 'ぬいぐるみを手に入れた！';
+  if (c.snatching) msg = c.partner.name + 'のぬいぐるみを横取り！';
+  if (c.prank?.a === c) {
+    if (c.prank.phase === 'swoop') msg = '上から飛びかかる！';
+    if (c.prank.phase === 'approach') msg = c.partner.name + 'のそばへこっそり';
+    if (c.prank.phase === 'spring') msg = '下から猫パンチ！';
+  }
+  if (c.prank?.fall && c.flight?.slip) msg = c.prank.fall === 'both' ? '二匹で落ちた！' : 'おっと、足が滑った！';
   if (c.mode === 'punch')
     msg =
       t - c.since < 0.88
@@ -539,7 +571,13 @@ function view(dt) {
       const bottom = $('extras').getBoundingClientRect().top ||
         document.querySelector('nav').getBoundingClientRect().top || innerHeight;
       const roomHeight = max(0.34, (bottom - top) / innerHeight);
-      if (c.mode !== 'windowWatch') {
+      if (atShoji(c)) {
+        const target = c.clawSite.center;
+        focus.lerp(target, 0.36);
+        focus.y = target.y * 0.51 + 0.06;
+        dist = max(dist, (target.y + 0.37) * 1.62 / roomHeight);
+        rise = elev;
+      } else if (c.mode !== 'windowWatch') {
         const high = c.clawSite.center.y - p.y > 0.3;
         focus.lerp(c.clawSite.center, 0.23);
         dist = max(dist, (high ? 1.01 : 0.87) * c.size / roomHeight);
@@ -636,7 +674,7 @@ function view(dt) {
     const wantHair = fine && (a === c || d < 1.29);
     a.hair.visible = wantHair && (a === c || hairBudget-- > 0);
     let h =
-      a.flight?.ready && !a.flight.step
+      atShoji(a) ? a.p.y / a.size : a.flight?.ready && !a.flight.step
         ? (a.p.y - (a.mode === 'land' ? a.flight.to.y : a.flight.from.y)) / a.size
         : 0;
     a.shadow.position.y = 0.004 - h;
@@ -644,7 +682,7 @@ function view(dt) {
     const bridge = a.flight?.bridge && a.flight.ready;
     a.shadow.visible = !bridge && (!a.flight || a.mode !== 'air' || a.flight.style === 'pounce');
     for (const [l, paw] of a.paws.entries()) {
-      paw.visible = !a.flight || a.mode !== 'air';
+      paw.visible = (!a.flight || a.mode !== 'air') && !(atShoji(a) && a.p.y > 0.01);
       if (!bridge) paw.position.y = 0.004 - h + (a.ground?.[l].floor ?? 0);
     }
   }
@@ -807,7 +845,8 @@ $('extras').addEventListener('click', (e) => {
     for (const c of cats) if (c.reserved?.shelf) c.onPerch = null;
     still = 0;
     notify('棚の小物を元に戻しました');
-  } else if (button.dataset.claw) doAction('claw', button.dataset.claw);
+  } else if (button.dataset.shoji) doAction('shoji', { action: button.dataset.shoji });
+  else if (button.dataset.claw) doAction('claw', button.dataset.claw);
   else if (button.dataset.plush) doAction('plush', button.dataset.plush);
   else if (button.dataset.prop)
     doAction(
@@ -1061,6 +1100,7 @@ canvas.onpointerup = (e) => {
     }
     return doAction(part === tower ? 'tower' : 'wallSteps');
   }
+  if (roomFinish === 'tatami' && tapShoji(ray)) return;
   if (ray.ray.distanceToPoint(ball.position) < 0.069) return doAction(mouseMode ? 'mouse' : 'ball');
   let h = ray.intersectObject(floor)[0];
   if (h) doAction('walk', h.point);

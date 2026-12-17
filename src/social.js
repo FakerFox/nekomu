@@ -202,6 +202,9 @@ function pursuitPace(c) {
 }
 
 function resetSocial(c) {
+  c.prank = null;
+  c.snatching = false;
+  c.reclaim = null;
   c.groomPlan = c.visitPlan = c.teaseApproach = null;
   c.retaliating = false;
   c.pursuit = null;
@@ -1310,4 +1313,7 @@ function stepSocial(dt) {
   socialScanAt = t + 0.25;
   updateFoodFlock();
   updateContagion();
+  if (roomActivity !== 'quiet' && cats.some(c => prankPerch(c) || canSnatch(c))) {
+    for (const c of cats) if (tryPrank(c)) break;
+  }
 }

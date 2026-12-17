@@ -361,7 +361,9 @@ function pose(c, dt) {
   // this separate from the upright recoil and moving feet of a sparring cat.
   const sinceClap = t - (c.flinchAt ?? -Infinity);
   const flinch = restPulse(sinceClap, 0, 0.05, 0.075, 0.28);
-  const fear = fade('fright', mode === 'startle' && sinceClap < 0 ? 0 : c.fear || 0, 15);
+  const surprise = c.prank?.b === c && c.prank.hit ?
+    restPulse(sinceClap, 0, 0.055, 0.13, 0.49) * (c.prank.response === 'play' ? 0.27 : 0.9) : 0;
+  const fear = fade('fright', mode === 'startle' && sinceClap < 0 ? 0 : max(c.fear || 0, surprise), 15);
   const holding = (c.thunder?.reaction === 'freeze' && sinceClap >= 0) || mode === 'hesitate';
   const rigid = fade('rigid', +holding, holding ? 18 : 5);
   const cower = fade('cower', +(mode === 'cower' || mode === 'hide'), 6);
@@ -505,6 +507,12 @@ function pose(c, dt) {
     chest.y += (1 - action.sweep) * (0.013 * raise - 0.018 * slap);
   }
   rear.z -= 0.006 * spar + 0.018 * toyWarn + 0.024 * recoil;
+  const { evade = 0, sway = 0, dip = 0, stumble = 0, late = 0 } = action ?? {};
+  rear.x += 0.022 * sway;
+  rear.y -= 0.014 * evade + 0.047 * stumble;
+  chest.x += 0.041 * sway + 0.018 * late * (c.sparPaw || 0);
+  chest.z -= 0.045 * evade + 0.017 * stumble;
+  chest.y -= 0.041 * dip + 0.058 * stumble;
   if (stance) {
     rear.y -= 0.041 * stance.lift + 0.031 * stance.brace;
     rear.z += 0.026 * stance.lift;
@@ -822,6 +830,11 @@ function pose(c, dt) {
   hp.z -= 0.034 * drawBack + 0.025 * spar * lunge - 0.022 * rise;
   pitch += 0.11 * rise;
   hp.x += 0.023 * deflect;
+  hp.x += 0.036 * sway;
+  hp.z -= 0.049 * evade;
+  hp.y -= 0.032 * dip;
+  look -= 0.35 * sway;
+  pitch += 0.24 * dip;
   if (spar && action.paw) hp.x -= 0.019 * action.paw * slap;
   look += 0.42 * deflect;
   hp.y -= 0.021 * spar * (recoil - abs(deflect));
@@ -898,6 +911,10 @@ function pose(c, dt) {
   if (claws) {
     hp.z -= (claws.floor ? 0.004 : 0.05) * claws.weight;
     hp.y += 0.024 * claws.weight + 0.012 * claws.startle;
+    if (claws.site.kind === 'shoji') {
+      hp.z = min(hp.z, localFoot(c, claws.site.center).z - 0.104);
+      headQ.slerp(rot(-0.42 + 0.51 * claws.startle, -0.1 * c.clawFirst), claws.weight);
+    }
   }
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
   if (reply?.part === 'face') {
@@ -912,7 +929,7 @@ function pose(c, dt) {
   m[39].compose(hp, headQ, skullScale);
   poseJaw(m, hiss);
   // Keep the contact pose through recoil so the paw doesn't chase the retreating head.
-  if (mode === 'spar' && !recoil) (c.sparHead ??= M()).copy(m[39]);
+  if (mode === 'spar' && !recoil && !evade && !stumble) (c.sparHead ??= M()).copy(m[39]);
   let neckMid = V().lerpVectors(chest, hp, 0.516);
   neckMid.y += 0.01 - 0.02 * display;
   // A second cervical influence follows the back of the skull during head turns.
@@ -1033,6 +1050,7 @@ function pose(c, dt) {
       hit = striking ? slap : front && s === c.batPaw ? bat : 0;
     let g = c.ground[l],
       foot = g.p.clone();
+    if (claws?.site.kind === 'shoji' && claws.age < 0) shojiStep(claws, front, s, foot);
     if (run) foot.lerp(run.p, sprint);
     foot.x +=
       s * (front ? -0.008 : 0.018) * sit +
@@ -1062,7 +1080,12 @@ function pose(c, dt) {
       foot.y += 0.021 * (hump(stepIn) + hump(stepOut));
     }
     if (front) {
-      if (stance) foot.lerp(V(s * 0.078, chest.y - 0.093, chest.z + 0.119), stance.lift);
+      if (stance) {
+        // Keep one paw by the chin and the other further out to parry.
+        const high = s === c.sparPaw;
+        foot.lerp(V(s * (high ? 0.065 : 0.089), chest.y - (high ? 0.061 : 0.102),
+          chest.z + (high ? 0.092 : 0.139)), stance.lift);
+      }
       if (bat && hit > 0) {
         // Extend to the near surface, then retract as the toy rolls away.
         const q = c.batTarget;
@@ -1231,6 +1254,7 @@ function pose(c, dt) {
     }
     if (J) root.lerp(jumpLeg.root, jump);
     if (!front) {
+      if (claws?.site.kind === 'shoji') shojiHind(c, claws, s, toe, pawQ);
       root.x += 0.006 * s * scratching;
       root.z -= 0.003 * scratching;
       root.y += 0.019 * scratching;
@@ -1243,6 +1267,7 @@ function pose(c, dt) {
     ankle.lerp(spiral(front ? 0.102 : -0.135, s * 0.046, 0.04 - 0.011 * settle), curl);
     mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079 - 0.026 * settle), curl);
     if (guard && front && s === 1) bedPaw(c, guard, mid, ankle, toe, pawQ);
+    if (front && c.prank) prankSwipe(c, s, root, mid, ankle, toe, pawQ);
     if (twitch && front && s === 1 && !rest) {
       toe.y += 0.015 * twitch;
       ankle.y += 0.009 * twitch;

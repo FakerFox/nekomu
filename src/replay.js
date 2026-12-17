@@ -75,13 +75,16 @@ function recordPass(kind) {
       const rig = actorRigs[i] ??= makeRig();
       actors[i] = { ...newCat(+picker.value, rig) };
     }
-    const clip = motionClips[kind];
+    const clip = review.clip;
     const jump = !!jumpNames[kind],
       solo = !!soloNames[kind],
       hz = jump ? 120 : clip?.hz ?? 60;
     cats = jump || solo || (clip && !clip.pair) ? [actors[0]] : actors;
     actors[1].root.visible = cats.length === 2;
-    if (clip) walkAreas = [{ left: -4, right: 4, back: -4, front: 4 }];
+    if (clip) {
+      const { x = 0, z = 0 } = clip.focus ?? {};
+      walkAreas = [{ left: x - 4, right: x + 4, back: z - 4, front: z + 4 }];
+    }
     function place(c, x, z, dir, mode = 'wait') {
       resetSlip(c);
       c.flight = c.place = c.reserved = c.queue = null;
@@ -281,16 +284,18 @@ function beginReview(kind) {
     document.body.classList.add('review');
   }
   clearStage();
-  const r = review, jump = !!jumpNames[kind], solo = !!soloNames[kind], clip = motionClips[kind];
-  const reset = jump !== r.jump || solo !== r.solo || ((solo || clip || r.clip) && kind !== r.kind);
-  const fight = kind === 'spar' || kind === 'wrestle';
+  const r = review, jump = !!jumpNames[kind], solo = !!soloNames[kind];
+  const clip = kind === 'spar' ? fightClip($('reviewFight').value) : motionClips[kind];
+  const reset = jump !== r.jump || solo !== r.solo || ((solo || clip || r.clip) && kind !== r.kind) ||
+    clip?.prank !== r.clip?.prank;
+  const fight = (kind === 'spar' && !clip.prank) || kind === 'wrestle';
   Object.assign(r, { kind, jump, solo, clip, care: isCare(kind), hz: jump ? 120 : clip?.hz ?? 60 });
   // Each recording starts after its first simulation step. Keep the contact
   // frames visible at normal speed even when the display runs below 60 Hz.
   r.impacts = fight ? sparBeats.map(({ at }) => Math.ceil(at * r.hz) - 1 - (clip.trim || 0) * r.hz) : [];
   if (reset) {
     resetReviewCamera(r);
-    r.speed = jump ? 0.25 : fight || kind === 'spat' || clip?.tactic ? 1 : 0.5;
+    r.speed = jump ? 0.25 : fight || kind === 'spat' || clip?.tactic || clip?.prank ? 1 : 0.5;
     $('demoRate').textContent = r.speed + '×';
   }
   jumpFloor.visible = jump || solo || !!clip;
@@ -301,6 +306,7 @@ function beginReview(kind) {
   jumpBench.position.x = kind === 'up' ? 1.125 : -0.226;
   $(clip?.pair ? 'pairModes' : 'passModes').prepend($('reviewPartner'));
   $('reviewTarget').hidden = !['tease', 'spat', 'burst', 'tiptoe'].includes(kind);
+  $('reviewFight').hidden = kind !== 'spar';
   for (const tab of reviewTabs) {
     const modes = $(tab.getAttribute('aria-controls'));
     modes.hidden = !modes.querySelector('[data-pass="' + kind + '"]');
@@ -379,7 +385,14 @@ function showReview(dt) {
     if (r.kind === 'bird') center.set(-1, 0.72, -2.03);
     if (r.kind === 'rain') center.y = 0.36;
     if (r.kind === 'rub') center.set(0, 0.21, 0);
+    if (r.clip.focus) center.copy(r.clip.focus);
     let distance = r.clip.distance ?? (r.clip.pair ? 1.48 : 1.23);
+    if (r.clip.prank === 'swoop') {
+      // Follow the landing down to paw height for the answering volley.
+      const close = sm(1.12, 2.64, idx / r.hz);
+      center.lerp(pair[0].p.clone().lerp(pair[1].p, 0.5).add(V(0, 0.18, 0)), close);
+      distance = mix(distance, 1.65, close);
+    }
     if (r.kind === 'spat') distance += max(0, range(pair[0].p, pair[1].p) - 0.72) * 1.2;
     dist = max(distance * min(1.68, max(1, 646 / innerHeight)), distance * 1.16 / camera.aspect) * r.zoom;
     if (innerHeight < 540 && !uiHidden) center.y += 0.041 * dist;
@@ -618,6 +631,7 @@ function rerecordReview() {
   showReview(0);
 }
 $('reviewTarget').onchange = rerecordReview;
+$('reviewFight').onchange = () => beginReview('spar');
 for (const [i, picker] of reviewPickers.entries()) {
   picker.onchange = () => {
     const other = reviewPickers[1 - i];

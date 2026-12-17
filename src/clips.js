@@ -72,6 +72,20 @@ function applyProps(objects, frame) {
   });
 }
 
+function fightClip(prank) {
+  if (prank === 'spar') return motionClips.spar;
+  const clip = { prank, pair: true, hz: 120, elevation: 0.32 };
+  if (prank === 'snatch') return { ...clip, seconds: 4.4, distance: 2.42, angle: -0.26 };
+  const sofa = prank === 'sofa', spring = prank === 'spring', above = prank === 'swoop';
+  const spot = sofa ? spots[0] : spring ? platforms[1] : lookout;
+  const focus = spot.top.clone().lerp(spot.base, 0.5);
+  focus.y += 0.155;
+  if (sofa) focus.lerp(spots[1].top.clone().lerp(spots[1].base, 0.5), 0.5);
+  return { ...clip, spot, focus, seconds: above ? 5.8 : spring ? 2.75 : sofa ? 5.6 : 6.9,
+    distance: sofa ? 3.02 : spring ? 2.91 : 3.84,
+    angle: yaw(spot.top, spot.base) + (sofa ? 0.35 : above ? 0.9 : -0.8) };
+}
+
 // Borrow just the transforms used by each demonstration. Local clocks,
 // owners and velocities are restored as soon as the recording is complete.
 function stageClip(stage, kind, clip, a, b, place) {
@@ -91,6 +105,29 @@ function stageClip(stage, kind, clip, a, b, place) {
     return copy;
   }
   place(a, 0, 0, 0);
+  if (clip.prank === 'snatch') kind = 'snatch';
+  else if (clip.prank) {
+    const { spot, prank } = clip, above = prank === 'swoop', sofa = prank === 'sofa';
+    furniture(sofa ? sofaGroup : tower);
+    const high = above ? a : b, low = above ? b : a;
+    const angle = yaw(spot.top, spot.base);
+    place(high, spot.top.x, spot.top.z, sofa ? yaw(spot.top, spots[1].top) : angle);
+    high.place = spot;
+    high.p.copy(spot.top);
+    if (prank === 'fall') highNap(high);
+    else act(high, 'perch', 12);
+    pose(high, 1);
+    const start = above ? ahead(spot.base, angle, 0.17) : sofa ? spots[1].base :
+      prank === 'spring' ? spot.base : platforms[0].base;
+    place(low, start.x, start.z, above ? angle + side : angle + PI, above ? 'walk' : 'wait');
+    beginAmbush(a, b, above, motionRandom(a), {
+      response: above ? 'fight' : sofa ? 'bolt' : 'crouch',
+      fall: prank === 'fall' ? 'both' : sofa ? 'host' : false,
+    });
+    a.prank.persistent = false;
+    if (prank === 'spring') a.sparPaw = -1;
+    return;
+  }
   switch (kind) {
     case 'tower': {
       furniture(tower);
@@ -304,13 +341,20 @@ function stageClip(stage, kind, clip, a, b, place) {
     }
     case 'carry':
     case 'hug':
+    case 'snatch':
     case 'tug': {
       const root = group(), model = plushModel('bunny');
       root.add(model);
       stage.remove = root;
       if (kind !== 'tug') use([root]);
       const p = { root, model, kind: 'bunny', height: 0.04, side: 0, biteAt: null, floorQ: rot(-side, 0) };
-      if (kind === 'hug') {
+      if (kind === 'snatch') {
+        place(b, -0.65, 0.15, side);
+        place(a, 0.79, -0.66, -0.91);
+        b.plush = p;
+        act(b, 'carry', 2);
+        snatchPlush(a, b);
+      } else if (kind === 'hug') {
         a.plush = p;
         a.hugPlan = planHug(a, p);
         act(a, 'plushNap', 30);
@@ -438,7 +482,14 @@ function stageClip(stage, kind, clip, a, b, place) {
       a.sparPaw = -1;
       b.sparPaw = 1;
       a.manualSpar = b.manualSpar = true;
-      if (spar) for (const c of cats) act(c, 'spar', sparDuration);
+      if (spar) {
+        for (const c of cats) act(c, 'spar', sparDuration);
+        if (kind === 'wrestle') {
+          const beats = sparBeats.map(beat => ({ ...beat }));
+          Object.assign(beats.at(-1), { dodge: 'lean', stumble: true });
+          a.sparPlan = b.sparPlan = { beats, bout: reviewBout };
+        }
+      }
       else startGroom(a, b);
       break;
     }
@@ -449,6 +500,22 @@ function stageClip(stage, kind, clip, a, b, place) {
 
 function clipPhase(kind, c) {
   const age = t - c.since;
+  if (review.clip?.prank === 'snatch') {
+    if (c.mode === 'meet') return '横から割り込む';
+    if (c.mode === 'tug') return 'くわえて引き抜く';
+    return 'ぬいぐるみを持ち逃げ';
+  }
+  if (c.prank) {
+    const { phase, fall, hit } = c.prank;
+    if (phase === 'swoop') return hit ? '不意を突かれる' : '上から飛びかかる';
+    if (phase === 'approach') return '隣に忍び寄る';
+    if (phase === 'spring') return '下から飛びつく';
+    if (phase === 'tap') return hit ? 'びっくりしてよろける' : '前足を伸ばす';
+    return fall === 'both' ? '二匹で転落' : fall ? '足を踏み外す' : '着地する';
+  }
+  if (review.clip?.prank && c.mode !== 'spar') return c.mode === 'meet' ? '間合いを詰める' :
+    c.mode === 'flee' ? '先に逃げる' : 'ひと息つく';
+  if (review.clip?.prank && c.mode === 'spar') return age < 1.1 ? '背中を丸める' : '怒って叩き返す';
   if (c.wrestle) {
     const u = c.grip?.u ?? t - c.wrestle.start;
     return u < 0.23 ? '間合いを詰める' : u < 0.34 ? '肩に前足を掛ける' : u < 0.7 ? '横に転がる'
@@ -526,7 +593,10 @@ function clipPhase(kind, c) {
     case 'wrestle': {
       if (age < 1.05) return '背中を丸める';
       if (kind === 'spar' && age > 1.61 && age < 1.84) return '上体を起こす';
-      const beat = sparBeats.find(({ at }) => age >= at - 0.105 && age < at + 0.068);
+      const beat = (c.sparPlan?.beats ?? sparBeats).find(({ at }) => age >= at - 0.105 && age < at + 0.068);
+      if (beat?.stumble || (kind === 'wrestle' && age > 2.35)) return 'よけてよろける';
+      if (beat?.dodge) return beat.dodge === 'duck' ? '頭を低くしてかわす' : '身を引いてかわす';
+      if (beat?.late) return 'よけきれずに受ける';
       if (beat) return beat.kind === 'bat' ? '横から払う' : '上から叩く';
       return 'にらみ合う';
     }

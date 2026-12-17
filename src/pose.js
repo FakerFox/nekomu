@@ -336,6 +336,12 @@ function pose(c, dt) {
     aim = fade('aim', +stalking, 9),
     prowl = fade('prowlPose', +(mode === 'walk' && !!c.prowl), 6),
     wiggle = aim * sin(age * 21);
+  // Let the leading paw start earlier and reach farther. The difference
+  // peaks on the way down, then eases as the second paw takes weight.
+  const bias = c.stretchPlan?.balance ?? 0;
+  const stretchLead = bias * stretchFront * (1 + 1.6 * (1 - stretchFront));
+  const stagger = fade('stanceShift', mode === 'sit' || mode === 'sniff' || stalking ? c.pawBalance : 0, 8);
+  const brace = stretchLead - 0.34 * bias * stretchArch + 0.53 * stagger;
   const duck = fear * (1 - 0.7 * rigid) * (1 - 0.48 * sprint) * (1 - cl(curl + sit + stretch + aim + eat));
   let J = leapFrame(c),
     jump = J?.blend || 0;
@@ -400,6 +406,8 @@ function pose(c, dt) {
   );
   rear.y += walkLoad * (0.0046 * pelvisBeat - 0.0039 * frontBeat);
   chest.y += 0.004 * walkLoad;
+  rear.x -= 0.006 * brace;
+  chest.x += 0.009 * brace;
   let tilt = 0;
   if (action?.bump) {
     chest.x += action.bumpSide * action.bumpPush * 0.068;
@@ -534,6 +542,8 @@ function pose(c, dt) {
       0.115 * tor * motion +
       hand * (0.18 * scratch + 0.048 * wash);
     yaw -= (i === 0 ? 0.23 : 0.39) * flank;
+    yaw -= (i - 1) * 0.12 * brace;
+    roll -= i * 0.041 * brace;
     yaw += (i - 1) * 0.09 * swing;
     roll += 0.04 * i * swing;
     let spinePitch =
@@ -606,6 +616,8 @@ function pose(c, dt) {
   if (lt) goalYaw *= 1 - lt.headWeight;
   if (claws) goalYaw = 0.07 * claws.rock;
   goalYaw += gx.yawOffset;
+  const glance = pursuitGlance(c);
+  if (glance) goalYaw = mix(goalYaw, 1.09 * Math.sign(glance), abs(glance));
   if (c.plush || mode === 'tug' || mode === 'plushDrop') goalYaw = cl(ang(c.heading - c.dir), -0.48, 0.48);
   if (mode === 'plushSearch') goalYaw += 0.32 * sin(4.1 * age) * sm(0.35, 1.15, range(c.p, c.goal));
   if (c.thunder) {
@@ -794,7 +806,7 @@ function pose(c, dt) {
       0.42 * bonkShake +
       0.04 * sin(1.6 * tm) * (1 - wash) * (1 - max(rigid, gx.stare, gx.flehmen, lt?.freeze || 0)) +
       0.22 * pet * sin(4.3 * tm) +
-      0.08 * stretchYawn * (c.id % 2 ? -1 : 1) +
+      0.08 * stretchYawn * (c.stretchPlan ? bias : c.id % 2 ? -1 : 1) - 0.09 * brace +
       washRoll * wash +
       hand * (0.51 + 0.047 * stroke) * scratch -
       0.32 * receive +
@@ -952,6 +964,7 @@ function pose(c, dt) {
       (front ? 0.057 : 0.053) * charge +
       (front ? 0.026 : 0.053) * land;
     foot.z += front ? 0.037 * eat + 0.011 * toyWarn - 0.021 * recoil : 0;
+    foot.z += s * (front ? 0.032 * brace : -0.009 * stretchLead);
     if (display) {
       foot.x += front ? s * 0.013 * display : 0.077 * flank + s * 0.014 * display;
       if (front) foot.z -= 0.014 * display;
@@ -1042,6 +1055,7 @@ function pose(c, dt) {
       step = mix(cl(toe.z - 0.12, -0.12, 0.12), step, sprint);
       lift = mix(hump(g.swing), lift, sprint);
       root.y += 0.011 * lift - 0.003 * stride - 0.012 * stretchFront;
+      root.z += s * 0.013 * brace;
       root.z += step * 0.26 + 0.019 * reach + 0.024 * hit;
       let scap = V(s * 0.042, 0.257, 0.083),
         movingScap = scap.clone().applyMatrix4(m[2]);
@@ -1049,6 +1063,7 @@ function pose(c, dt) {
       movingScap.y += mix(0.018 * lift + 0.009 * motion, 0.004 + 0.0088 * bearing - 0.002 * lift, walkLoad);
       movingScap.y -= 0.017 * display;
       movingScap.z -= 0.006 * display;
+      movingScap.z += s * 0.014 * brace;
       movingScap.z += step * mix(0.16, 0.094, walkLoad) + 0.012 * hit;
       pivot(m[4 + l], scap, movingScap, rot(lean * 0.41 - step * 2, 1.04 * curl, 0.074 * s));
     }

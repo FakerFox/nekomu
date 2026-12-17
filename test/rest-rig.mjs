@@ -2,11 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { bundle } from '../scripts/bundle.mjs';
 import { checkRoom, checkCrowdedPair, checkCrowdFlow, checkNeckStability, checkFullRoom } from './room.mjs';
 import { checkStepJumps } from './jump-steps.mjs';
-import { checkDescent, checkProfiles } from './cats.mjs';
+import { checkDescent, checkProfiles, checkPawBalance } from './cats.mjs';
 import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
-import { checkSocialAffinity, checkSnuggleContact, checkSparContact, checkWrestle } from './social.mjs';
+import { checkSocialAffinity, checkSnuggleContact, checkSparContact, checkWrestle, checkPursuit } from './social.mjs';
 import { checkPlush, checkTugOutcomes, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
 import { checkSleep, checkFurnitureRest, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
@@ -44,6 +44,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkStepJumps);
   await runScenario(browser, checkDescent);
   await runScenario(browser, checkProfiles);
+  await runScenario(browser, checkPawBalance);
   await runScenario(browser, checkEyes);
   await runScenario(browser, checkWindow);
   await runScenario(browser, checkClimate);
@@ -53,6 +54,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkSnuggleContact);
   await runScenario(browser, checkSparContact);
   await runScenario(browser, checkWrestle);
+  await runScenario(browser, checkPursuit);
   await runScenario(browser, checkMotionViewer);
 }
 
@@ -109,6 +111,12 @@ function checkMotionViewer() {
           split = snapshot;
         }
       }
+    }
+    if (kind === 'pursue') check(phases.includes('逃げる猫が振り返る'), 'missing glance in chase');
+    if (kind === 'stretch') {
+      const toes = [-1, 1].map(s => V(s * 0.044, 0.016, 0.137).applyMatrix4(
+        M().fromArray(frames[60][0].bones, (s > 0 ? 13 : 9) * 16)));
+      check(abs(toes[1].z - toes[0].z + 0.056 * actors[0].pawBias) < 0.005, 'wrong stretching paw');
     }
     if (kind === 'spar' || kind === 'wrestle') {
       check(review.hz === 120 && review.speed === 1, 'fight playback speed');

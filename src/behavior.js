@@ -315,11 +315,16 @@ function act(c, mode, seconds = 0) {
   if (mode === 'nap') seconds ||= c.habit.linger ? rn(65, 150) : rn(7, 13);
   c.sleepPlan = mode === 'nap' || mode === 'highNap' ? planNap(c, seconds, mode === 'highNap') : null;
   if (c.sleepPlan?.poses) c.rollPlan = c.sleepPlan.poses;
-  if (mode === 'loaf') seconds ||= c.habit.linger ? rn(32, 72) : rn(10, 18);
+  const starting = mode !== c.mode || t - c.since >= c.timer;
+  if (mode === 'loaf') {
+    seconds ||= c.habit.linger ? rn(32, 72) : rn(10, 18);
+    if (starting) c.loafBalance = pawBalance(c);
+  }
+  if (starting && (mode === 'sit' || mode === 'sniff' || mode === 'stalk')) c.pawBalance = pawBalance(c);
   if (mode === 'sideSit') seconds ||= c.habit.linger ? rn(24, 52) : rn(8, 15);
   if (mode === 'stretch') {
     seconds ||= rn(4.5, 5.1);
-    c.stretchPlan = planStretch(c);
+    if (starting) c.stretchPlan = planStretch(c);
     c.heading = c.dir;
     c.speed = 0;
   }
@@ -378,6 +383,7 @@ function cancelPair(c) {
   if (o) {
     c.wrestle = o.wrestle = null;
     c.sparPlan = o.sparPlan = null;
+    c.pursuit = o.pursuit = null;
     c.manualSpar = o.manualSpar = false;
     o.partner = c.partner = null;
     c.socialCooldown = max(c.socialCooldown || 0, t + rn(5, 9));
@@ -470,6 +476,8 @@ function addCat(entering, id = homeOrder[cats.length]) {
   c.place = c.flight = c.partner = c.queue = c.reserved = c.stepGoal = null;
   c.speed = c.actual = c.curl = c.sit = c.stretch = c.drinkPose = c.bonkPose = 0;
   c.stretchFront = c.stretchArch = c.stretchYawn = c.stretchCurl = 0;
+  c.stretchPlan = null;
+  c.pawBalance = c.loafBalance = c.stanceShift = 0;
   c.scratch = c.wash = c.careSeat = c.careTime = 0;
   c.rolling = c.rollOffset = c.rollAge = c.recline = c.sleepFeet = c.tailShow = c.loaf = c.sideSit = 0;
   c.rollPlan = c.sleepPlan = null;
@@ -809,10 +817,7 @@ function pair(c, style, user = false) {
   if (goals) {
     go(c, goals[0], 'meet');
     go(o, goals[1], 'meet');
-  } else {
-    go(o, choose(o, 3.6, yaw(c.p, o.p)), 'flee');
-    go(c, o.p, 'pursue');
-  }
+  } else startPursuit(c, o);
   return true;
 }
 function meetingSpots(c, o, style) {
@@ -1396,7 +1401,7 @@ function tick(c, dt) {
       c.goal.copy(ball.position);
       c.goal.y = 0;
     }
-    if (m === 'pursue') c.goal.copy(o.p);
+    if (m === 'pursue' && o) c.goal.copy(o.p);
     dest = steer(p, c.goal);
     dist = range(p, c.goal);
     stop =
@@ -1413,7 +1418,8 @@ function tick(c, dt) {
     c.heading = courseYaw(c, dest);
     if (
       m === 'pursue' &&
-      (!o || o.mode !== 'flee' || age > 8 || (dist < 0.64 && (o.actual || 0) < 0.08 && age > 1.2))
+      (!o || o.mode !== 'flee' || t - (c.pursuit?.start ?? c.since) > 8 ||
+        (dist < 0.64 && (o.actual || 0) < 0.08 && t - (c.pursuit?.since ?? c.since) > 1.2))
     ) {
       cancelPair(c);
       act(c, 'wait', 0.6);
@@ -1534,13 +1540,11 @@ function tick(c, dt) {
             ? 0.52
             : m === 'sprint'
               ? 1.95
-              : m === 'flee'
-                ? 1.36
-                : m === 'pursue'
-                  ? 1.65
-                  : m === 'chase'
-                    ? 1.13
-                    : 0.79;
+              : m === 'flee' || m === 'pursue'
+                ? pursuitPace(c)
+                : m === 'chase'
+                  ? 1.13
+                  : 0.79;
       want = min(c.thunder?.pace ?? pace, max(0, dist - stop) * 5.9);
       drive = true;
     }
@@ -1752,6 +1756,7 @@ function update(dt) {
   observeJournals();
 }
 function stepGroup(dt) {
+  for (const c of cats) if (c.pursuit && c.mode === 'flee' && c.partner?.mode === 'pursue') updatePursuit(c);
   planRoutes();
   for (let a of cats) {
     a.px = a.p.x;

@@ -382,6 +382,11 @@ function stageClip(stage, kind, clip, a, b, place) {
       a.partner = b;
       b.partner = a;
       a.social = b.social = kind;
+      // A short, repeatable glance and acceleration fit in the three-second clip.
+      a.pursuit = b.pursuit = {
+        start: t, since: t, index: 0,
+        legs: [{ side: -1, dash: 1.41, follow: 1.65, delay: 0.17, glance: 0.72 }],
+      };
       go(b, V(2.75, 0, -0.48), 'flee');
       go(a, b.p, 'pursue');
       break;
@@ -464,7 +469,9 @@ function clipPhase(kind, c) {
     case 'groom': return age < 0.55 ? '顔を寄せる' : '毛づくろいする';
     case 'snuggle': return c.mode !== 'nap' ? 'そばへ歩く' : age < 1.05 ? '背中を寄せる' : '寄り添って眠る';
     case 'tease': return c.mode === 'meet' ? '寝ている猫に寄る' : c.mode !== 'tease' ? '離れる' : age < 0.75 ? '前足を伸ばす' : '払いのける';
-    case 'pursue': return c.partner ? '追いかける' : '立ち止まる';
+    case 'pursue':
+      if (!c.partner) return '立ち止まる';
+      return abs(pursuitGlance(c.partner)) > 0.3 ? '逃げる猫が振り返る' : '追いかける';
     case 'spar':
     case 'wrestle': {
       if (age < 1.05) return '背中を丸める';

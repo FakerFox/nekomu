@@ -63,6 +63,67 @@ export function checkDescent() {
   }
 }
 
+export function checkPawBalance() {
+  const [c, other] = cats;
+  const check = (ok, msg) => { if (!ok) throw Error(msg); };
+  const initial = seed;
+  for (const cat of [c, other]) {
+    let preferred = 0, even = 0;
+    for (let i = 0; i < 100; i++) {
+      t += 1.73;
+      const balance = planStretch(cat).balance;
+      if (balance * cat.pawBias < 0) preferred++;
+      if (abs(balance) < 0.2) even++;
+    }
+    check(preferred > 60 && preferred < 96 && even > 0, 'lost individual paw preference or variation');
+  }
+  check(initial === seed, 'posture planning advanced room randomness');
+  cats.length = 1;
+  count(1, false);
+  disconnect(c);
+  resetSlip(c);
+  c.p.set(0, 0, 0);
+  c.dir = c.heading = c.lastDir = c.root.rotation.y = 0;
+  c.ground = null;
+  c.speed = c.actual = 0;
+  c.model.geometry = modelHigh;
+  function advance(n) {
+    for (let i = 0; i < n; i++) {
+      t += 1 / 60;
+      strideTick(c, 1 / 60, 0);
+      pose(c, 1 / 60);
+    }
+  }
+  const toe = s => V(s * 0.044, 0.016, 0.137).applyMatrix4(c.m[s > 0 ? 13 : 9]);
+  const { skinIndex, position } = nearBody.attributes;
+  const p = V();
+  for (const side of [-1, 1]) for (const mode of ['stretch', 'sit', 'sniff', 'stalk', 'loaf']) {
+    act(c, 'wait', 10);
+    advance(90);
+    act(c, mode, 5);
+    if (mode === 'stretch') {
+      c.stretchPlan.balance = side;
+      advance(18);
+      check(toe(side).z > toe(-side).z + 0.02, 'both front paws started together');
+    } else if (mode === 'loaf') c.loafBalance = side;
+    else c.pawBalance = side;
+    advance(52);
+    const gap = toe(side).z - toe(-side).z;
+    check(gap > (mode === 'stretch' ? 0.055 : 0.018) && gap < 0.07, 'unbalanced reach ' + mode + ' ' + gap);
+    const floor = [Infinity, Infinity];
+    for (let i = 0; i < position.count; i++) {
+      const bone = skinIndex.getX(i);
+      if (bone < 6 || bone >= 14) continue;
+      c.model.applyBoneTransform(i, p.fromBufferAttribute(position, i));
+      const leg = bone < 10 ? 0 : 1;
+      floor[leg] = min(floor[leg], p.y);
+    }
+    check(floor.every(y => y > -0.001 && y < 0.003), 'paw off floor ' + mode + ' ' + floor);
+    advance(8);
+    check(abs(toe(side).z - toe(-side).z - gap) < 0.003, 'wandering paw ' + mode);
+  }
+}
+
 export function checkProfiles() {
   const check = (ok, message) => {
     if (!ok) throw Error(message);

@@ -353,6 +353,67 @@ export function checkWrestle() {
   check(!a.partner && !b.partner && !a.wrestle && !b.wrestle, 'late obstruction did not interrupt bout');
 }
 
+export function checkPursuit() {
+  seed = 77;
+  latest = -1e9;
+  cats.length = 2;
+  count(2, false);
+  const [a, b] = cats, dt = 1 / 60;
+  const check = (ok, msg) => { if (!ok) throw Error(msg); };
+  function start(play) {
+    for (const c of cats) {
+      disconnect(c);
+      resetSlip(c);
+      c.p.set(c === a ? -1.42 : -0.52, 0, 0.02);
+      c.dir = c.heading = c.root.rotation.y = c.lastDir = PI / 2;
+      c.ground = null;
+      c.speed = c.actual = 0;
+      act(c, 'wait', 6);
+      c.needs.play = play;
+      c.needs.sleep = 1 - play;
+      c.socialCooldown = t + 30;
+      pose(c, 1);
+    }
+    setAffinity(a, b, 0.8);
+    check(pair(a, 'pursue', true), 'invitation failed');
+  }
+  let swap = false, turn = false, glance = false, short = false;
+  for (let k = 0; k < 12; k++) {
+    start(k % 2);
+    const plan = a.pursuit;
+    for (let i = 0; i < 510 && a.partner; i++) {
+      const p = a.p.clone(), q = b.p.clone();
+      t += dt;
+      stepGroup(dt);
+      for (const c of cats) pose(c, dt);
+      check(max(range(a.p, p), range(b.p, q)) < 0.05 && valid(a.p) && valid(b.p), 'jumped or left floor');
+      if (!a.partner) break;
+      check(a.pursuit === plan && b.pursuit === plan && range(a.p, b.p) > 0.42, 'lost partner or collided');
+      const runner = a.mode === 'flee' ? a : b;
+      check(runner.mode === 'flee' && runner.partner.mode === 'pursue', 'roles diverged');
+      if (runner === a) swap = true;
+      if (plan.index && runner === b) turn = true;
+      if (abs(pursuitGlance(runner)) > 0.75 && abs(runner.look) > 0.45) glance = true;
+    }
+    if (!plan.index) short = true;
+    check(cats.every(c => !c.partner && !c.pursuit) && t - plan.start < 8.1, 'stuck in pursuit');
+  }
+  check(swap && turn && glance && short, 'no variation in the chase');
+  start(1);
+  select(b);
+  doAction('call');
+  check(cats.every(c => !c.partner && !c.pursuit), 'stale pursuit after recall');
+  const saved = seed;
+  setAffinity(a, b, -0.8);
+  for (let i = 0; i < 40; i++) {
+    t += 0.56;
+    check(!planPursuit(a, b).legs.some(leg => leg.reverse), 'rivals traded places');
+  }
+  check(seed === saved, 'planning advanced room randomness');
+  act(b, 'flee');
+  check(pursuitPace(b) === 1.36 && !pursuitGlance(b), 'changed a solo escape');
+}
+
 export function checkSnuggleContact() {
   seed = 19;
   const [a, b, third] = cats;

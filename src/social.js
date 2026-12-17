@@ -105,7 +105,102 @@ function inReplay(c) {
   return false;
 }
 
+// Draw the rhythm once. Pick each actual turn on arrival so the cats
+// can respond to each other and to a newly occupied stretch of floor.
+function planPursuit(hunter, runner) {
+  const draw = motionRandom(hunter);
+  const drive = gestureEnergy(hunter), dash = gestureEnergy(runner);
+  const affinity = catAffinity(hunter, runner);
+  const play = cl((dash + drive) / 2 + 0.16 * affinity);
+  const count = 1 + Number(draw() < 0.36 + 0.59 * play) + Number(draw() < 0.47 * play);
+  const swap = count > 1 && !isRival(hunter, runner) && draw() < 0.23 + 0.36 * max(0, affinity) + 0.18 * dash;
+  const legs = [];
+  let side = choosePaw(runner, 0, draw);
+  for (let i = 0; i < count; i++) {
+    const reverse = swap && i === count - 1;
+    const flee = reverse ? drive : dash, follow = reverse ? dash : drive;
+    if (i && draw() < 0.7) side *= -1;
+    legs.push({
+      reverse, side,
+      angle: side * (i && !reverse ? draw(0.83, 1.47) : draw(0.08, 0.56)),
+      length: draw(1.65, 2.58) + 1.08 * flee + (count === 1 ? 0.72 : 0),
+      dash: 1.21 + 0.6 * flee + draw(-0.12, 0.17),
+      follow: 1.38 + 0.52 * follow + draw(-0.08, 0.11),
+      delay: draw(0.02, 0.21) + 0.24 * (1 - follow),
+      glance: draw() < 0.45 + 0.32 * play ? draw(0.52, 0.89) : null,
+    });
+  }
+  return { legs, index: 0, start: t, since: t };
+}
+
+function pursuitGoal(hunter, runner, leg) {
+  const away = yaw(hunter.p, runner.p);
+  for (const scale of [1, 0.74, 0.5]) {
+    for (const turn of [leg.angle, -leg.angle, leg.side * 1.64, -leg.side * 1.64, 0]) {
+      const p = ahead(runner.p, away + turn, leg.length * scale);
+      if (valid(p) && straightWalk(runner.p, p) && clear(p, 0.41, runner)) return p;
+    }
+  }
+}
+
+function startPursuit(hunter, runner) {
+  const plan = hunter.pursuit = runner.pursuit = planPursuit(hunter, runner);
+  const leg = plan.legs[0];
+  const goal = pursuitGoal(hunter, runner, leg) ?? choose(runner, leg.length, yaw(hunter.p, runner.p));
+  go(runner, goal, 'flee');
+  go(hunter, runner.p, 'pursue');
+}
+
+function updatePursuit(runner) {
+  const plan = runner.pursuit, hunter = runner.partner;
+  const leg = plan.legs[plan.index];
+  // Look over the nearer shoulder once, even if the hunter crosses the
+  // centre line while the head is turned.
+  if (leg.glance !== null && !leg.lookSide && t - plan.since >= leg.glance) {
+    const offset = localFoot(runner, hunter.p).x;
+    leg.lookSide = abs(offset) > 0.06 ? Math.sign(offset) : leg.side;
+  }
+  const next = plan.legs[plan.index + 1];
+  if (!next || plan.since === t || t - plan.start > 6 || range(runner.p, runner.goal) > 0.37) return;
+  // A role reversal needs a clear view of a nearby playmate. Neither
+  // cat changes position or heading instantly, even on a tight U-turn.
+  const swap = next.reverse;
+  if (swap && (range(hunter.p, runner.p) > 1.5 || !straightWalk(hunter.p, runner.p))) return;
+  const [chaser, away] = swap ? [runner, hunter] : [hunter, runner];
+  const goal = pursuitGoal(chaser, away, next);
+  if (!goal) return;
+  plan.index++;
+  plan.since = t;
+  if (swap) {
+    chaser.lead = true;
+    away.lead = false;
+    go(away, goal, 'flee');
+    go(chaser, away.p, 'pursue');
+  } else runner.goal.copy(goal);
+}
+
+function pursuitGlance(c) {
+  if (c.mode !== 'flee' || !c.pursuit) return 0;
+  const { legs, index, since } = c.pursuit;
+  const { lookSide, glance } = legs[index];
+  if (!lookSide) return 0;
+  return lookSide * restPulse(t - since - glance, 0, 0.2, 0.33, 0.62) *
+    sm(0.18, 0.74, range(c.p, c.partner.p)) * sm(1.05, 0.34, abs(ang(c.heading - c.dir)));
+}
+
+function pursuitPace(c) {
+  const chasing = c.mode === 'pursue';
+  // Thunder and food disputes use the same movement modes without a play partner.
+  if (!c.pursuit) return chasing ? 1.65 : 1.36;
+  const { legs, index, since } = c.pursuit;
+  const leg = legs[index], u = t - since;
+  if (chasing) return leg.follow * sm(0, leg.delay, u);
+  const surge = leg.glance === null ? 0 : restPulse(u - leg.glance, 0.33, 0.58, 0.86, 1.2);
+  return leg.dash * (1 - 0.42 * abs(pursuitGlance(c)) + 0.19 * surge);
+}
+
 function resetSocial(c) {
+  c.pursuit = null;
   c.stance = 'solo';
   c.stanceSince = t;
   c.stanceTarget = null;

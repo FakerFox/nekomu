@@ -32,11 +32,11 @@ const taps = [1.12, 2.39, 2.68, 2.99, 3.38, 4.41, 4.68, 4.94, 5.21, 5.57];
 // Pick once per stroke or burst. The rig's +X is the cat's left,
 // while a positive profile bias means right-pawed. As the target
 // leaves the space between the shoulders, favour the nearer paw.
-function choosePaw(c, lateral) {
+function choosePaw(c, lateral, draw = rand) {
   const reach = sm(0, 0.08, abs(lateral));
   if (reach === 1) return Math.sign(lateral);
   const left = mix(0.5 - 0.29 * c.pawBias, lateral > 0 ? 1 : 0, reach);
-  return rand() < left ? 1 : -1;
+  return draw() < left ? 1 : -1;
 }
 function toyStroke(c, i) {
   if (i === 0) return { paw: c.probePaw, kind: 'probe', forward: 1.05, side: 0.19 };

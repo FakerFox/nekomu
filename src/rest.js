@@ -69,14 +69,23 @@ function planCare(c) {
   };
 }
 
+// Sign is the paw that reaches farther (+X is left). Sometimes both paws
+// still land almost together. Draw once, not while blending the pose.
+function pawBalance(c, draw = motionRandom(c)) {
+  if (inReplay(c)) return -0.88 * c.pawBias;
+  const side = choosePaw(c, 0, draw);
+  return side * (draw() < 0.18 ? draw(0, 0.19) : draw(0.42, 1));
+}
+
 function planStretch(c) {
-  if (inReplay(c)) return null;
+  if (inReplay(c)) return { balance: pawBalance(c) };
   const draw = motionRandom(c);
   const drowsy = ['nap', 'highNap', 'plushNap'].includes(c.mode) ? 1 : 1 - gestureEnergy(c);
   return {
     bow: draw(-0.045, 0.045),
     yawn: cl(0.64 + 0.36 * drowsy + draw(-0.12, 0.12)),
     hold: 0.09 * drowsy + draw(-0.05, 0.02),
+    balance: pawBalance(c, draw),
   };
 }
 
@@ -587,6 +596,7 @@ function loungeFrame(c, age, dt) {
   return {
     loaf,
     sideSit,
+    tuck: c.loafBalance || 0,
     weight: cl(total),
     u: sideSit / total,
     side,
@@ -641,9 +651,9 @@ function loungeLeg(l, m, front, s, root, mid, ankle, toe, pawQ) {
   if (front) {
     // Loaf: elbows close to ribs, wrists angled inward and paws tucked neatly under the chest.
     loafMid = V(s * 0.056, 0.044, 0.052);
-    loafAnkle = V(s * 0.03, 0.025, 0.114);
+    loafAnkle = V(s * 0.03, 0.025, 0.114 + s * 0.009 * l.tuck);
     // The long axis of the folded paw is nearly vertical under the chest.
-    loafToe = V(s * 0.011, l.perched ? 0.033 : 0.019, 0.092);
+    loafToe = V(s * 0.011, 0.033, 0.092 + s * 0.012 * l.tuck);
     loafQ = rot(1.38, -s * 1.32, s * 0.22);
     // SideSit: forepaws planted on the floor to support the relaxed chest.
     sideToe = V(s * 0.036 - side * 0.006, 0.019, 0.094 + (s === side ? 0.008 : -0.006));

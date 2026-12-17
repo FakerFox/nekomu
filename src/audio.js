@@ -814,7 +814,7 @@ const VOICE_PURR_MODES = new Set(['pet', 'roll', 'groomed', 'groom', 'rub', 'loa
 function voiceOnModeChange(c, prev, mode) {
   if (mode === 'spar') {
     // Stagger the hiss and reply to match the two jaws opening.
-    c.voiceNext = c.since + (c.lead ? 0.32 : 0.56);
+    c.voiceNext = c.since + sparWarning(c).start + 0.28;
   } else if (mode === 'faceOff') {
     const r = Math.random();
     speak(c, r < 0.52 ? 'growl' : r < 0.8 ? 'mrrp' : r < 0.94 ? 'hiss' : 'yowl', true);
@@ -896,7 +896,7 @@ function voiceTick(c, dt) {
   if (c.voiceUntil > t || t < (c.voiceNext || 0)) return;
 
   if (c.mode === 'spar') {
-    if (t - c.since < 1.08) {
+    if (t - c.since < sparWarning(c).start + 0.66) {
       speak(c, c.lead ? 'hiss' : 'growl');
       c.voiceNext = t + audioRand(1.1, 2.3);
     } else if (Math.random() < dt * 0.78) {

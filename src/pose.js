@@ -310,9 +310,11 @@ function pose(c, dt) {
     spar = mode === 'spar' ? duel : 0,
     toyWarn = duel - spar;
   // Show the flank first, then square the shoulders before the first swat.
-  const display = spar * sm(1.21, 0.91, age);
-  const hiss = display * (c.lead ? sm(0.2, 0.42, age) : 0.85 * sm(0.4, 0.58, age)) * sm(1.1, 0.88, age);
-  const flank = display * (c.lead ? 1 : -1);
+  const warning = action?.warning;
+  const display = warning ? spar * sm(warning.release + 0.28, warning.release, age) : 0;
+  const lowGuard = display * (warning?.low || 0);
+  const hiss = warning ? (display - 0.14 * lowGuard) * restPulse(age - warning.start, 0.1, 0.32, 0.49, 0.7) : 0;
+  const flank = display * (warning?.flank || 0);
   const bristle = 0.62 * spar + 0.38 * display;
   let curiousPose = fade('interested', +(mode === 'punch'), 9),
     D = c.insideStep;
@@ -435,6 +437,12 @@ function pose(c, dt) {
   rear.y += 0.032 * spar + 0.009 * display + 0.014 * toyWarn - 0.029 * curiousPose - (spar ? 0.015 : 0.04) * recoil - 0.018 * raise;
   rear.x += 0.077 * flank;
   chest.x -= 0.01 * flank;
+  // One cat turns broadside. The other braces lower and farther back,
+  // bending its legs over the planted paws rather than sliding the root.
+  rear.y -= 0.051 * lowGuard;
+  chest.y -= 0.044 * lowGuard;
+  rear.z -= 0.013 * lowGuard;
+  chest.z -= 0.018 * lowGuard;
   rear.y -= 0.046 * duck + 0.064 * cower + 0.028 * prowl;
   chest.y -= (0.062 + 0.022 * flinch) * duck + 0.064 * cower + 0.038 * prowl;
   chest.z -= 0.018 * cower + 0.012 * flinch * fear;
@@ -485,7 +493,7 @@ function pose(c, dt) {
   let waist = V().lerpVectors(rear, chest, 0.5);
   waist.y +=
     0.012 +
-    0.008 * spar + 0.022 * display +
+    0.008 * spar + 0.022 * display - 0.004 * lowGuard +
     0.044 * toyWarn +
     0.023 * boxTilt +
     0.024 * sit - 0.008 * sitBack +
@@ -733,7 +741,7 @@ function pose(c, dt) {
   // Keep the crown just above the hollow behind the ears. The low neck
   // reaches along the angled torso, the muzzle turns back to the other cat.
   hp.y -= 0.033 * display;
-  hp.z += 0.041 * display;
+  hp.z += 0.041 * display - 0.011 * lowGuard;
   hp.x -= 0.016 * flank;
   pitch -= (0.035 + 0.65 * sparHeight) * display;
   look += 0.21 * flank;
@@ -860,7 +868,7 @@ function pose(c, dt) {
   poseEyes(m, c.pupilWidth, closed, gx.eyeYaw + (pw?.eyeYaw || 0), gx.eyePitch + (pw?.eyePitch || 0), gx.lidSquint, glare);
   // Fan the ears out with the tips still raised. Each cat holds a slightly
   // different angle and pins them closer to the skull when it recoils.
-  const earLift = (0.8 * spar + 0.2 * display) * (1 - 0.58 * recoil) * (1 - 0.8 * (grip?.fold || 0));
+  const earLift = (0.8 * spar + 0.2 * display - 0.15 * lowGuard) * (1 - 0.58 * recoil) * (1 - 0.8 * (grip?.fold || 0));
   const earTilt = 0.56 + 0.09 * cos(c.offset);
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
@@ -1233,6 +1241,9 @@ function pose(c, dt) {
     if (display) {
       angle += display * (0.79 * sm(0.39, 0, f) - 0.27 * sm(0.16, 0.52, f));
       yaw = mix(yaw, 0.26 * sin(tm * 5 - 3 * f), display);
+      // The lower cat keeps the tail close to the floor, curling to one side.
+      angle -= 0.57 * lowGuard * sm(0.53, 0.05, f);
+      yaw += 1.3 * Math.sign(flank) * lowGuard * sm(0.1, 0.92, f);
     }
     if (lt && lt.freeze > 0.001) ({ angle, yaw } = litterTail(lt, angle, yaw, f));
     if (rb) ({ angle, yaw } = rubTail(rb, angle, yaw, tm, f));

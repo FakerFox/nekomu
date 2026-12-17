@@ -186,7 +186,7 @@ function toyStep(dt) {
   stalk.rotation.set(tipX, 0.48 + tipZ * 0.65, tipZ, 'ZXY');
 }
 function interaction(c, age, dt = 0) {
-  if (c.wrestle) return { warn: 0.94 * sm(wrestleDuration, wrestleDuration - 0.4, t - c.wrestle.start) };
+  if (c.wrestle) return { warn: 0.94 * sm(c.wrestle.duration, c.wrestle.duration - 0.4, t - c.wrestle.start) };
   if (c.feather) return featherAction(c, age);
   if (c.mode === 'knock') return knockAction(c);
   if (c.mode === 'reachBed') return ledgeAction(c);
@@ -257,7 +257,7 @@ function strikingPaw(c, action, foot) {
     // Open the elbow first. The paw is already alongside the cheek when
     // it cuts inward, then curves back around the muzzle to the chest.
     const guard = V(s * 0.105, 0.185, 0.183);
-    const wind = bat ? V(s * 0.169, target.y + 0.009, target.z - 0.043)
+    const wind = bat ? V(s * 0.181, target.y + 0.009, target.z - 0.04)
       : V(s * 0.061, target.y + 0.08, target.z - 0.047);
     foot.lerp(guard.lerp(wind, action.wind), lift);
     target.z -= 0.026 * follow;

@@ -1,5 +1,4 @@
-// The two volleys are shared by attacker, receiver and motion viewer.
-// Change paw in the pause. Within a volley draw back to a guard, not the floor.
+// The motion viewer uses the same seven contacts on every replay.
 const sparDuration = 2.65;
 const sparBeats = [
   { at: 1.20, lead: true,  hand: 1, kind: 'bat' },
@@ -11,13 +10,85 @@ const sparBeats = [
   { at: 2.35, lead: true,  hand: -1, kind: 'bat' },
 ];
 
+// The first warning needn't come from the cat that throws the first punch.
+// In the viewer, keep the same high arch and delayed, lower reply on replay.
+const reviewWarnings = [
+  { start: 0.02, rise: 0.31, release: 0.75, flank: 1, low: 0 },
+  { start: 0.34, rise: 0.25, release: 0.9, flank: -0.31, low: 0.92 },
+];
+function sparWarning(c) {
+  return (c.sparPlan?.warnings ?? reviewWarnings)[c.lead ? 0 : 1];
+}
+
+function planWarnings(pair, energy, edge, firstHit, draw) {
+  const first = draw() < 0.71 + 0.3 * edge ? 0 : 1;
+  const high = draw() < 0.5 + 0.31 * edge + (first ? -0.2 : 0.2) ? 0 : 1;
+  const onset = draw(0.01, 0.07);
+  return pair.map((c, i) => {
+    const reply = i !== first;
+    const start = onset + (reply ? draw(0.24, 0.35) + 0.06 * (1 - energy[i]) : 0);
+    const side = draw() < 0.68 ? c.sparPaw : -c.sparPaw;
+    return {
+      start,
+      rise: draw(0.25, 0.32) - 0.045 * energy[i],
+      release: firstHit - (reply ? draw(0.29, 0.34) : draw(0.45, 0.54)),
+      flank: side * (i === high ? draw(0.81, 1.04) : draw(0.11, 0.43)),
+      low: i === high ? 0 : draw(0.75, 1),
+    };
+  });
+}
+
+function planSpar(lead, other) {
+  const draw = motionRandom(lead);
+  const pair = [lead, other], energy = pair.map(gestureEnergy);
+  const edge = energy[0] - energy[1] + 0.55 * (lead.size - other.size);
+  const affinity = catAffinity(lead, other);
+  const intensity = cl((energy[0] + energy[1]) / 2 - 0.16 * affinity);
+  // Keep each cat's preferred stroke and paw recognizable across encounters.
+  const style = pair.map((c, i) => ({
+    swat: cl(0.46 + 0.32 * energy[i] + 0.19 * sin((c.id + 1) * 3.71), 0.22, 0.86),
+    secondHand: draw() < 0.24 + 0.38 * max(0, -c.sparPaw * c.pawBias) ? 1 : -1,
+  }));
+  const beats = [];
+  let at = 1.2 + (1 - intensity) * draw(0, 0.17);
+  let actor = 0;
+  for (let round = 0; round < 2; round++) {
+    const count = 2 + Math.round(cl(intensity + draw(-0.4, 0.4)) * (2 + round));
+    if (round) {
+      at += draw(0.39, 0.55) + 0.14 * (1 - intensity);
+      // A keen cat may take the initiative again after the pause.
+      actor = draw() < 0.5 + 0.4 * (energy[0] - energy[1]) ? 0 : 1;
+    }
+    for (let i = 0; i < count; i++) {
+      const { swat, secondHand } = style[actor];
+      if (i) at += cl(0.177 - 0.048 * energy[actor] + draw(-0.013, 0.013), 0.13, 0.18);
+      beats.push({ at, lead: !actor, hand: round ? secondHand : 1, kind: draw() < swat ? 'bat' : 'poke' });
+      actor = 1 - actor;
+    }
+  }
+  const warnings = planWarnings(pair, energy, edge, beats[0].at, draw);
+  const bout = planWrestle(energy, edge, intensity, draw);
+  return { beats, duration: at + 0.3, intensity, warnings, bout };
+}
+
+function startSpar(a, b) {
+  const plan = a.lead ? planSpar(a, b) : planSpar(b, a);
+  for (const c of [a, b]) {
+    act(c, 'spar', plan.duration);
+    c.sparPlan = plan;
+  }
+}
+
 function sparAction(c, age, dt) {
   // Even on a slow render frame, show the instant of contact for both
   // cats once before the head recoils. Never stretch the simulation clock.
-  const crossed = sparBeats.find(({ at }) => age >= at && age - min(dt, 0.091) < at);
+  const { beats = sparBeats, duration = sparDuration } = c.sparPlan ?? {};
+  const crossed = beats.find(({ at }) => age >= at && age - min(dt, 0.091) < at);
   if (crossed) age = crossed.at;
-  const action = { warn: restPulse(age, 0.02, 0.36, 2.4, sparDuration), lift: 0, reach: 0, flinch: 0 };
-  for (const [i, beat] of sparBeats.entries()) {
+  const warning = sparWarning(c);
+  const warn = restPulse(age, warning.start, warning.start + warning.rise, duration - 0.25, duration);
+  const action = { warning, warn, lift: 0, reach: 0, flinch: 0 };
+  for (const [i, beat] of beats.entries()) {
     const a = age - beat.at;
     if (a < -0.20 || a > 0.20) continue;
     if (beat.lead !== !!c.lead) {
@@ -27,8 +98,11 @@ function sparAction(c, age, dt) {
       continue;
     }
     let lift = restPulse(a, -0.20, -0.066, 0.068, 0.18);
-    if (a < 0 && sparBeats[i - 2]?.hand === beat.hand) lift = max(lift, 0.84 * sm(-0.20, -0.15, a));
-    if (a > 0 && sparBeats[i + 2]?.hand === beat.hand) lift = max(lift, 0.84 * sm(0.20, 0.15, a));
+    // Keep the paw up between quick strokes, but lower it in the pause
+    // even if this cat will use the same paw again.
+    const adjacent = beats[i + (a < 0 ? -2 : 2)];
+    if (adjacent?.lead === beat.lead && adjacent.hand === beat.hand && abs(adjacent.at - beat.at) < 0.38)
+      lift = max(lift, 0.84 * sm(0.20, 0.15, abs(a)));
     if (lift <= action.lift) continue;
     const swing = sm(beat.kind === 'bat' ? -0.035 : -0.041, 0, a);
     const follow = sm(0.013, 0.044, a);
@@ -46,11 +120,35 @@ function sparAction(c, age, dt) {
 // A short continuation of a completed exchange. Both cats use the same
 // clock and centre line, even when the second cat is ticked first.
 const wrestleDuration = 2.34;
+const reviewBout = {
+  counter: false, lastKick: 1.19, duration: wrestleDuration,
+  kicks: [
+    [0.695, 0.76, 0.779, 0.89], [0.82, 0.89, 0.907, 1.01],
+    [0.964, 1.035, 1.06, 1.15], [1.105, 1.18, 1.215, 1.34],
+  ],
+};
+
+function planWrestle(energies, edge, intensity, draw) {
+  const counter = draw() < cl(0.31 - 0.45 * edge, 0.09, 0.72);
+  const energy = energies[counter ? 0 : 1];
+  const count = 2 + Math.round(3 * cl(energy + draw(-0.35, 0.35)));
+  const kicks = [];
+  let lastKick = 0.77;
+  for (let i = 0; i < count; i++) {
+    if (i) lastKick += draw(0.158, 0.193) - 0.038 * energy;
+    kicks.push([lastKick - 0.075, lastKick - 0.01, lastKick + 0.01, lastKick + 0.115]);
+  }
+  const pause = draw(-0.14, 0.23) + 0.16 * (0.5 - intensity);
+  return { counter, kicks, lastKick, duration: wrestleDuration + lastKick - reviewBout.lastKick + pause };
+}
+
 function tryWrestle(a, b) {
   if (b.mode !== 'spar' || b.partner !== a || !isRival(a, b) ||
       [a, b].some((c) => c.foodFight || c.place || c.exit || c.flight || c.den || c.thunder)) return;
-  if (!a.manualSpar && rand() >= 0.22) return;
-  const lead = a.lead ? a : b, other = lead.partner;
+  if (!a.manualSpar && rand() >= 0.12 + 0.2 * (a.sparPlan?.intensity ?? 0.5)) return;
+  const bout = a.sparPlan?.bout ?? reviewBout;
+  const lead = a.lead !== bout.counter ? a : b;
+  const other = lead.partner;
   const center = lead.p.clone().lerp(other.p, lead.size / (lead.size + other.size));
   const axis = yaw(lead.p, other.p);
   const path = (c, side) => {
@@ -66,9 +164,10 @@ function tryWrestle(a, b) {
   for (const side of [lead.sparPaw, -lead.sparPaw]) {
     const first = path(lead, side), second = path(other, side);
     if (!first || !second) continue;
-    a.wrestle = b.wrestle = { start: t, first, second, side };
+    a.wrestle = b.wrestle = { start: t, first, second, side, ...bout };
     for (const c of [a, b]) {
-      c.timer = t - c.since + wrestleDuration;
+      c.lead = c === lead;
+      c.timer = t - c.since + bout.duration;
       c.heading = c.dir;
       c.speed = 0;
     }
@@ -77,17 +176,20 @@ function tryWrestle(a, b) {
 }
 
 function moveWrestlers(lead, other) {
-  const { first, second, side, start } = lead.wrestle;
-  const u = t - start;
+  const { first, second, side, start, kicks, lastKick } = lead.wrestle;
+  const age = t - start;
+  // Only stretch the hold. The pounce and the escape keep their original
+  // speeds, with the first hop just after the last hind paw makes contact.
+  const u = age + (reviewBout.lastKick - lastKick) * cl((age - 0.77) / (lastKick - 0.77));
   // The front quarters go over first. The last kick launches the top cat
   // backwards while the lower cat is still getting its feet underneath.
   const close = sm(0.065, 0.255, u), fall = sm(0.32, 0.63, u);
   const roll = restPulse(u, 0.405, 0.705, 1.21, 1.57);
   const kick = (s, lag = 0) => {
-    const beat = u - lag;
-    return s === side
-      ? max(restPulse(beat, 0.695, 0.76, 0.779, 0.89), restPulse(beat, 0.964, 1.035, 1.06, 1.15))
-      : max(restPulse(beat, 0.82, 0.89, 0.907, 1.01), restPulse(beat, 1.105, 1.18, 1.215, 1.34));
+    let amount = 0;
+    for (let i = s === side ? 0 : 1; i < kicks.length; i += 2)
+      amount = max(amount, restPulse(age - lag, ...kicks[i]));
+    return amount;
   };
   const impact = max(kick(side, 0.033), kick(-side, 0.033));
   const heave = restPulse(u, 0.43, 0.63, 0.69, 0.84) + restPulse(u, 0.89, 0.98, 1, 1.18);
@@ -127,9 +229,11 @@ function moveWrestlers(lead, other) {
       0.102 - 0.019 * recoil - 0.025 * hop);
     const waist = hip.clone().lerp(chest, 0.5);
     waist.x -= side * (top ? 0.019 : 0.037) * down;
-    waist.y += 0.021 - (0.053 - 0.005 * c.plump) * (top ? 0 : roll);
+    // The broadest part of the flank settles between kicks. Allow for the
+    // extra girth there, easing the correction as the chest rolls back.
+    waist.y += 0.021 - (0.051 - (0.005 + 0.0085 * (1 - impact) ** 2) * c.plump) * (top ? 0 : roll);
     c.grip = { u, top, path, side, weight, fold, down, roll: top ? 0 : roll, hop, impact, kick, heave,
-      hip, chest, spine: [hip, waist, chest] };
+      hip, chest, spine: [hip, waist, chest], plump: c.plump };
   }
   // Resolve both shoulders in the same tick before either skeleton is posed.
   for (const c of [lead, other]) {
@@ -223,7 +327,7 @@ function wrestlingLeg(g, front, s, root, mid, ankle, toe, pawQ) {
   } else {
     const kick = g.kick(s);
     // Push off the floor one foot at a time. Preserve the world-space
-    // foothold as the upper cat pivots and takes the four impacts.
+    // foothold as the upper cat pivots and takes the impacts.
     const step = inside ? sm(0.215, 0.41, u) : sm(0.103, 0.245, u);
     const plant = top ? anchor(path.down, s * 0.071 - side * 0.033, -0.126)
       : anchor(path.lock, s * 0.071, -0.081);
@@ -246,7 +350,9 @@ function wrestlingLeg(g, front, s, root, mid, ankle, toe, pawQ) {
       const axis = V(0, -0.79, 0.61).lerp(V(side * 0.73, 0.18, 0.69), free);
       heel.copy(pad).sub(axis.setLength(hindLengths.metatarsus));
     }
-    const knee = limbPoint(root, heel, hindLengths.femur, hindLengths.shank, V(s * 0.25, 0.24 - 0.85 * roll, 1));
+    // Fold the raised knee across a wider belly, clear of the other face.
+    const bend = 0.25 - (inside ? 0.6 * roll * g.plump : 0);
+    const knee = limbPoint(root, heel, hindLengths.femur, hindLengths.shank, V(s * bend, 0.24 - 0.85 * roll, 1));
     knee.y = max(0.036, knee.y);
     mid.lerp(knee, weight);
     ankle.lerp(heel, weight);

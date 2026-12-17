@@ -377,6 +377,7 @@ function cancelPair(c) {
   let o = c.partner;
   if (o) {
     c.wrestle = o.wrestle = null;
+    c.sparPlan = o.sparPlan = null;
     c.manualSpar = o.manualSpar = false;
     o.partner = c.partner = null;
     c.socialCooldown = max(c.socialCooldown || 0, t + rn(5, 9));
@@ -472,7 +473,7 @@ function addCat(entering, id = homeOrder[cats.length]) {
   c.scratch = c.wash = c.careSeat = c.careTime = 0;
   c.rolling = c.rollOffset = c.rollAge = c.recline = c.sleepFeet = c.tailShow = c.loaf = c.sideSit = 0;
   c.rollPlan = c.sleepPlan = null;
-  c.wrestle = c.grip = null;
+  c.sparPlan = c.wrestle = c.grip = null;
   c.manualSpar = false;
   c.rim = null;
   c.quietUntil = 0;
@@ -1461,9 +1462,10 @@ function tick(c, dt) {
       ) {
         if (c.social === 'plush') {
           startPlushTug(c.plush ? c : o, c.plush ? o : c);
+        } else if (c.social === 'spar') {
+          startSpar(c, o);
         } else {
-          let duration = c.social === 'spar' ? sparDuration : 4.44;
-          for (let k of [c, o]) act(k, k.social === 'spar' ? 'spar' : k.lead ? 'groom' : 'groomed', duration);
+          for (const k of [c, o]) act(k, k.lead ? 'groom' : 'groomed', 4.44);
         }
       } else if (!almost) {
         want = min(c.plush ? 0.46 : 0.78, dist * 6);

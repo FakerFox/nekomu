@@ -341,8 +341,8 @@ function status() {
         groom: '毛づくろい',
         groomed: '毛づくろい',
       }[c.mode] || '遊んでいます');
-  if (c.mode === 'spar') msg = t - c.since < 1.08 ? '威嚇中…' : '猫パンチの応酬';
-  if (c.wrestle) msg = t - c.wrestle.start < 1.71 ? c.partner.name + 'と取っ組み合い！' : 'にらみ合っています';
+  if (c.mode === 'spar') msg = t - c.since < (c.sparPlan?.beats ?? sparBeats)[0].at - 0.12 ? '威嚇中…' : '猫パンチの応酬';
+  if (c.wrestle) msg = t - c.wrestle.start < c.wrestle.lastKick + 0.52 ? c.partner.name + 'と取っ組み合い！' : 'にらみ合っています';
   if (c.foodFight && c.partner) msg = c.partner.name + 'とおやつを取り合い！';
   if (c.mode === 'plushSearch')
     msg = c.plush.found ? 'お気に入りを探し中' : plushNames[c.plush.kind] + 'を見つけた！';

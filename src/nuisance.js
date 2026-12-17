@@ -539,7 +539,7 @@ function nuisanceStep(dt) {
 
   for (let i = 0; i < cats.length; i++) {
     const c = cats[i];
-    if (!canNuisance(c)) continue;
+    if (c.flock?.kind === 'snuggle' || !canNuisance(c)) continue;
     if (!['wait', 'sit', 'greet', 'walk'].includes(c.mode)) continue;
 
     // Close follow camera: higher chance of circling rub or crossing in front.

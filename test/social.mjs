@@ -109,6 +109,126 @@ export function checkSparContact() {
   }
 }
 
+export function checkSnuggleContact() {
+  seed = 19;
+  const [a, b, third] = cats;
+  cats.length = 2;
+  count(2, false);
+  function check(ok, message) {
+    if (!ok) throw Error(message + ' at ' + t.toFixed(2));
+  }
+  function step(frames = 1) {
+    while (frames--) {
+      update(1 / 60);
+      for (const c of cats) pose(c, 1 / 60);
+    }
+  }
+  function park(c, p, dir, size, plump) {
+    disconnect(c);
+    resetSlip(c);
+    c.place = c.flight = c.ground = null;
+    c.speed = c.actual = c.curl = c.recline = c.stretch = 0;
+    c.p.copy(p);
+    c.dir = c.heading = c.lastDir = c.root.rotation.y = dir;
+    c.size = size;
+    c.root.scale.setScalar(size);
+    c.plump = plump;
+    c.model.geometry = modelHigh;
+    c.socialCooldown = t + 20;
+    act(c, 'wait', 8);
+  }
+  // Compare the two skinned surfaces at matching heights and positions
+  // along the spine. Centre distance alone cannot show a gap in the coats.
+  function checkBacks(sleeper, visitor) {
+    const bands = new Map(), p = V();
+    let gap = Infinity;
+    for (const c of [sleeper, visitor]) {
+      c.root.updateMatrixWorld();
+      const pos = c.model.geometry.attributes.position;
+      for (let i = 0; i < nearBody.attributes.position.count; i++) {
+        c.model.applyBoneTransform(i, p.fromBufferAttribute(pos, i));
+        p.applyMatrix4(c.root.matrixWorld).sub(sleeper.p);
+        const z = sin(sleeper.dir) * p.x + cos(sleeper.dir) * p.z;
+        const x = cos(sleeper.dir) * p.x - sin(sleeper.dir) * p.z;
+        const key = Math.round(z / 0.008) * 100 + Math.round(p.y / 0.008);
+        if (c === sleeper) bands.set(key, min(x, bands.get(key) ?? Infinity));
+        else if (bands.has(key)) gap = min(gap, bands.get(key) - x);
+      }
+    }
+    check(gap >= -0.008 && gap <= 0.003, 'gap between curled backs ' + gap);
+    const head = sleeper.root.localToWorld(sleeper.head.clone());
+    check(head.distanceTo(visitor.root.localToWorld(visitor.head.clone())) > 0.32, 'heads folded inwards');
+  }
+
+  for (const [sleeper, visitor, sleeperSize, visitorSize, dir, plump] of [
+    [b, a, 1, 1, 0, null], [a, b, 1.075, 0.84, 1.2, a], [b, a, 0.84, 1.075, -1.7, a],
+  ]) {
+    latest = -1e9;
+    const start = V(0, 0, 0.2);
+    park(visitor, ahead(start, dir - PI / 2, 1.1), dir, visitorSize, +(visitor === plump));
+    park(sleeper, start, dir, sleeperSize, +(sleeper === plump));
+    act(sleeper, 'nap', 90);
+    sleeper.sleepPlan.poses = null;
+    const since = sleeper.since;
+    const before = journals[visitor.id]?.friends[sleeper.id]?.snuggle || 0;
+    check(seekSnuggle(visitor, sleeper), 'missing invitation');
+    for (let i = 0; i < 600 && visitor.mode !== 'nap'; i++) step();
+    check(visitor.snuggleWith === sleeper && sleeper.snuggleWith === visitor, 'missing sleeping pair');
+    for (let i = 0; i < 180; i++) {
+      const last = visitor.p.clone();
+      step();
+      check(range(visitor.p, last) < 0.003, 'jump while settling');
+      if (i === 100 || i === 179) checkBacks(sleeper, visitor);
+    }
+    check(journals[visitor.id].friends[sleeper.id].snuggle === before + 1 &&
+          journals[sleeper.id].friends[visitor.id].snuggle === before + 1, 'wrong snuggle count');
+    check(sleeper.since === since && range(sleeper.p, start) < 0.001, 'displaced first sleeper');
+    if (sleeper === a) {
+      const napStart = visitor.since;
+      sleeper.timer = t - sleeper.since;
+      step(60);
+      check(sleeper.mode === 'stretch' && visitor.mode === 'nap' && visitor.since === napStart,
+        'both cats woke together');
+      check(!visitor.sleepPlan.snug && !visitor.snuggleWith && !sleeper.snuggleWith, 'stuck after waking');
+      continue;
+    }
+    select(visitor);
+    doAction('call');
+    step(30);
+    check(!visitor.snuggleWith && !sleeper.snuggleWith && !visitor.sleepPlan, 'recall left pair attached');
+    check(sleeper.mode === 'nap' && sleeper.since === since, 'woke the other cat');
+  }
+
+  // An invitation during a manual pre-nap turn needs the final heading.
+  latest = -1e9;
+  park(a, V(-0.95, 0, 0.2), 0, 1, 0);
+  park(b, V(0, 0, 0.2), 0, 1, 0);
+  b.habit = { ...b.habit, sprawl: 0, bellyUp: 0 };
+  select(b);
+  doAction('sleep');
+  check(b.mode === 'napCircle' && seekSnuggle(a, b), 'missing invitation during turn');
+  for (let i = 0; i < 900 && !a.sleepPlan?.snug; i++) {
+    step();
+    check(b.mode !== 'napCircle' || !a.snuggleWith, 'settled before the turn finished');
+  }
+  check(a.sleepPlan?.snug, 'did not begin settling');
+  // Waking before contact should interrupt the movement immediately.
+  step(12);
+  act(b, 'stretch');
+  step(2);
+  check(!a.sleepPlan.snug && !a.snuggleWith && !b.snuggleWith, 'interrupted snuggle still active');
+
+  // An occupied flank still allows an ordinary nap on another side.
+  cats.push(third);
+  count(3, false);
+  latest = -1e9;
+  park(a, V(1, 0, 0.2), 0, 1, 0);
+  park(b, V(0, 0, 0.2), 0, 1, 0);
+  park(third, V(-0.34, 0, 0.2), 0, 1, 0);
+  act(b, 'nap', 90);
+  check(seekSnuggle(a, b) && !a.flock.back && a.goal.x > 0, 'chosen flank occupied by a third cat');
+}
+
 // Runs inside the simulator bundle: pairwise cat affinity, bonded snuggling,
 // rival sparring, and aloof/solitary cat independence.
 export function checkSocialAffinity() {
@@ -189,7 +309,9 @@ export function checkSocialAffinity() {
   // 4. Aloof cat ignores nearby cats, does not track them with gaze, refuses autonomous pairing,
   //    can calmly drift away to a quieter spot, yet still obeys explicit user pairing commands.
   park(yuki, 0.0, 0.2, 'wait', 6);
-  park(komugi, 0.55, 0.2, 'wait', 6);
+  // Keep the reference cat still. Otherwise she can follow Suzu's nap
+  // invitation in the same direction as Yuki's retreat.
+  park(komugi, 0.55, 0.2, 'wait', 20);
   park(suzu, -2.1, 1.5, 'nap', 90);
   park(kuro, 2.0, -1.5, 'nap', 90);
   park(azuki, -2.1, -1.5, 'nap', 90);

@@ -301,7 +301,8 @@ export function checkTugFit() {
   cats.length = 2;
   count(2);
   const check = (ok, msg) => { if (!ok) throw Error(msg + ' at ' + t.toFixed(3)); };
-  for (const [size, sleeper] of [[0.84, null], [1.075, null], [0.84, a], [1.075, b]]) {
+  for (const [size, sleeper, wall] of [[0.84, null], [1.075, null], [0.84, a], [1.075, b], [1, null, true]]) {
+    if (wall) walkAreas = [{ left: -1, right: 1, back: -0.01, front: 1.5 }];
     for (const c of cats) disconnect(c);
     for (const c of cats) {
       c.size = c === a ? size : 1.915 - size;
@@ -312,13 +313,13 @@ export function checkTugFit() {
       c.partner = c === a ? b : a;
       c.lead = c === a;
       c.social = 'plush';
-      act(c, 'tug', 3.45);
+      act(c, 'tug', tugDuration);
     }
     const toy = a.plush = plushPiece('bear', plushModel('bear'));
     toy.claimedBy = a;
     const halves = [...toy.model.children];
-    const opening = [];
-    let before;
+    const opening = [], turns = [], rolls = [];
+    let before, retreat;
     for (let i = 0; i < 220; i++) {
       const prev = toy.root.position.clone();
       if (sleeper && i === 108) napWithPlush(sleeper);
@@ -329,7 +330,17 @@ export function checkTugFit() {
         check(prev.distanceTo(toy.root.position) < 0.016, 'jump from tug to hug');
       if (a.mode === 'tug' && i >= 12) {
         if (i < 60) opening.push(toy.root.position.z);
+        if (i === 94) {
+          retreat = a.p.z;
+          check(wall ? abs(retreat) < 0.001 : retreat < -0.07, 'wrong backing distance');
+        }
+        if (i === 158) check(a.p.z > retreat + 0.09, 'missing counterstep');
+        if (i >= 84 && i < 108) {
+          turns.push(V(0, 0, 1).transformDirection(a.m[39]).x);
+          rolls.push(V(0, 1, 0).transformDirection(a.m[39]).x);
+        }
         for (const [c, s] of [[a, -1], [b, 1]]) {
+          check(c.ground.filter(g => g.p.y < 0.002).length >= 2, 'lost footing in tug');
           const end = toy.root.localToWorld(V(0.066 * s, 0, 0));
           check(end.distanceTo(plushGrip(c)) < 0.012, 'detached mouth');
         }
@@ -343,6 +354,7 @@ export function checkTugFit() {
     // From the shared bite, the carrier pulls first and the rival answers within a second.
     const firstPull = min(...opening.slice(0, 12));
     check(opening[0] - firstPull > 0.018 && max(...opening.slice(12)) - firstPull > 0.06, 'weak opening tug');
+    check(max(...turns) - min(...turns) > 0.48 && max(...rolls) - min(...rolls) > 0.4, 'missing head shake or twist');
     if (sleeper) {
       check(toy.claimedBy === sleeper && sleeper.plush === toy && sleeper.mode === 'plushNap',
         'wrong holder after tug');

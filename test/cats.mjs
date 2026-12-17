@@ -83,13 +83,26 @@ export function checkProfiles() {
     seed = 500;
     act(c, 'wash', 4.7);
     check(c.careSide === expected, 'wrong grooming paw');
+    const first = c.carePlan;
     act(c, 'wash', 4.7);
-    check(c.careSide === expected, 'changed paw mid-wash');
+    check(c.careSide === expected && c.carePlan === first, 'changed paw or pace mid-wash');
     seed = 500;
     act(c, 'tease', 1.4);
     check(interaction(c, 0.55).paw === expected, 'wrong teasing paw');
     ball.position.copy(worldFoot(c, -expected * 0.12, 0.22));
     act(c, 'bat', 0.33);
     check(c.batPaw === -expected, 'ignored ball position');
+    const saved = seed;
+    c.needs.play = 1;
+    c.needs.sleep = 0;
+    const keen = planCare(c);
+    const quick = planStretch(c);
+    c.needs.play = 0;
+    c.needs.sleep = 1;
+    const tired = planCare(c);
+    check(tired.pace < keen.pace && tired.pause > keen.pause, 'sleepiness did not slow grooming');
+    check(planStretch(c).hold > quick.hold, 'no lingering yawn');
+    t += 6.3;
+    check(planCare(c).pace !== tired.pace && seed === saved, 'same gesture or shared randomness');
   }
 }

@@ -367,8 +367,8 @@ function showReview(dt) {
     center,
     dist;
   if (r.clip) {
-    // Keep the floor still as the visitor steps up to the resting cat and retreats.
-    const focus = r.kind === 'tease' ? r.frames[0] : pair;
+    // Keep the floor still so the approach and the tugging footwork read clearly.
+    const focus = r.kind === 'tease' || r.kind === 'tug' ? r.frames[0] : pair;
     center = focus[0].p.clone();
     if (r.clip.pair) center.lerp(focus[1].p, 0.5);
     if (r.kind === 'box') center.set(0, 0, 0);

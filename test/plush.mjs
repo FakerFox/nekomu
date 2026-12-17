@@ -96,6 +96,50 @@ export function checkPlush() {
   check(plushPool.every((p) => !p.root.visible && !p.shadow.visible && !p.magic.visible), 'left a toy or effect');
 }
 
+export function checkTugOutcomes() {
+  const check = (ok, message) => { if (!ok) throw Error(message); };
+  const [a, b] = cats;
+  cats = [a, b];
+  requested = 2;
+  seed = 421;
+  const outcomes = new Set(), tempos = new Set();
+  for (let i = 0; i < 80; i++) {
+    t += 6.7;
+    const plan = planTug(a, b);
+    outcomes.add(plan.winner);
+    tempos.add(plan.pace);
+  }
+  check(outcomes.size === 3 && tempos.size > 10 && seed === 421, 'uniform contests or changed room clock');
+  for (const winner of [a, b]) {
+    for (const c of cats) {
+      disconnect(c);
+      c.p.set(0, 0, c === a ? 0 : (a.size + b.size) * 0.278 + 0.12);
+      c.dir = c.heading = c.root.rotation.y = c === a ? 0 : PI;
+      c.ground = null;
+      act(c, 'wait', 60);
+    }
+    a.partner = b;
+    b.partner = a;
+    const p = a.plush = plushPiece('bunny', plushModel('bunny', 2));
+    p.claimedBy = a;
+    for (let i = 0; i < 80 && planTug(a, b).winner !== winner; i++) t += 4.7;
+    startPlushTug(a, b);
+    check(a.tugPlan === b.tugPlan && a.tugPlan.winner === winner && a.timer === b.timer, 'inconsistent tug plan');
+    let maxJump = 0;
+    for (let i = 0; i < 360 && winner.mode !== 'carry'; i++) {
+      const prev = p.root.position.clone();
+      update(1 / 60);
+      for (const c of cats) pose(c, 1 / 60);
+      posePlush();
+      if (winner.mode === 'plushRecoil') maxJump = max(maxJump, prev.distanceTo(p.root.position));
+    }
+    const loser = winner === a ? b : a;
+    check(winner.mode === 'carry' && winner.plush === p && p.claimedBy === winner && !loser.plush, 'wrong winner');
+    check(!a.partner && !b.partner && !p.side && p.outfit === 2 && p.model.children.length === 2, 'lost whole toy');
+    check(maxJump < 0.018 && !cottonPuffs.some(o => o.visible), 'toy jumped or stuffing escaped');
+  }
+}
+
 export function checkPlushNap() {
   seed = 51;
   const [c, o] = cats;

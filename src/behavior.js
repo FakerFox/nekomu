@@ -317,6 +317,7 @@ function act(c, mode, seconds = 0) {
   if (mode === 'sideSit') seconds ||= c.habit.linger ? rn(24, 52) : rn(8, 15);
   if (mode === 'stretch') {
     seconds ||= rn(4.5, 5.1);
+    c.stretchPlan = planStretch(c);
     c.heading = c.dir;
     c.speed = 0;
   }
@@ -342,6 +343,7 @@ function act(c, mode, seconds = 0) {
     c.speed = 0;
   }
   if (isCare(mode)) {
+    if (mode !== c.mode || t - c.since >= c.timer) c.carePlan = planCare(c);
     // Keep one side throughout a bout, including when a command is repeated.
     if (c.mode !== mode && !(c.wash > 0.02 || c.scratch > 0.02)) {
       if (mode === 'wash') c.careSide = choosePaw(c, 0);
@@ -350,6 +352,7 @@ function act(c, mode, seconds = 0) {
     c.heading = c.dir;
     c.speed = 0;
   }
+  c.tugStep = c.tugPlan = null;
   c.mode = mode;
   c.guided = false;
   c.restAfterWatch = null;
@@ -1454,7 +1457,7 @@ function tick(c, dt) {
         abs(ang(yaw(o.p, p) - o.dir)) < 0.22
       ) {
         if (c.social === 'plush') {
-          for (const k of [c, o]) act(k, 'tug', 3.45);
+          startPlushTug(c.plush ? c : o, c.plush ? o : c);
         } else {
           let duration = c.social === 'spar' ? sparDuration : 4.44;
           for (let k of [c, o]) act(k, k.social === 'spar' ? 'spar' : k.lead ? 'groom' : 'groomed', duration);

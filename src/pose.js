@@ -67,21 +67,22 @@ function stretchFrame(c, age, dt) {
     return null;
   }
   const u = active ? cl(age / max(c.timer || 4.8, 0.8)) : 0;
+  const bow = c.stretchPlan?.bow ?? 0, hold = c.stretchPlan?.hold ?? 0.04;
   const front = (c.stretchFront = damp(
     c.stretchFront || 0,
-    active ? sm(0, 0.14, u) * sm(0.45, 0.3, u) : 0,
+    active ? sm(0, 0.14, u) * sm(0.45 + bow, 0.3 + bow, u) : 0,
     9,
     dt,
   ));
   const arch = (c.stretchArch = damp(
     c.stretchArch || 0,
-    active ? sm(0.34, 0.49, u) * sm(0.73, 0.59, u) : 0,
+    active ? sm(0.34 + bow, 0.49 + bow, u) * sm(0.73, 0.59, u) : 0,
     9,
     dt,
   ));
   const yawn = (c.stretchYawn = damp(
     c.stretchYawn || 0,
-    active ? sm(0.64, 0.76, u) * sm(0.98, 0.85, u) : 0,
+    active ? (c.stretchPlan?.yawn ?? 1) * sm(0.64, 0.76, u) * sm(0.98, 0.81 + hold, u) : 0,
     10,
     dt,
   ));
@@ -243,8 +244,11 @@ function pose(c, dt) {
   const bite = mode === 'plushPick' && c.plush.biteAt !== null ? t - c.plush.biteAt : -1;
   const pickup = restPulse(bite, 0, 0.45, 0.79, 1.28);
   const tug = fade('tug', +(mode === 'tug'), 11);
-  const pull = mode === 'tug' ? tug * tugPull(c, age) : 0;
-  const recoilPlush = mode === 'plushRecoil' ? restPulse(age, 0, 0.1, 0.16, 0.51) : 0;
+  const contest = mode === 'tug' ? tugFrame(c, age) : null;
+  const release = mode === 'plushRecoil' ? sm(0.14, 0, age) : 0;
+  const pull = contest ? tug * contest.pull : 1.32 * release;
+  const swing = fade('tugSwing', contest?.swing || 0, 17 + 26 * (contest?.drive || 0));
+  const recoilPlush = mode === 'plushRecoil' ? restPulse(age, 0, 0.11, 0.17, 0.55) : 0;
   const plushBend = mode === 'plushDrop' ? 0.49 * restPulse(age, 0.11, 0.5, 0.92, 1.37) : pickup * 0.9;
   let pet = fade('happy', +(mode === 'groomed'), 6),
     drink = fade('drinkPose', +(mode === 'drink'), 7),
@@ -273,8 +277,10 @@ function pose(c, dt) {
   // Seat the cat and transfer its weight before freeing a paw. Keep the last
   // stroke time during an interruption so returning to the floor is continuous.
   if (caring) c.careTime = age;
-  let care = c.careTime || 0,
-    hand = c.careSide || 1;
+  const careAge = c.careTime || 0;
+  const care = careAge + max(0, careAge - 0.6) * ((c.carePlan?.pace ?? 1) - 1);
+  const hand = c.careSide || 1;
+  const pause = c.carePlan?.pause ?? 0;
   // Shift the trunk over the haunches before the paw leaves the ground.
   // Keep the weight there through the last stroke and the paw's return.
   const sitBack = sm(0.47, 0.95, fade('careSeat', +caring, caring ? 8.5 : 4.3));
@@ -284,17 +290,17 @@ function pose(c, dt) {
     scratch = fade('scratch', mode === 'scratch' ? liftIn : 0, 16),
     groom = fade('groom', +(mode === 'groom')),
     receive = fade('receive', +(mode === 'groomed'));
-  let high = 1 - sm(1.86, 2.43, care);
+  let high = 1 - sm(1.86, 2.43 + pause, care);
   let sweepTime = care * 12.8;
   let lick =
       wash > 0.001
-        ? (0.5 + 0.5 * sin(sweepTime)) * (1 - hump((care - 1.78) / 0.74))
+        ? (0.5 + 0.5 * sin(sweepTime)) * (1 - hump((care - 1.78) / (0.74 + pause)))
         : 0.5 + 0.5 * sin(age * 10.6),
     bat = mode === 'bat' ? hump(age / c.timer) : 0;
   const burst =
     sm(0.55, 0.78, care) *
-    (1 - sm(1.53, 1.71, care) * sm(2.02, 1.81, care)) *
-    sm(c.timer - 0.38, c.timer - 0.61, care);
+    (1 - sm(1.53, 1.71, care) * sm(2.02 + pause, 1.81 + pause, care)) *
+    sm(c.timer - 0.38, c.timer - 0.61, careAge);
   const scratchCycle = 34 * care + 0.56 * sin(6 * care);
   const stroke = burst * sin(scratchCycle);
   const tap = burst * (0.5 + 0.5 * cos(scratchCycle));
@@ -442,7 +448,10 @@ function pose(c, dt) {
   rear.z -= 0.006 * spar + 0.018 * toyWarn + 0.024 * recoil;
   // Brace on the forepaws. Each cat yields as the other pulls, then both
   // lean back on the last pull and spring away when the stitching gives.
-  chest.y -= 0.03 * tug - 0.015 * recoilPlush;
+  chest.y -= 0.03 * tug - 0.015 * recoilPlush + 0.009 * abs(swing);
+  chest.x += 0.012 * swing;
+  rear.x -= 0.006 * swing;
+  rear.y -= 0.014 * (contest?.drive || 0) + 0.012 * recoilPlush;
   chest.z -= 0.016 * pull + 0.023 * recoilPlush;
   rear.z -= 0.009 * pull + 0.014 * recoilPlush;
   if (J) {
@@ -517,6 +526,8 @@ function pose(c, dt) {
       0.115 * tor * motion +
       hand * (0.18 * scratch + 0.048 * wash);
     yaw -= (i === 0 ? 0.23 : 0.39) * flank;
+    yaw += (i - 1) * 0.09 * swing;
+    roll += 0.04 * i * swing;
     let spinePitch =
       (lean + (i - 1) * (0.11 * (-spineRun + 0.9 * sit) + (st?.spineCurve || 0) + 0.16 * spar + 0.26 * display)) *
       (1 - curl) *
@@ -755,6 +766,9 @@ function pose(c, dt) {
   hp.add(gx.headOffset);
   hp.z -= 0.008 * pull + 0.016 * recoilPlush;
   hp.y += 0.009 * pull + 0.012 * recoilPlush + 0.09 * (1 - c.size) * tug;
+  hp.x += 0.026 * swing;
+  look += 0.43 * swing;
+  pitch -= 0.09 * (contest?.drive || 0);
   // Keep watching through a change of passing side. The spine crosses
   // zero on its way back, which needn't release and reapply the full gaze.
   const passFocus = fade('passFocus', cl(abs(turnArc) * 6), 12);
@@ -767,7 +781,8 @@ function pose(c, dt) {
       curl,
     ),
     mix(look + washYaw * wash - hand * 0.37 * scratch - 0.31 * receive + 0.34 * bonkShake, 2.79, curl),
-    0.32 * (action?.tilt || 0) +
+    0.42 * swing +
+      0.32 * (action?.tilt || 0) +
       0.42 * bonkShake +
       0.04 * sin(1.6 * tm) * (1 - wash) * (1 - max(rigid, gx.stare, gx.flehmen, lt?.freeze || 0)) +
       0.22 * pet * sin(4.3 * tm) +
@@ -1206,6 +1221,10 @@ function pose(c, dt) {
     }
     if (pw) ({ angle, yaw } = perchTail(pw, angle, yaw, tm, f));
     ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
+    if (tug > 0.001) {
+      angle -= tug * (0.57 + 0.1 * sin(6 * tm - 3 * f));
+      yaw += tug * f * (0.56 * sin(8 * tm - 4 * f) - 0.48 * swing);
+    }
     if (spar) angle = mix(angle, -0.57 - 0.51 * sin(PI * f) + 0.53 * sm(0.6, 1, f), spar);
     if (grip) {
       angle = mix(angle, -0.24 + 0.18 * sin(14 * grip.u - 4 * f), grip.weight);

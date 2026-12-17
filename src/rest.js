@@ -43,8 +43,8 @@ function restingPaw(c) {
   return (c.mode === 'nap' && !c.sleepPlan.poses) || c.id % 2 === 0 ? 1 : -1;
 }
 
-// Extra twitches or turns in a long rest must not change other cats' routes.
-function restRandom(c) {
+// Drawing details of one gesture must not change other cats' routes.
+function motionRandom(c) {
   let state = seed ^ Math.imul(c.id + 1, 0x9e3779b9) ^ Math.floor(t * 1000);
   return (a = 0, b = 1) => {
     state = nextSeed(state);
@@ -52,10 +52,38 @@ function restRandom(c) {
   };
 }
 
+// A familiar tempo for each cat, nudged by how playful or sleepy it is now.
+// Sample once at the start, never during rendering or while scrubbing a clip.
+function gestureEnergy(c) {
+  const base = needProfile(c).init;
+  const mood = c.needs ?? base;
+  return cl(0.41 + 0.46 * (base.play - base.sleep) + 0.62 * (c.nature - 1) + 0.31 * (mood.play - mood.sleep));
+}
+
+function planCare(c) {
+  if (inReplay(c)) return null;
+  const draw = motionRandom(c), energy = gestureEnergy(c);
+  return {
+    pace: cl(0.87 + 0.26 * energy + draw(-0.08, 0.08), 0.83, 1.18),
+    pause: draw(-0.07, 0.13) + 0.17 * (0.5 - energy),
+  };
+}
+
+function planStretch(c) {
+  if (inReplay(c)) return null;
+  const draw = motionRandom(c);
+  const drowsy = ['nap', 'highNap', 'plushNap'].includes(c.mode) ? 1 : 1 - gestureEnergy(c);
+  return {
+    bow: draw(-0.045, 0.045),
+    yawn: cl(0.64 + 0.36 * drowsy + draw(-0.12, 0.12)),
+    hold: 0.09 * drowsy + draw(-0.05, 0.02),
+  };
+}
+
 // Choose once per nap. A cat needs room for both the outstretched
 // paws and the shoulder rolling away from them onto its back.
 function planNap(c, duration, high) {
-  const draw = restRandom(c);
+  const draw = motionRandom(c);
   const { sprawl, bellyUp, restless } = c.habit;
   const fidget = draw() < restless;
   const plan = { duration, poses: null, twitches: [], slipAt: Infinity };
@@ -102,7 +130,7 @@ function planRoll(c, duration) {
   const side = c.id % 2 ? -1 : 1;
   const room = clear(c.p, 0.52, c) &&
     valid(worldFoot(c, -side * 0.3, 0.15)) && valid(worldFoot(c, -side * 0.28, -0.15));
-  const draw = restRandom(c);
+  const draw = motionRandom(c);
   const plan = [];
   let start = draw(1.14, 1.48);
   while (start < duration - 2.7) {

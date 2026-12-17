@@ -7,7 +7,7 @@ import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
 import { checkSocialAffinity, checkSnuggleContact, checkSparContact, checkWrestle } from './social.mjs';
-import { checkPlush, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
+import { checkPlush, checkTugOutcomes, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
 import { checkSleep, checkFurnitureRest, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
 import { checkClaws } from './claws.mjs';
@@ -32,6 +32,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkRoom);
   await runScenario(browser, checkClaws);
   await runScenario(browser, checkPlush);
+  await runScenario(browser, checkTugOutcomes);
   await runScenario(browser, checkPlushNap);
   await runScenario(browser, checkSnugHug);
   await runScenario(browser, checkFavoriteSearch);
@@ -68,6 +69,7 @@ function checkMotionViewer() {
   const state = () => JSON.stringify([
     [...affinityMap], [...changedBonds], journals, pets, cats.map(c => [c.mode, c.p, c.partner?.id, c.root.visible]),
     foodLeft, milkLeft, shots, vel, mouseDir, scamper, nuisanceSeed, handMat.opacity, ballOwner?.id,
+    plushPool.length, cottonPuffs.length, plushRoom.children.map(o => [o.uuid, o.visible, o.position]),
     [ball, ballAO, mouseToy, visitor, stalk, milk, milkLiquid, food, bits, wandRig, handRig, handMesh]
       .map(o => [o.visible, o.position, o.quaternion, o.scale, o.material?.opacity]),
   ]);
@@ -87,6 +89,26 @@ function checkMotionViewer() {
     if (kind === 'snuggle') {
       const [a, b] = frames.at(-1);
       check(phases.includes('背中を寄せる') && range(a.p, b.p) < 0.25, 'no contact during nap');
+    }
+    if (kind === 'tug') {
+      const tear = phases.indexOf('縫い目が裂ける');
+      check(tear > 0 && frames.length - tear > 36, 'missing tear or recoil');
+      const [, , front, back, left, right, puff] = review.stage.objects;
+      const seam = () => [front, back].map(part => part.getWorldPosition(V()));
+      let split;
+      for (const i of [tear + 14, tear - 1, tear, tear + 14]) {
+        seekReview(i);
+        showReview(0);
+        check([left, right, puff].every(o => o.visible === (i >= tear)), 'cotton out of sync with seam');
+        const [a, b] = seam();
+        if (i <= tear) check(a.distanceTo(b) < 0.001, 'seam jumped when scrubbing');
+        else {
+          check(a.distanceTo(b) > 0.1 && puff.children.some(p => p.position.y > 0.035), 'missing scraps or cotton');
+          const snapshot = JSON.stringify(propFrame(review.stage.objects));
+          if (split) check(split === snapshot, 'different scraps on rewind');
+          split = snapshot;
+        }
+      }
     }
     if (kind === 'spar' || kind === 'wrestle') {
       check(review.hz === 120 && review.speed === 1, 'fight playback speed');

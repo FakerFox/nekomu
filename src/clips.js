@@ -37,7 +37,7 @@ const motionClips = {
   snuggle: { seconds: 4, pair: true, elevation: 1.32, distance: 1.43 },
   tease:   { seconds: 2.7, pair: true, elevation: 0.88, distance: 1.66 },
   pursue:  { seconds: 3, pair: true, elevation: 0.62, distance: 1.96 },
-  tug:     { seconds: 3.43, pair: true, distance: 1.62 },
+  tug:     { seconds: tugDuration + tugRecovery, pair: true, elevation: 0.49, distance: 1.72 },
   spar:    { seconds: sparDuration, pair: true, elevation: 0.96, angle: -0.24, distance: 1.35, hz: 120 },
   wrestle: { seconds: sparDuration + wrestleDuration, pair: true, elevation: 0.83, distance: 1.52, trim: 1.75, hz: 120 },
 };
@@ -55,11 +55,12 @@ function windowForClips() {
 // The same rigid objects that the paws aim at must follow the scrubber.
 // Restore their original transforms on switching clips, even when paused.
 function propFrame(objects) {
-  return objects.map((o) => [o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.material?.opacity]);
+  return objects.map((o) => [o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.material?.opacity, o.visible]);
 }
 function applyProps(objects, frame) {
   objects.forEach((o, i) => {
-    const [p, q, scale, opacity] = frame[i];
+    const [p, q, scale, opacity, visible] = frame[i];
+    o.visible = visible;
     o.position.copy(p);
     o.quaternion.copy(q);
     o.scale.copy(scale);
@@ -302,8 +303,8 @@ function stageClip(stage, kind, clip, a, b, place) {
     case 'tug': {
       const root = group(), model = plushModel('bunny');
       root.add(model);
-      use([root]);
       stage.remove = root;
+      if (kind !== 'tug') use([root]);
       const p = { root, model, kind: 'bunny', height: 0.04, side: 0, biteAt: null, floorQ: rot(-side, 0) };
       if (kind === 'hug') {
         a.plush = p;
@@ -318,6 +319,14 @@ function stageClip(stage, kind, clip, a, b, place) {
           if (a.mode === 'plushPick' && p.biteAt != null && t - p.biteAt >= 1.55) go(a, V(0, 0, 2), 'carry');
         };
       } else {
+        // Reserve both tracks on this stage. The tear must not borrow a
+        // household toy or leave cotton on the floor outside the viewer.
+        stage.remove = group();
+        stage.remove.add(root);
+        p.spare = { root: group(stage.remove) };
+        p.puff = makeCottonPuff(stage.remove);
+        const halves = [...model.children];
+        use([root, p.spare.root], [...halves, ...halves.map(h => h.getObjectByName('stuffing')), p.puff, ...p.puff.children]);
         const half = (a.size + b.size) * 0.139 + 0.06;
         place(a, -half, 0, side);
         place(b, half, 0, -side);
@@ -325,10 +334,19 @@ function stageClip(stage, kind, clip, a, b, place) {
         a.partner = b;
         b.partner = a;
         a.social = b.social = 'plush';
-        a.lead = true;
-        for (const c of cats) act(c, 'tug', 3.45);
+        startPlushTug(a, b);
       }
-      stage.posed = () => posePlush([]);
+      stage.posed = () => {
+        posePlush([]);
+        // After recording, the halves have separate parents even when
+        // scrubbing back to a frame in which the cloth was still whole.
+        if (p.spare && !p.side) {
+          p.spare.root.position.copy(root.position);
+          p.spare.root.quaternion.copy(root.quaternion);
+          p.spare.root.scale.copy(root.scale);
+        }
+        if (p.puff?.visible) stepCottonPuff(p.puff);
+      };
       break;
     }
     case 'snuggle': {
@@ -437,7 +455,12 @@ function clipPhase(kind, c) {
     case 'pet': return c.handPress > 0.3 ? '手にすり寄る' : '手を見上げる';
     case 'carry': return c.mode === 'carry' ? 'くわえて歩く' : c.plush.biteAt == null ? '顔を近づける' : 'くわえ上げる';
     case 'hug': return age < 1.15 ? '横になる' : age < 1.62 ? '抱き寄せる' : '抱えて眠る';
-    case 'tug': return age < tugGripTime ? '両端をくわえる' : '引っ張り合う';
+    case 'tug':
+      if (c.mode === 'plushRecoil') return age < 0.18 ? '縫い目が裂ける' : '切れ端をくわえて踏み直す';
+      if (age < 0.86) return age < tugGripTime ? '両端をくわえる' : '引っ張り合う';
+      if (age < 1.42) return '後ずさりして引く';
+      if (age < 1.88) return '首を振る';
+      return age < 2.52 ? '相手が引っ張り返す' : age < 2.95 ? 'ひねって引く' : '2匹で踏ん張る';
     case 'groom': return age < 0.55 ? '顔を寄せる' : '毛づくろいする';
     case 'snuggle': return c.mode !== 'nap' ? 'そばへ歩く' : age < 1.05 ? '背中を寄せる' : '寄り添って眠る';
     case 'tease': return c.mode === 'meet' ? '寝ている猫に寄る' : c.mode !== 'tease' ? '離れる' : age < 0.75 ? '前足を伸ばす' : '払いのける';

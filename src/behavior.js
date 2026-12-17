@@ -305,6 +305,7 @@ function hear(c, source, duration) {
   c.alertPoint = source.clone();
 }
 function act(c, mode, seconds = 0) {
+  if (c.mode === 'claw' && !c.place && !c.flight) c.p.y = 0;
   if (c.wrestle && mode !== 'spar') cancelPair(c);
   // Don't rewind a torso that's already upside down on a second click.
   if (mode === 'roll' && c.mode === mode && c.rollPlan && t - c.since < c.timer) return;
@@ -1781,6 +1782,7 @@ function update(dt) {
   stepSocial(dt);
   stepProps(dt);
   mendClaws();
+  mendShoji();
   stepPlush(dt);
   litterStep(dt);
   nuisanceStep(dt);

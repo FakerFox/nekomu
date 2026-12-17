@@ -69,6 +69,10 @@ function considerClaws(c) {
       c.needs.hunger > 0.8 || t < (c.nextClaw || 0)) return false;
   const livelyCat = c.habit === lively;
   if (rand() >= (livelyCat ? 0.28 : c.habit.linger ? 0.06 : 0.14)) return false;
+  if (roomFinish === 'tatami' && rand() < (livelyCat ? 0.57 : 0.34)) {
+    const trick = rand() < 0.4 ? 'punch' : rand() < 0.5 ? 'climb' : 'jump';
+    if (seekShoji(c, trick)) return true;
+  }
   const kind = rand() < (livelyCat ? 0.55 : 0.32)
     ? rand() < 0.5 ? 'sofa' : 'cushion'
     : rand() < 0.5 ? 'post' : rand() < 0.5 ? 'wall' : 'floor';
@@ -86,6 +90,7 @@ function faceClaws(c) {
   c.speed = 0;
   c.dir = c.heading;
   c.clawFirst = choosePaw(c, 0);
+  if (site.kind === 'shoji') return startShoji(c);
   c.clawBeat = -1;
   c.clawRip = site.fabric && !site.torn &&
     (site.mendAt !== null || rand() < (c.habit === lively ? 0.85 : c.habit.linger ? 0.28 : 0.55));
@@ -95,6 +100,7 @@ function faceClaws(c) {
 
 function clawTick(c, age) {
   const site = c.clawSite;
+  if (site.kind === 'shoji') return shojiTick(c, age);
   const beat = Math.floor((age - rakeStart) / rakeBeat);
   const pulling = c.clawRip && beat === ripBeat && age < tearAt;
   if (!pulling && beat >= 0 && beat < rakeCount(c) && beat !== c.clawBeat) {
@@ -118,6 +124,7 @@ function clawTick(c, age) {
 function clawFrame(c, age) {
   if (c.mode !== 'claw') return null;
   const site = c.clawSite;
+  if (site.kind === 'shoji') return shojiFrame(c, age);
   const floor = site.kind === 'floor', upright = !floor && !site.spot;
   const rakeEnd = rakeStart + rakeBeat * rakeCount(c);
   const beat = cl((age - rakeStart) / rakeBeat, 0, rakeCount(c));
@@ -130,6 +137,7 @@ function clawFrame(c, age) {
 }
 
 function clawBody(c, frame, rear, chest) {
+  if (frame.site.kind === 'shoji') return shojiBody(c, frame, rear, chest);
   const { floor, upright, weight, rock, startle } = frame;
   // Push from the planted hind feet. Bow over the boards, lean into
   // the pillow or rise up against a vertical surface.
@@ -146,6 +154,7 @@ function clawBody(c, frame, rear, chest) {
 }
 
 function clawLeg(c, frame, s, root, mid, ankle, toe, pawQ) {
+  if (frame.site.kind === 'shoji') return shojiPaw(c, frame, s, root, mid, ankle, toe, pawQ);
   const { site, floor, beat, weight, startle } = frame;
   const first = c.clawFirst === s;
   const cycle = max(0, beat - (first ? 0 : 1)) % 2;

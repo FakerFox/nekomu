@@ -849,6 +849,10 @@ function pose(c, dt) {
   if (claws) {
     hp.z -= (claws.floor ? 0.004 : 0.05) * claws.weight;
     hp.y += 0.024 * claws.weight + 0.012 * claws.startle;
+    if (claws.site.kind === 'shoji') {
+      hp.z = min(hp.z, localFoot(c, claws.site.center).z - 0.104);
+      headQ.slerp(rot(-0.42 + 0.51 * claws.startle, -0.1 * c.clawFirst), claws.weight);
+    }
   }
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
   if (mutual && mode === 'groom') groomContact(c, mutual, hp, headQ, groom);
@@ -978,6 +982,7 @@ function pose(c, dt) {
       hit = striking ? slap : front && s === c.batPaw ? bat : 0;
     let g = c.ground[l],
       foot = g.p.clone();
+    if (claws?.site.kind === 'shoji' && claws.age < 0) shojiStep(claws, front, s, foot);
     if (run) foot.lerp(run.p, sprint);
     foot.x +=
       s * (front ? -0.008 : 0.018) * sit +
@@ -1171,6 +1176,7 @@ function pose(c, dt) {
     }
     if (J) root.lerp(jumpLeg.root, jump);
     if (!front) {
+      if (claws?.site.kind === 'shoji') shojiHind(c, claws, s, toe, pawQ);
       root.x += 0.006 * s * scratching;
       root.z -= 0.003 * scratching;
       root.y += 0.019 * scratching;

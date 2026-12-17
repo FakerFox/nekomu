@@ -38,10 +38,9 @@ export function checkFinishes() {
       view(0);
       check(points.every((p, i) => p.equals(positions[i])), 'moved an occupant in ' + finish);
       check(floor.position.y === 0 && floor.material.map === floor.material.bumpMap, 'changed floor plane');
-      check(screens.visible === (finish === 'tatami') && roundBed.visible !== zabuton.visible &&
-        zabuton.visible === (finish === 'tatami'), 'wrong screen or bedding');
       const japanese = finish === 'tatami';
-      check(hingedDoor.visible !== japanese && glassRail.visible !== japanese &&
+      check(roundBed.visible !== zabuton.visible && zabuton.visible === japanese, 'wrong bedding');
+      check(hingedDoor.visible !== japanese && glassRail.visible &&
         !!roomTrim.get(size)?.sliding.visible === japanese, 'wrong hall door in ' + finish);
       check(catFlap.visible !== japanese && flapPaw.visible !== japanese && noren.visible === japanese,
         'wrong cat door in ' + finish);
@@ -49,7 +48,7 @@ export function checkFinishes() {
       check(bookcaseGroup.getObjectByName('herbs').visible === (finish === 'garden') &&
         workArea.g.getObjectByName('picnic').visible === (finish === 'garden') &&
         workArea.g.getObjectByName('laptop').visible === (finish !== 'garden'), 'wrong furniture');
-      check(hallEnd.every(o => o.visible), 'wall vanished under left beam in ' + finish);
+      check(hallEnd.every(o => o.visible !== japanese), 'hall wall behind the sliding doors in ' + finish);
       check(seed === random, 'decor consumed simulation randomness');
       marks.add(track.material.color.getHex());
       maps.add(floor.material.map);

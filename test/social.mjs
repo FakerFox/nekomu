@@ -475,8 +475,11 @@ export function checkEncounters() {
       'incomplete visit');
     tactics.add(visit.style);
     if (visit.style === 'burst') {
-      check(visit.taps.length >= 3 && visit.taps.length <= 5, 'unexpected flurry length');
-      check(visit.taps.every((tap, i) => !i || tap.at - visit.taps[i - 1].at < 0.28), 'long pause during flurry');
+      check([1, 3, 5].includes(visit.taps.length), 'unexpected flurry length');
+      for (let i = 1; i < visit.taps.length; i += 2) {
+        check(visit.taps[i].at - visit.taps[i - 1].at > 0.45, 'missing pause before double tap');
+        check(visit.taps[i + 1].at - visit.taps[i].at < 0.28, 'long pause inside double tap');
+      }
     }
     if (visit.style === 'tiptoe') {
       check(visit.taps.length === 1 && visitor.mode === 'flee', 'cautious visitor lingered');
@@ -490,6 +493,18 @@ export function checkEncounters() {
   check(['leave', 'flee', 'chase', 'grapple'].every(s => results.has(s)), 'missing outcomes ' + [...results]);
   check(tactics.size === 3, 'missing visit styles ' + [...tactics]);
   reset();
+  // Sample only at planning time. Replaying or scrubbing a visit must
+  // never choose a new stroke or consume the room's random stream.
+  const patterns = new Set();
+  for (let i = 0; i < 32; i++) {
+    const taps = Array.from({ length: 5 }, () => ({}));
+    planTeaseStrokes(visitor, taps, motionRandom(visitor), gestureEnergy(visitor));
+    const pattern = taps.map(tap => tap.sweep > 0.5 ? 'S' : 'D').join('');
+    check(!/SSS|DDD/.test(pattern), 'repeated the same stroke three times');
+    patterns.add(pattern);
+    t += 0.01;
+  }
+  check(patterns.size > 2, 'the same cat always used the same strokes');
   host.quietNap = true;
   const saved = seed;
   for (let i = 0; i < 32; i++) {

@@ -235,16 +235,19 @@ function strikingPaw(c, action, foot) {
     return;
   }
   if (c.mode === 'tease') {
+    const target = action.contact ? localFoot(c, action.contact) : V(s * 0.012, 0.082, 0.329);
     if (action.contact) {
-      const target = localFoot(c, action.contact);
       target.y = action.contact.y / c.size - 0.019;
       target.z -= 0.014;
-      foot.lerp(action.wary ? V(s * 0.088, 0.115, 0.188) : V(s * 0.072, 0.17, 0.235), lift);
-      foot.lerp(target, reach);
-      return;
     }
-    foot.lerp(V(s * 0.065, 0.141, 0.187), lift);
-    foot.lerp(V(s * 0.012, 0.082, 0.329), reach);
+    const guard = action.wary ? V(s * 0.088, 0.115, 0.188) : V(s * 0.065, 0.141, 0.187);
+    if (action.sweep != null) {
+      const side = action.sweep;
+      guard.set(s * mix(0.05, 0.18, side), mix(0.218, target.y + 0.028, side), min(0.273, target.z - 0.05));
+      if (action.rebound) guard.lerp(target, 0.32 * action.rebound);
+    }
+    foot.lerp(guard, lift);
+    foot.lerp(target, reach);
     return;
   }
   if (c.mode === 'spar') {

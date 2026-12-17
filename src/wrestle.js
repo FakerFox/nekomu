@@ -38,6 +38,10 @@ function planWarnings(pair, energy, edge, firstHit, draw) {
   });
 }
 
+function swatPreference(c, energy) {
+  return cl(0.46 + 0.32 * energy + 0.19 * sin((c.id + 1) * 3.71), 0.22, 0.86);
+}
+
 function planSpar(lead, other) {
   const draw = motionRandom(lead);
   const pair = [lead, other], energy = pair.map(gestureEnergy);
@@ -46,7 +50,7 @@ function planSpar(lead, other) {
   const intensity = lead.retaliating ? 1 : cl((energy[0] + energy[1]) / 2 - 0.16 * affinity);
   // Keep each cat's preferred stroke and paw recognizable across encounters.
   const style = pair.map((c, i) => ({
-    swat: cl(0.46 + 0.32 * energy[i] + 0.19 * sin((c.id + 1) * 3.71), 0.22, 0.86),
+    swat: swatPreference(c, energy[i]),
     secondHand: draw() < 0.24 + 0.38 * max(0, -c.sparPaw * c.pawBias) ? 1 : -1,
   }));
   const beats = [];

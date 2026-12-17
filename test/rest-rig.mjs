@@ -208,14 +208,32 @@ function checkMotionViewer() {
       for (let i = start; i < pivot; i++) {
         const [a, b] = clip[i];
         const target = pad(b, actors[1], restingPaw(actors[1]));
-        const near = [-1, 1].some(s => pad(a, actors[0], s).distanceTo(target) < 0.061);
+        const gap = min(...[-1, 1].map(s => pad(a, actors[0], s).distanceTo(target)));
+        check(gap > 0.035, kind + ' paws crossed during the reply');
+        const near = gap < 0.061;
         if (near && !touching) contacts.push(i);
         touching = near;
         check(range(b.p, clip[0][1].p) < 0.001, kind + ' moved the resting cat');
       }
       check(abs(ang(clip[pivot][0].yaw - clip[start][0].yaw)) > 0.5, kind + ' waited upright before escaping');
       if (kind === 'burst') {
-        check(contacts.length === 4 && contacts[3] - contacts[0] < 45, 'missing quick paw strikes ' + contacts);
+        const gaps = contacts.slice(1).map((frame, i) => frame - contacts[i]);
+        check(contacts.length === 5 && gaps[0] > gaps[2] && gaps[2] > 30 &&
+          gaps[1] < 16 && gaps[3] < 16, 'expected one probe, then two pairs ' + contacts);
+        const windup = (strike) => {
+          const [a] = clip[contacts[strike] - 5];
+          return [-1, 1].map(s => V(s * 0.044, 0.019, 0.127)
+            .applyMatrix4(M().fromArray(a.bones, (s > 0 ? 13 : 9) * 16)))
+            .sort((p, q) => q.y - p.y)[0];
+        };
+        const high = windup(0), side = windup(1);
+        check(high.y > side.y + 0.075 && abs(side.x) > abs(high.x) + 0.085,
+          'vertical and sideways strikes used the same windup');
+        for (const i of [0, 2]) {
+          const [a] = clip[Math.round((contacts[i] + contacts[i + 1]) / 2)];
+          check(a.phase === '反応をうかがう', 'no pause to watch the other cat');
+          for (const s of [-1, 1]) check(pad(a, actors[0], s).y < 0.045, 'held paw up during pause');
+        }
       } else {
         check(contacts.length === 1 && contacts[0] - start > 45, 'expected one long slow reach');
         const [a, b] = clip[contacts[0]];

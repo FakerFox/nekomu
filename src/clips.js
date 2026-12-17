@@ -36,7 +36,7 @@ const motionClips = {
   groom:   { seconds: 4.4, pair: true, elevation: 0.42 },
   snuggle: { seconds: 4, pair: true, elevation: 1.32, distance: 1.43 },
   tease:   { seconds: 2.7, pair: true, elevation: 0.88, distance: 1.66 },
-  burst:   { seconds: 3, pair: true, tactic: 'burst', elevation: 0.68, distance: 1.65 },
+  burst:   { seconds: 4.55, pair: true, tactic: 'burst', elevation: 0.68, distance: 1.65 },
   tiptoe:  { seconds: 3.2, pair: true, tactic: 'tiptoe', elevation: 0.64, distance: 1.68 },
   spat:    { seconds: 18, pair: true, elevation: 0.72, distance: 1.8 },
   pursue:  { seconds: 3, pair: true, elevation: 0.62, distance: 1.96 },
@@ -481,7 +481,7 @@ function clipPhase(kind, c) {
       if (c.mode !== 'tease') return '身をひるがえす';
       const taps = c.visitPlan.taps;
       if (kind === 'tiptoe') return age < 0.54 ? '腰を引いて構える' : age < taps[0].at + 0.08 ? '前足だけ伸ばす' : 'さっと手を引く';
-      return age > taps.at(-1).at + 0.03 ? '怒って叩き返す' : '立て続けに叩く';
+      return flurryPhase(c.visitPlan, age);
     }
     case 'spat':
       if (c.mode === 'flee') return '怒られて逃げる';

@@ -464,6 +464,10 @@ function pose(c, dt) {
   chest.z -= 0.03 * display;
   chest.z += -0.015 * (spar + drawBack) - 0.026 * toyWarn - (spar ? 0.016 : 0.03) * recoil + 0.043 * lunge - 0.013 * raise;
   chest.x += 0.009 * deflect - (0.024 * raise - 0.019 * spar * lunge) * (action?.paw || 0);
+  if (action?.sweep != null) {
+    chest.x += action.paw * action.sweep * (0.014 * raise - 0.023 * slap);
+    chest.y += (1 - action.sweep) * (0.013 * raise - 0.018 * slap);
+  }
   rear.z -= 0.006 * spar + 0.018 * toyWarn + 0.024 * recoil;
   if (action?.coil) {
     // Set the hips over the rear feet. Keep the free shoulder low and
@@ -1027,9 +1031,12 @@ function pose(c, dt) {
       (-0.2 * stretchFront + 0.06 * stretchArch) * +front -
       0.45 * slap * (hit > 0);
     if (ledge) pawPitch = ledge.roll;
-    if (striking) pawPitch = 0.81 * action.curl + (action.kind === 'poke' ? 0.35 : -0.13) * slap;
+    const swatArc = striking ? action.sweep : null;
+    if (swatArc != null) pawPitch = mix(0.82, 0.28, swatArc) * action.curl + mix(0.32, -0.1, swatArc) * slap;
+    else if (striking) pawPitch = 0.81 * action.curl + (action.kind === 'poke' ? 0.35 : -0.13) * slap;
     if (J) pawPitch = mix(pawPitch, jumpLeg.roll, jump);
-    const sweep = striking && action.kind === 'bat' ? -s * (0.62 * slap + 0.42 * action.follow) : 0;
+    const sweep = swatArc != null ? -s * swatArc * (0.24 * raise + 0.57 * slap)
+      : striking && action.kind === 'bat' ? -s * (0.62 * slap + 0.42 * action.follow) : 0;
     let pawQ = rot(
       pawPitch,
       curl * (front ? 2.13 : 0.58) + (g.yaw || 0) * (1 - sprint) * sideWeight + sweep,
@@ -1119,11 +1126,15 @@ function pose(c, dt) {
       ankle.lerp(ank, sprint);
       mid.lerp(bend, sprint);
     }
-    if (striking && (mode === 'spar' || action.contact)) {
+    if (striking && (mode === 'spar' || action.contact || swatArc != null)) {
       // The wrist trails the pad around the cheek and folds underneath on return.
       const wrist = toe.clone().add(V(s * 0.025 * slap, 0.018 * action.curl, -0.039));
+      if (swatArc != null) {
+        wrist.x += s * (swatArc - 0.7) * 0.025 * slap;
+        wrist.y += (1 - swatArc) * 0.023 * slap;
+      }
       ankle.lerp(wrist, raise);
-      mid.lerp(limbPoint(root, wrist, 0.102, 0.098, V(s * 0.42, -1, -0.65)), raise);
+      mid.lerp(limbPoint(root, wrist, 0.102, 0.098, V(s * (0.42 + 0.7 * (swatArc || 0)), -1, -0.65)), raise);
     } else if (striking && raise > 0) {
       ankle.lerp(toe.clone().add(V(0, 0.034 - 0.033 * slap, 0.012 - 0.052 * slap)), raise);
       mid.lerp(
@@ -1137,7 +1148,7 @@ function pose(c, dt) {
       1 -
       cl(
         sprint + curl + sit + aim + stretchBody + eat + duel + bat + curiousPose +
-          (striking && (action.kind === 'edge' || action.contact) ? raise : 0) + ((j && !j.step) || D || lt ? 1 : 0),
+          (striking && (action.kind === 'edge' || action.contact || swatArc != null) ? raise : 0) + ((j && !j.step) || D || lt ? 1 : 0),
       );
     root.lerp(walkRoot, procedural);
     if (front) {

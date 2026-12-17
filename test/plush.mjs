@@ -220,6 +220,10 @@ export function checkSnugHug() {
       const top = paw(side), bottom = paw(-side);
       check(side * (top.x - center.x) > 0.035 && top.y < center.y &&
         bottom.y > 0.018 && bottom.y < center.y && top.distanceTo(bottom) > 0.033, 'incomplete embrace');
+      for (const s of [-1, 1]) {
+        const pad = V(s * 0.047, 0.019, -0.118).applyMatrix4(c.m[s > 0 ? 21 : 17]);
+        check(pad.y > 0.018 && pad.y < 0.022, 'hind paw lifted during hug');
+      }
       poseAt(7.1);
       check(!c.hugFrame.bite && c.plush === p && p.root.scale.z === 1, 'mouth did not relax');
       check(paw(side).distanceTo(c.hugFrame.center) < 0.063, 'let go with the paw');

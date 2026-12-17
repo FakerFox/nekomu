@@ -66,6 +66,63 @@ export function checkToyContact() {
   }
 }
 
+export function checkSleepingFeet() {
+  seed = 57;
+  // A low hock can still leave the toes hanging. Measure the lowest
+  // skinned vertex of each paw separately at both rendering distances.
+  function probes(geometry, tolerance) {
+    const { position, skinIndex, skinWeight } = geometry.attributes;
+    return [17, 21].map((bone) => {
+      const ids = [];
+      for (let i = 0; i < position.count; i++) if (skinIndex.getX(i) === bone) ids.push(i);
+      const p = V(), q = V();
+      return (c) => {
+        let floor = Infinity;
+        for (const i of ids) {
+          p.fromBufferAttribute(position, i);
+          let y = 0;
+          for (let j = 0; j < 4; j++) {
+            const w = skinWeight.array[4 * i + j];
+            if (w) y += w * q.copy(p).applyMatrix4(c.m[skinIndex.array[4 * i + j]]).y;
+          }
+          floor = min(floor, y * c.size);
+        }
+        if (!(floor >= -0.001 && floor <= tolerance))
+          throw Error('sleeping paw ' + [c.name, bone, t - c.since, floor]);
+      };
+    });
+  }
+  const checks = [...probes(nearBody, 0.0015), ...probes(farBody, 0.0035)];
+  for (let id = 0; id < MAX_CATS; id++) {
+    cats.length = 0;
+    const c = addCat(false, id);
+    c.p.set(0, 0, 0);
+    c.dir = c.heading = c.root.rotation.y = 0;
+    function advance(seconds) {
+      for (let i = 0; i < seconds * 30; i++) {
+        t += 1 / 30;
+        pose(c, 1 / 30);
+      }
+    }
+    // Force a sleeping turn, then a long stretch across the floor.
+    c.habit = { ...c.habit, sprawl: 0, bellyUp: 1, restless: 0 };
+    act(c, 'nap', 30);
+    if (c.sleepPlan.poses?.[0].kind !== 'sleepBack') throw Error('missing turn for ' + c.name);
+    advance(1.4);
+    for (let i = 0; i < 15; i++) {
+      advance(0.4);
+      for (const check of checks) check(c);
+      const left = V(-0.047, 0.019, -0.118).applyMatrix4(c.m[17]);
+      const right = V(0.047, 0.019, -0.118).applyMatrix4(c.m[21]);
+      if (left.distanceTo(right) < 0.045) throw Error('overlapping hind paws for ' + c.name);
+    }
+    c.habit.bellyUp = 0;
+    act(c, 'nap', 30);
+    advance(3);
+    for (const check of checks) check(c);
+  }
+}
+
 export function checkSupport() {
   seed = 37;
   const [c, o] = cats;

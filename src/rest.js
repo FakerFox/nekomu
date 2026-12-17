@@ -198,9 +198,12 @@ function restFrame(c, age, dt, wake, rim) {
     !rolling && !sprawled && time > 1.3 ? min(previous, 4 * weight) : 0,
   ));
   if (down < 0.001) {
-    c.recline = c.rolling = 0;
+    c.recline = c.rolling = c.sleepFeet = 0;
     return null;
   }
+  // Keep the feet supported through a sleeping turn. Release them as the
+  // pelvis lifts, or blend out if a new activity starts on the same flank.
+  if (active) c.sleepFeet = cl((c.sleepFeet || 0) + (sprawled || hugging ? 1 : -1) * 3.6 * dt);
 
   // The head initiates the turn. The hips trail the ribcage and stay on
   // the flank for most of the motion, even when the belly faces upwards.
@@ -247,6 +250,7 @@ function restFrame(c, age, dt, wake, rim) {
     onRim: !!rim,
     kick: rim ? rim.kick * rim.weight : 0,
     asleep,
+    sleepFeet: rim ? 0 : sm(0, 1, c.sleepFeet) * sm(0.46, 0.94, down),
     hug,
     side,
     down,
@@ -360,6 +364,28 @@ function restEar(i, headMatrix, q) {
   q.premultiply(new T.Quaternion().setFromUnitVectors(tip.normalize(), target.normalize()));
 }
 
+// Place the outer edge of each hind paw on the floor before solving the
+// knee. The upper leg folds forward so its paw rests beside the lower one.
+function sleepingHindLeg(r, upper, hip, mid, ankle, toe, pawQ, inverse) {
+  const { side, reach, sleepFeet } = r;
+  const { femur, shank, metatarsus } = hindLengths;
+  const gather = r.hug ? 0.022 * r.hug.snug + 0.011 * r.hug.squeeze : 0;
+  const heel = V(
+    hip.x + side * (upper ? 0.137 : 0.148),
+    upper ? 0.054 : 0.015,
+    hip.z + (upper ? 0.022 - 0.037 * reach : -0.05 - 0.047 * reach) + gather,
+  );
+  const knee = limbPoint(hip, heel, femur, shank, V(side * 0.25, upper ? 0.55 : 0.12, 1));
+  const dy = 0.0195 - heel.y, dz = 0.055 - 0.014 * reach;
+  const dx = side * sqrt(metatarsus ** 2 - dy ** 2 - dz ** 2);
+  const pad = V(dx, dy, dz).add(heel);
+  const orientation = rot(0, atan2(dx, dz), side * PI / 2);
+  mid.lerp(knee.applyMatrix4(inverse), sleepFeet);
+  ankle.lerp(heel.applyMatrix4(inverse), sleepFeet);
+  toe.lerp(pad.applyMatrix4(inverse), sleepFeet);
+  pawQ.slerp(orientation.premultiply(rot(0, 0, -r.angle[0])), sleepFeet);
+}
+
 function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twitch) {
   const { down, side, back, hips, reach, tuck, twist } = r;
   const upper = s === side;
@@ -384,7 +410,6 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twit
     joint.y = max(clearance, joint.y);
     joint.applyMatrix4(inverse);
   };
-  root.applyMatrix4(inverse);
   if (front) {
     // Stretch along the floor past the cheek. The lower paw follows partway.
     const extension = mix((r.asleep ? 0.5 : 0.64) * sm(0.18, 0.97, reach), reach, top);
@@ -436,13 +461,11 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twit
     // Leave one hock low and let the other knee open. The hind feet never
     // kick in phase with the forepaws or mirror each other about the spine.
     const open = mix(0.58, 1, top) * hips;
-    const extension = mix((r.asleep ? 0.68 : 0.14) * reach + 0.54 * twist, 0.88 * reach + 0.92 * r.kick, top);
-    const gather = r.hug ? 0.035 * r.hug.snug + 0.014 * r.hug.squeeze : 0;
+    const extension = mix(0.14 * reach + 0.54 * twist, 0.88 * reach + 0.92 * r.kick, top);
     const knee = 0.059 + 0.014 * open + 0.018 * extension;
     const hock = mix(0.152 - 0.035 * open, 0.124 - 0.016 * open, top);
-    const heelZ = mix(-0.014 + 0.047 * open, 0.007 + 0.042 * open, top) + gather;
-    const lower = 0.046 + 0.047 * open + (r.asleep ? (0.059 + 0.015 * r.plump) * back : 0);
-    const out = mix(lower, -0.016 + 0.081 * open, top);
+    const heelZ = mix(-0.014 + 0.047 * open, 0.007 + 0.042 * open, top);
+    const out = mix(0.046 + 0.047 * open, -0.016 + 0.081 * open, top);
     settle(mid, V(s * 0.069, 0.047, -0.066), 0.056 + 0.026 * open, knee, 0.066 - 0.038 * extension, 0.024);
     settle(
       ankle,
@@ -461,7 +484,9 @@ function restLeg(r, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twit
       0.02 + 0.003 * across,
     );
     pawQ.slerp(rot(0.05 + 0.55 * open + 0.49 * extension, -s * (0.06 + 0.22 * open)), crouch);
+    if (r.sleepFeet) sleepingHindLeg(r, upper, root, mid, ankle, toe, pawQ, inverse);
   }
+  root.applyMatrix4(inverse);
   segment(m[b], ref[0], ref[1], root, mid);
   segment(m[b + 1], ref[1], ref[2], mid, ankle);
   segment(m[b + 2], ref[2], ref[3], ankle, toe);

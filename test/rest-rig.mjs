@@ -11,7 +11,7 @@ import { checkPlush, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyD
 import { checkSleep, checkFurnitureRest, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
 import { checkClaws } from './claws.mjs';
-import { checkToyContact, checkLapping, checkSupport, checkTugFit } from './contact.mjs';
+import { checkToyContact, checkLapping, checkSleepingFeet, checkSupport, checkTugFit } from './contact.mjs';
 
 // Exercise the real geometry in a separate browser page without exposing the
 // private rig, clock or these test functions in the downloadable simulator.
@@ -26,6 +26,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkSleep);
   await runScenario(browser, checkFurnitureRest);
   await runScenario(browser, checkSleepingPoses);
+  await runScenario(browser, checkSleepingFeet);
   await runScenario(browser, checkActivity);
   await runScenario(browser, checkRoom);
   await runScenario(browser, checkClaws);

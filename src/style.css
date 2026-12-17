@@ -993,6 +993,10 @@ aside {
 #reviewTop select:hover { background: #ebc199 }
 #reviewTop select:focus-visible { outline: 2px solid #ad5123 }
 #reviewPartner, #reviewTarget, #reviewFight { margin-right: 6px }
+#reviewTop #pairModes #reviewFight {
+  width: 9.8em;
+  padding: 0 0 0 0.48em;
+}
 #reviewTop button,
 #reviewBar button {
   font-size: 13px;

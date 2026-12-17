@@ -201,6 +201,8 @@ function checkMotionViewer() {
   for (const [scene, label] of [
     ['swoop', '怒って叩き返す'], ['spring', '下から飛びつく'], ['sofa', '先に逃げる'],
     ['fall', '二匹で転落'], ['snatch', 'ぬいぐるみを持ち逃げ'],
+    ['snatchFront', 'ぬいぐるみを持ち逃げ'], ['snatchSide', 'ぬいぐるみを持ち逃げ'],
+    ['snatchDodge', '身をかわす'], ['snatchCounter', '猫パンチで反撃'],
   ]) {
     $('reviewFight').value = scene;
     beginReview('spar');
@@ -209,7 +211,11 @@ function checkMotionViewer() {
     check(!review.impacts.length && frames.every(row => row.every(f => f.bones.every(Number.isFinite))),
       'invalid recording ' + scene);
     if (scene === 'fall') check(frames.filter(row => row.every(f => f.air)).length > 30, 'no shared fall');
-    if (scene === 'snatch') check(!actors[1].plush && actors[0].plush?.root === review.stage.remove, 'wrong prize');
+    if (scene.startsWith('snatch')) {
+      const winner = review.clip.outcome === 'take' ? 0 : 1;
+      check(!actors[1 - winner].plush && actors[winner].plush?.root === review.stage.remove, 'wrong prize in ' + scene);
+      check(frames.some(([f]) => f.phase === 'くわえて引き抜く') === (winner === 0), 'wrong grip in ' + scene);
+    }
   }
   $('reviewFight').value = 'spar';
   $('reviewCat').value = 0;

@@ -387,6 +387,12 @@ function showReview(dt) {
     if (r.kind === 'rub') center.set(0, 0.21, 0);
     if (r.clip.focus) center.copy(r.clip.focus);
     let distance = r.clip.distance ?? (r.clip.pair ? 1.48 : 1.23);
+    if (r.clip.snatch) {
+      // Keep the end of the toy visible between the two muzzles.
+      const close = restPulse(idx / r.hz, 0.64, 1.68, 1.95, 2.88);
+      center.lerp(pair[0].props[0][0], 0.38 * close);
+      distance -= 0.57 * close;
+    }
     if (r.clip.prank === 'swoop') {
       // Follow the landing down to paw height for the answering volley.
       const close = sm(1.12, 2.64, idx / r.hz);

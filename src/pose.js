@@ -278,8 +278,8 @@ function pose(c, dt) {
   const tailShow = fade('tailShow', +(mode === 'tail'), 5);
   const bite = mode === 'plushPick' && c.plush.biteAt !== null ? t - c.plush.biteAt : -1;
   const pickup = restPulse(bite, 0, 0.45, 0.79, 1.28);
-  const tug = fade('tug', +(mode === 'tug'), 11);
-  const contest = mode === 'tug' ? tugFrame(c, age) : null;
+  const tug = fade('tug', +(mode === 'tug' && !c.snatch), 11);
+  const contest = mode === 'tug' && !c.snatch ? tugFrame(c, age) : null;
   const release = mode === 'plushRecoil' ? sm(0.14, 0, age) : 0;
   const pull = contest ? tug * contest.pull : 1.32 * release;
   const swing = fade('tugSwing', contest?.swing || 0, 17 + 26 * (contest?.drive || 0));
@@ -447,6 +447,21 @@ function pose(c, dt) {
   );
   rear.y += walkLoad * (0.0046 * pelvisBeat - 0.0039 * frontBeat);
   chest.y += 0.004 * walkLoad;
+  if (c.snatching) {
+    const until = c.snatch.since + c.snatch.hit - t;
+    const creep = c.snatch.style === 'rear' ? sm(0, 0.42, t - c.snatch.since) * sm(0.06, 0.32, until) : 0;
+    rear.y -= 0.021 * creep;
+    chest.y -= 0.038 * creep + 0.034 * restPulse(-until, -0.32, -0.19, -0.12, 0.03);
+    if (c.snatch.outcome === 'counter') {
+      const recoil = restPulse(-until, 0.01, 0.11, 0.16, 0.34);
+      chest.z -= 0.041 * recoil;
+      chest.y += 0.043 * recoil;
+    }
+  } else if (c.snatch?.outcome === 'counter') {
+    const guard = restPulse(t - c.snatch.since - c.snatch.hit, -0.23, -0.07, 0.089, 0.24);
+    chest.x -= 0.015 * c.snatch.side * guard;
+    chest.y += 0.038 * guard;
+  }
   rear.x -= 0.006 * brace;
   chest.x += 0.009 * brace;
   let tilt = 0;
@@ -734,7 +749,7 @@ function pose(c, dt) {
   if (pw) goalPitch = mix(goalPitch, pw.pitch, pw.weight);
   if (gx.pitchWeight > 0.001) goalPitch = mix(goalPitch, gx.pitch, gx.pitchWeight);
   if (lt) goalPitch = mix(goalPitch, lt.headPitch, lt.headWeight);
-  if (claws) goalPitch = (claws.upright ? mix(-0.29, 0.08, claws.weight) : 0.47) - 0.39 * claws.startle;
+  if (claws && !claws.site.pass) goalPitch = (claws.upright ? mix(-0.29, 0.08, claws.weight) : 0.47) - 0.39 * claws.startle;
   goalPitch += gx.pitchOffset;
   if (mode === 'plushSearch') goalPitch = 0.32 + 0.07 * sin(age * 6);
   else if (mode === 'plushPick') {
@@ -911,10 +926,7 @@ function pose(c, dt) {
   if (claws) {
     hp.z -= (claws.floor ? 0.004 : 0.05) * claws.weight;
     hp.y += 0.024 * claws.weight + 0.012 * claws.startle;
-    if (claws.site.kind === 'shoji') {
-      hp.z = min(hp.z, localFoot(c, claws.site.center).z - 0.104);
-      headQ.slerp(rot(-0.42 + 0.51 * claws.startle, -0.1 * c.clawFirst), claws.weight);
-    }
+    if (claws.site.kind === 'shoji') shojiHead(c, claws, hp, headQ);
   }
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
   if (reply?.part === 'face') {
@@ -925,6 +937,14 @@ function pose(c, dt) {
   }
   if (mutual && mode === 'groom') groomContact(c, mutual, hp, headQ, groom);
   lowerToDrink(c, hp, headQ, lap, age, dt);
+  if (c.snatch) snatchHead(c, hp, headQ);
+  if (c.lostPlush && t - c.lostPlush.at < 0.64 && !c.snatch && !c.flight) {
+    const delay = t - c.lostPlush.at;
+    const jerk = restPulse(delay, 0, 0.078, 0.11, 0.34);
+    hp.y += 0.032 * jerk;
+    hp.z -= 0.031 * jerk;
+    headQ.slerp(rot(-0.14, c.lostPlush.side * 0.68), restPulse(delay, 0.041, 0.17, 0.29, 0.64));
+  }
   c.head.copy(hp);
   m[39].compose(hp, headQ, skullScale);
   poseJaw(m, hiss);
@@ -988,7 +1008,8 @@ function pose(c, dt) {
     const quiet = 1 - max(rigid, fear, curl, spar, rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
     const flick = s === (rest?.side ?? 1) ? s * 0.42 * twitch : 0;
     const focus = guard ? -0.31 * wake : (rest?.focus[i] || 0) + flick - s * 0.37 * jerk;
-    const flat = max(duel, 0.44 * tug, 0.95 * fear * (1 - (rest?.body || 0)), flinch, reply?.angry ? wake * 0.84 : 0);
+    const flat = max(duel, 0.44 * tug, 0.95 * fear * (1 - (rest?.body || 0)), flinch,
+      reply?.angry ? wake * 0.84 : 0, claws?.face ? claws.peek * 0.9 : 0);
     const earQ = rot(
       -flat * 0.77 + 0.59 * earLift - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
       -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * flat - 0.66 * earLift) + focus + gx.earY[i],
@@ -1050,7 +1071,6 @@ function pose(c, dt) {
       hit = striking ? slap : front && s === c.batPaw ? bat : 0;
     let g = c.ground[l],
       foot = g.p.clone();
-    if (claws?.site.kind === 'shoji' && claws.age < 0) shojiStep(claws, front, s, foot);
     if (run) foot.lerp(run.p, sprint);
     foot.x +=
       s * (front ? -0.008 : 0.018) * sit +
@@ -1268,6 +1288,7 @@ function pose(c, dt) {
     mid.lerp(spiral(front ? 0.047 : -0.04, s * 0.053, 0.079 - 0.026 * settle), curl);
     if (guard && front && s === 1) bedPaw(c, guard, mid, ankle, toe, pawQ);
     if (front && c.prank) prankSwipe(c, s, root, mid, ankle, toe, pawQ);
+    if (front && c.snatch) guardPlush(c, s, root, mid, ankle, toe, pawQ);
     if (twitch && front && s === 1 && !rest) {
       toe.y += 0.015 * twitch;
       ankle.y += 0.009 * twitch;

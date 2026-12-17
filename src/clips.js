@@ -345,15 +345,19 @@ function stageClip(stage, kind, clip, a, b, place) {
       stage.before = () => { if (a.flock) approachForNap(a, b, a.flock); };
       break;
     }
-    case 'tease':
-      place(b, 0.19, 0, 0);
+    case 'tease': {
+      // Mirror the approach for cats resting on the other flank.
+      const paw = restingPaw(b);
+      place(b, -paw * 0.19, 0, 0);
       act(b, 'roll', 12);
+      b.quietNap = true;
       b.rollPlan = [];
       b.since = -2;
       pose(b, 1);
-      place(a, -0.47, 0.115, side);
+      place(a, paw * 0.47, 0.12 * b.size, -paw * side);
       visitRestingCat(a, b);
       break;
+    }
     case 'pursue':
       place(a, -1.72, 0, side);
       place(b, -0.83, 0, side);
@@ -433,7 +437,7 @@ function clipPhase(kind, c) {
     case 'pet': return c.handPress > 0.3 ? '手にすり寄る' : '手を見上げる';
     case 'carry': return c.mode === 'carry' ? 'くわえて歩く' : c.plush.biteAt == null ? '顔を近づける' : 'くわえ上げる';
     case 'hug': return age < 1.15 ? '横になる' : age < 1.62 ? '抱き寄せる' : '抱えて眠る';
-    case 'tug': return age < 0.34 ? '両端をくわえる' : '引っ張り合う';
+    case 'tug': return age < tugGripTime ? '両端をくわえる' : '引っ張り合う';
     case 'groom': return age < 0.55 ? '顔を寄せる' : '毛づくろいする';
     case 'snuggle': return c.mode !== 'nap' ? 'そばへ歩く' : age < 1.05 ? '背中を寄せる' : '寄り添って眠る';
     case 'tease': return c.mode === 'meet' ? '寝ている猫に寄る' : c.mode !== 'tease' ? '離れる' : age < 0.75 ? '前足を伸ばす' : '払いのける';

@@ -129,6 +129,29 @@ function checkMotionViewer() {
     }
     check(t === clock && seed === random && cats === live && areas === walkAreas && handCat === hand, kind + ' changed room');
   }
+  // Check both resting sides. The navigation point alone misses a sliding skeleton.
+  $('reviewCat').value = 0;
+  for (const id of [1, 2]) {
+    $('reviewPartner').value = id;
+    beginReview('tease');
+    const frames = review.frames;
+    const swat = frames.findIndex(([a]) => a.phase === '払いのける');
+    check(swat > 0 && frames.at(-1)[0].phase === '離れる', 'incomplete paw visit');
+    let start;
+    for (const [a, b] of frames) {
+      const hip = V(0, 0.221, -0.129).applyMatrix4(M().fromArray(b.bones))
+        .multiplyScalar(actors[1].size).applyAxisAngle(V(0, 1, 0), b.yaw).add(b.p);
+      start ??= hip;
+      check(range(hip, start) < 0.002, 'resting hip slid during paw visit');
+      check((a.p.x - b.p.x) * restingPaw(actors[1]) > 0, 'visitor crossed resting cat');
+    }
+    seekReview(0);
+    showReview(0);
+    const eye = camera.position.clone();
+    seekReview(swat);
+    showReview(0);
+    check(camera.position.distanceTo(eye) < 0.001, 'camera followed visitor during swat');
+  }
   endReview();
   check(state() === before, 'replay changed household, cats or props');
 }

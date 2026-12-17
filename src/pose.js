@@ -243,10 +243,7 @@ function pose(c, dt) {
   const bite = mode === 'plushPick' && c.plush.biteAt !== null ? t - c.plush.biteAt : -1;
   const pickup = restPulse(bite, 0, 0.45, 0.79, 1.28);
   const tug = fade('tug', +(mode === 'tug'), 11);
-  const strain = mode === 'tug' ? sm(2.8, 3.4, age) : 0;
-  const pull = mode === 'tug'
-    ? tug * ((c.lead ? 1 : -1) * sin(age * 7 + sin(age * 4)) * (1 - strain) + strain)
-    : 0;
+  const pull = mode === 'tug' ? tug * tugPull(c, age) : 0;
   const recoilPlush = mode === 'plushRecoil' ? restPulse(age, 0, 0.1, 0.16, 0.51) : 0;
   const plushBend = mode === 'plushDrop' ? 0.49 * restPulse(age, 0.11, 0.5, 0.92, 1.37) : pickup * 0.9;
   let pet = fade('happy', +(mode === 'groomed'), 6),

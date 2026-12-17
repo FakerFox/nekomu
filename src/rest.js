@@ -189,6 +189,8 @@ function restFrame(c, age, dt, wake, rim) {
   // Unwind to the flank on interruptions. A repeated command can start from there.
   const turning = (rolling || sprawled) && c.partner?.mode !== 'tease';
   const weight = (c.rolling = cl((c.rolling || 0) + (turning ? 1 : -1) * 2.4 * dt));
+  // Pausing a turn to swat must not slide the supporting flank across the floor.
+  const offset = (c.rollOffset = cl((c.rollOffset || 0) + (rolling ? 1 : -1) * 2.4 * dt));
   if (rolling || sprawled) c.rollAge = age;
   const time = c.rollAge ?? 0;
   const previous = c.recline || 0;
@@ -198,7 +200,7 @@ function restFrame(c, age, dt, wake, rim) {
     !rolling && !sprawled && time > 1.3 ? min(previous, 4 * weight) : 0,
   ));
   if (down < 0.001) {
-    c.recline = c.rolling = c.sleepFeet = 0;
+    c.recline = c.rolling = c.rollOffset = c.sleepFeet = 0;
     return null;
   }
   // Keep the feet supported through a sleeping turn. Release them as the
@@ -258,7 +260,7 @@ function restFrame(c, age, dt, wake, rim) {
     flank,
     cross,
     bendSide: cross ? side * (1 - 2 * cross.chest) : side,
-    rolling: rolling || (!active && !asleep && !rim) ? weight : 0,
+    rollOffset: offset,
     back,
     hips,
     neck,
@@ -288,7 +290,7 @@ function reclineSpine(r, i, p) {
   const bow = [0.013, -0.017, 0.012][i] * (1 + 0.65 * back - 0.59 * reach);
   // Give the spine space to travel over the floor without moving the
   // navigation anchor. Reverse the curve as weight shifts to the far side.
-  const move = -roll * 0.048 + 0.078 * r.rolling * flank;
+  const move = -roll * 0.048 + 0.078 * r.rollOffset * flank;
   p.x = mix(p.x, side * move + r.bendSide * bow * flank, sink);
   p.y = mix(p.y, floor + breath + (i === 2 ? 0.009 * r.lift : 0), sink);
   p.z += (i - 1) * flank * (-0.006 - 0.012 * back + 0.006 * reach) - 0.022 * sm(0, 0.54, down) * (1 - flank);

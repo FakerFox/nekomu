@@ -367,8 +367,10 @@ function showReview(dt) {
     center,
     dist;
   if (r.clip) {
-    center = pair[0].p.clone();
-    if (r.clip.pair) center.lerp(pair[1].p, 0.5);
+    // Keep the floor still as the visitor steps up to the resting cat and retreats.
+    const focus = r.kind === 'tease' ? r.frames[0] : pair;
+    center = focus[0].p.clone();
+    if (r.clip.pair) center.lerp(focus[1].p, 0.5);
     if (r.kind === 'box') center.set(0, 0, 0);
     if (r.kind === 'ball' || r.kind === 'mouse') center.lerp(pair[0].props[0][0], 0.42);
     center.y += r.clip.pair || ['loaf', 'nap', 'listen', 'roll', 'hug', 'box'].includes(r.kind) ? 0.176 : 0.25;

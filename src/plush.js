@@ -400,6 +400,16 @@ function plushTick(c, age) {
   }
 }
 
+const tugGripTime = 0.2;
+function tugPull(c, age) {
+  // Take up the slack together, then trade quick pulls with a brief hold
+  // at each end. Both cats lean back together for the final tear.
+  const elapsed = max(0, age - tugGripTime);
+  const beat = sin(7.6 * elapsed + 0.52 * sin(4.5 * elapsed));
+  const yank = (c.lead ? 1 : -1) * 1.65 * (2 * sm(-0.94, 0.94, beat) - 1);
+  return mix(0.52 * sm(0, tugGripTime, age) + yank, 1, sm(2.8, 3.4, age));
+}
+
 // Sample after both head matrices have been posed for this frame. The
 // bite is at the lip line, a little above the centre of the soft toy.
 function plushGrip(c) {
@@ -442,7 +452,7 @@ function posePlush(pieces = plushPool) {
       if (p.foldedEar) p.foldedEar.rotation.x = hug * (0.6 + 0.28 * h.squeeze);
     } else if (c.mode === 'tug') {
       const b = plushGrip(c.partner);
-      const grip = sm(0, 0.34, age);
+      const grip = sm(0, tugGripTime, age);
       // Fit the cloth between the bites, stretching only along the seam's normal.
       const across = rot(0, yaw(a, b) - PI / 2, atan2(b.y - a.y, range(a, b)));
       root.position.copy(a).lerp(b, 0.5 * grip);

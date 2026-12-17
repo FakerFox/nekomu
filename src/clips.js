@@ -16,9 +16,9 @@ const motionClips = {
   flehmen: { seconds: 4.2, angle: 0.48, elevation: 0.17, distance: 1.19 },
   eat:     { seconds: 3.7, angle: 0.88 },
   drink:   { seconds: 4.2, angle: 1.23, elevation: 0.14 },
-  box:     { seconds: 6.3, angle: -0.47, elevation: 0.76, distance: 1.96 },
+  box:     { seconds: 3.95 + BOX_OUT, angle: -0.47, elevation: 0.48, distance: 1.63 },
   claw:    { seconds: 4.9, angle: -0.18, distance: 1.44 },
-  litter:  { seconds: LITTER_TOTAL, angle: 2.28, elevation: 0.62, distance: 1.52 },
+  litter:  { seconds: LITTER_TOTAL, angle: 2.1, elevation: 0.45, distance: 1.66 },
   rub:     { seconds: 6, angle: 0.09, elevation: 1.03, distance: 1.83 },
   rain:    { seconds: 5.55, angle: 1.83, elevation: 0.16, distance: 1.49 },
   bird:    { seconds: 7, angle: 1.12, elevation: 0.23, distance: 3.31 },
@@ -28,6 +28,7 @@ const motionClips = {
   punch:   { seconds: 6.4, angle: 0.25 },
   knock:   { seconds: 2.18, elevation: 0.45, distance: 1.51 },
   bump:    { seconds: 2.18, elevation: 0.45, distance: 1.51 },
+  shoji:   { hz: 120, angle: 0.74, elevation: 0.19 },
   flick:   { seconds: 6, angle: -0.62, distance: 1.48 },
   wand:    { seconds: 6.55, angle: -0.72, distance: 1.46 },
   pet:     { seconds: 7.15, angle: 0.58, distance: 1.31 },
@@ -70,6 +71,61 @@ function applyProps(objects, frame) {
     o.scale.copy(scale);
     if (opacity != null) o.material.opacity = opacity;
   });
+}
+
+function shojiClip(action) {
+  const views = {
+    climb: { seconds: 3.04, distance: 1.86, focus: V(-0.15, 0.39, 0.11) },
+    jump:  { seconds: 2.68, distance: 2.68, focus: V(-0.15, 0.61, 0.11) },
+    face:  { distance: 1.48, focus: V(-0.15, 0.295, 0.11), angle: 0.44, elevation: 0.24 },
+    punch: { distance: 2.08, focus: V(-0.15, 0.28, 0.19), angle: 0.99, elevation: 0.31 },
+  };
+  return { ...motionClips.shoji, ...views[action], action };
+}
+
+// The household may have no shoji, or a partially mended one. Build the
+// same joinery on a separate stage, sharing neither the sheets nor masks.
+let clipHall;
+function stageShoji(stage, clip, cat, place) {
+  if (!clipHall) {
+    const root = group(), panels = [];
+    const doors = hallShoji(root, roomSizes.wide, panels);
+    doors.rotation.y = PI / 2;
+    doors.position.set(-0.37, 0, panels[1].sheet.parent.position.x);
+    const mats = floor.clone(false);
+    mats.material = floor.material.clone();
+    fitFloor(mats, roomSizes.standard, 'tatami');
+    mats.position.x = roomSizes.standard.width / 2 - 0.37;
+    mats.visible = true;
+    root.add(mats);
+    clipHall = { root, panel: panels[1] };
+  }
+  const { root, panel } = clipHall;
+  jumpFloor.visible = false;
+  root.visible = true;
+  stage.roots = [root];
+  stage.shojiPanel = panel;
+  const cell = shojiCell(panel, clip.action === 'punch' ? 0 : 1, 0);
+  place(cat, cell.x + 0.32 * min(1, cat.size), cell.z, -PI / 2);
+  seekShoji(cat, clip.action);
+  const { stand, pass } = cat.clawSite;
+  if (pass) {
+    cat.p.copy(stand);
+    cat.dir = cat.lastDir = cat.root.rotation.y = pass.direction > 0 ? 0 : PI;
+  }
+  faceClaws(cat);
+  if (pass || clip.action === 'face') clip.seconds = cat.timer + 0.65;
+  // Only record the tear times. Restore the paper and the scattered
+  // pieces analytically, including when seeking back before first contact.
+  stage.show = frame => {
+    let redraw = false;
+    for (const hole of panel.holes) {
+      const age = (frame + 1 - Math.round(hole.at * clip.hz)) / clip.hz;
+      if (showShojiTear(panel, hole, age)) redraw = true;
+    }
+    if (redraw) drawShoji(panel);
+  };
+  stage.dispose = () => clearShojiTears(panel);
 }
 
 function fightClip(prank) {
@@ -248,6 +304,9 @@ function stageClip(stage, kind, clip, a, b, place) {
       };
       break;
     }
+    case 'shoji':
+      stageShoji(stage, clip, a, place);
+      break;
     case 'claw': {
       const post = scratchingPost.clone(false);
       scene.add(post);
@@ -539,7 +598,8 @@ function clipPhase(kind, c) {
       if (c.flight) return jumpPhase(c);
       return c.mode === 'highNap' ? '上で丸くなる' : !c.place ? '姿勢を戻す' : '次の段を見る';
     case 'bed': return c.flight ? '縁をまたぐ' : 'ひと休み';
-    case 'litter': return t < 1.7 ? '向きを変える' : t < 3.4 ? '砂を掘る' : t < 7.4 ? '腰を落とす' : t < 9.3 ? '砂をかける' : '外へ出る';
+    case 'litter': return t < LITTER_IN ? '縁をまたぐ' : t < LITTER_READY ? '向きを変える'
+      : t < LITTER_READY + 1.7 ? '砂を掘る' : t < LITTER_READY + 5.7 ? '腰を落とす' : t < LITTER_EXIT ? '砂をかける' : '外へ出る';
     case 'rub': return c.mode === 'call' ? '駆け寄る' : c.mode === 'rub' ? '体をすり寄せる' : '顔を上げる';
     case 'rain': return dropReach(c) > 0.5 ? '雨粒に触る' : '雨粒を目で追う';
     case 'bird': return t < 1.75 ? '小鳥に気づく' : t < 5.1 ? '小鳥を見つめる' : '飛び立つ鳥を追う';
@@ -560,7 +620,24 @@ function clipPhase(kind, c) {
     case 'flehmen': return c.mode === 'sniff' ? '匂いをかぐ' : '口を半開きにする';
     case 'eat': return age < 0.46 ? '顔を下ろす' : 'おやつを食べる';
     case 'drink': return age < 0.6 ? '水面に近づく' : '舌ですくう';
-    case 'box': return c.mode === 'boxin' ? '縁を越える' : c.mode === 'boxsleep' ? '箱で丸くなる' : age < 0.62 ? '向きを変える' : '箱から出る';
+    case 'box': return c.mode === 'boxin' ? '縁を越える' : c.mode === 'boxsleep' ? '箱で丸くなる'
+      : age < BOX_WAKE ? '起き上がる' : age < BOX_EXIT ? '向きを変える' : '箱から出る';
+    case 'shoji': {
+      if (!atShoji(c)) return '破れた跡を見る';
+      const { action, pass, hit, land, peek } = c.clawSite;
+      if (age < hit) {
+        if (action === 'jump') return age < 0.51 ? '腰を沈める' : '高く跳びつく';
+        if (action === 'climb') return age < 0.58 ? '前足を掛ける' : 'よじ登る';
+        if (action === 'face') return '顔を近づける';
+        if (pass.index && age < hit - 0.16) return '隣のマスへ歩く';
+        return '前足を伸ばす';
+      }
+      if (age < hit + 0.18) return '障子が破れる';
+      if (action === 'face') return age < hit + peek ? '向こうをのぞく' : '顔を引き抜く';
+      if (action === 'punch') return '前足を引く';
+      if (age < land) return action === 'climb' ? 'ずり落ちる' : '飛び降りる';
+      return age < land + 0.33 ? '着地する' : '破れた跡を見る';
+    }
     case 'claw': return age < rakeStart ? '立ち上がる' : age < rakeStart + rakeCount(c) * rakeBeat ? '交互に研ぐ' : '前足を下ろす';
     case 'ball':
     case 'mouse': return c.flight ? jumpPhase(c) : c.mode === 'stalk' ? '狙いを定める' : c.mode === 'bat' ? '前足で弾く' : '見送る';

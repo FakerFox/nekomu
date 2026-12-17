@@ -1,6 +1,6 @@
 // A pair of 21 mm grooves separated by 17 mm gives 33 mm leaves 5 mm
 // clearance. Measure from the room side with the lattice facing the cat.
-function buildShoji(run, span, count, size) {
+function buildShoji(run, span, count, size, panels) {
   const sill = 0.024, head = 2.06, back = 0.025;
   const pitch = 0.038, thickness = 0.033, stile = 0.03;
   const rails = [], pull = mat(0x583522);
@@ -62,7 +62,7 @@ function buildShoji(run, span, count, size) {
     mesh(leaf, mergeGeometries(frame), screenRail);
     const sheet = mesh(leaf, new T.PlaneGeometry(clearWidth, height), hallPaper.clone(),
       0, (bottom + top) / 2, -0.012);
-    shojiPanels.push({ sheet, width: clearWidth, height, size, front, pullSide, holes: [], mendAt: null });
+    panels.push({ sheet, width: clearWidth, height, size, front, pullSide, holes: [], mendAt: null });
   }
 }
 
@@ -83,6 +83,7 @@ function drawShoji(panel) {
   g.fillRect(-width / 2, -height / 2, width, height);
   g.fillStyle = '#000';
   for (const { cuts, rim } of holes) {
+    if (!rim.visible) continue;
     g.save();
     g.translate(rim.position.x, rim.position.y);
     g.rotate(rim.rotation.z);
@@ -219,17 +220,14 @@ function ripShoji(c) {
 }
 
 const paperChip = new T.TetrahedronGeometry(0.018).scale(1, 0.68, 0.1);
-function flutterPaper(panel, hole) {
-  const age = t - hole.at;
+function flutterPaper(panel, hole, age) {
   if (hole.flap) {
     const settle = sm(0.032, 0.36, age);
     hole.flap.rotation.x = -2.34 * (1 - settle) - 0.35 * sin(age * 18) * settle * sm(1.42, 0.3, age);
   }
-  if (age >= 1.52) {
-    panel.sheet.remove(hole.scraps);
-    hole.scraps = null;
-    return;
-  }
+  if (!hole.scraps) return;
+  hole.scraps.visible = age >= 0 && age < 1.52;
+  if (!hole.scraps.visible) return;
   const floor = -panel.sheet.position.y - hole.rim.position.y + 0.018;
   hole.scraps.children.forEach((bit, i) => {
     const u = age * (1 + 0.06 * i), turn = i * 2.4;
@@ -238,6 +236,26 @@ function flutterPaper(panel, hole) {
     bit.rotation.set(bit.position.y === floor ? PI / 2 : 11 * u, 0.7 * sin(12 * u), turn + 6 * u);
     bit.scale.setScalar((0.88 + 0.3 * sin(turn)) * sm(1.5, 1.12, age));
   });
+}
+// Keep time relative to the strike so playback can move in either direction.
+function showShojiTear(panel, hole, age, close = 0) {
+  flutterPaper(panel, hole, age);
+  hole.rim.visible = age >= 0;
+  const open = age < 0 ? 0 : sm(-0.045, hole.kind === 'face' ? 0.068 : 0.16, age);
+  if (open === hole.open && !close) return false;
+  hole.open = open;
+  hole.rim.scale.set(open * (1 - close), sqrt(open) * (1 - close * close), open * (1 - close));
+  return true;
+}
+function clearShojiTears(panel) {
+  for (const { rim, flap, scraps } of panel.holes) {
+    scraps?.removeFromParent();
+    rim.removeFromParent();
+    rim.geometry.dispose();
+    flap?.geometry.dispose();
+  }
+  panel.holes.length = 0;
+  panel.mendAt = null;
 }
 function mendShoji() {
   for (const panel of shojiPanels) {
@@ -251,12 +269,11 @@ function mendShoji() {
     const close = sm(0.35, 2.1, age);
     let redraw = false;
     for (const hole of panel.holes) {
-      if (hole.scraps) flutterPaper(panel, hole);
-      const open = sm(-0.045, hole.kind === 'face' ? 0.068 : 0.16, t - hole.at);
-      if (hole.open === open && age < 0) continue;
-      hole.open = open;
-      hole.rim.scale.set(open * (1 - close), sqrt(open) * (1 - close * close), open * (1 - close));
-      redraw = true;
+      if (showShojiTear(panel, hole, t - hole.at, close)) redraw = true;
+      if (hole.scraps && !hole.scraps.visible) {
+        hole.scraps.removeFromParent();
+        hole.scraps = null;
+      }
     }
     if (age >= 0) {
       panel.magic ||= magicGlints(panel.sheet, 22);
@@ -270,13 +287,7 @@ function mendShoji() {
       });
       if (age >= 2.5) {
         panel.magic.visible = false;
-        for (const { rim, flap } of panel.holes) {
-          panel.sheet.remove(rim);
-          rim.geometry.dispose();
-          flap?.geometry.dispose();
-        }
-        panel.holes.length = 0;
-        panel.mendAt = null;
+        clearShojiTears(panel);
       }
     }
     if (redraw) drawShoji(panel);
@@ -306,7 +317,7 @@ function shojiFree(c, panel, col, row, stand) {
 // Try both directions along the sill. Prefer a clear run over all leaves
 // to starting halfway down the row. The forepaw lands ahead of the hips,
 // so even the final cell by the corner can be reached on the way past.
-function shojiPass(c, panels, target) {
+function shojiPass(c, panels, target, wallX) {
   const row = [];
   for (const panel of panels) for (let col = 0; col < 4; col++)
     row.push({ panel, col, row: 0, center: shojiCell(panel, col, 0) });
@@ -317,7 +328,7 @@ function shojiPass(c, panels, target) {
     let count = 0, near = Infinity;
     for (const cell of direction > 0 ? row : row.slice().reverse()) {
       const { panel, col, center } = cell;
-      const stand = V(hallX + 0.32, 0, center.z - direction * 0.15);
+      const stand = V(wallX + 0.32, 0, center.z - direction * 0.15);
       const previous = path.at(-1);
       const intact = !panel.holes.some(h => h.col === col && h.row === 0);
       if (!valid(stand) || (previous && !straightWalk(previous.stand, stand)) ||
@@ -343,10 +354,11 @@ function shojiPass(c, panels, target) {
 }
 
 function seekShoji(c, action, target = null) {
-  if (roomFinish !== 'tatami') return false;
-  const panels = shojiPanels.filter(p => p.size === roomSize && (p.mendAt === null || t < p.mendAt));
+  const demo = review?.stage?.shojiPanel;
+  if (!demo && roomFinish !== 'tatami') return false;
+  const panels = demo ? [demo] : shojiPanels.filter(p => p.size === roomSize && (p.mendAt === null || t < p.mendAt));
   let best = null, cost = Infinity;
-  if (action === 'punch') best = shojiPass(c, panels, target);
+  if (action === 'punch') best = shojiPass(c, panels, target, demo ? demo.sheet.getWorldPosition(V()).x : hallX);
   else for (const panel of panels) {
     if (target && target.panel !== panel) continue;
     const row = action === 'jump' ? 3 : action === 'climb' ? 1 : 0;

@@ -9,8 +9,7 @@ const roomFinishes = {
 };
 const finishMaps = new Map();
 // Opening the editor should never consume simulation random numbers.
-function finishRandom() {
-  let state = 241073;
+function finishRandom(state = 241073) {
   return () => (state = nextSeed(state)) / 4294967296;
 }
 function floorMap(size, finish, variant) {
@@ -64,8 +63,30 @@ function grain(g, n, random, amount) {
   }
   g.putImageData(pixels, 0, 0);
 }
+// Each <> or v over ^ is one whole mat. Fit the two rooms separately so
+// the half-mat units are nearly square and all interior joints form a T.
+const tatamiPlans = {
+  standard: [
+    '<><><>v',
+    'v<><>v^',
+    '^v<>v^v',
+    'v^<>^v^',
+    '^<><>^v',
+    '<><><>^',
+  ],
+  wide: [
+    'v<><><><>v',
+    '^v<><><>v^',
+    'v^v<><>v^v',
+    '^v^v<>v^v^',
+    'v^v^<>^v^v',
+    '^v^<><>^v^',
+    'v^<><><>^v',
+    '^<><><><>^',
+  ],
+};
 function drawTatami(g, n, size, random) {
-  const cols = 2 * Math.round(size.width / 2), rows = 2 * Math.round(size.depth / 2);
+  const plan = tatamiPlans[size.id], cols = plan[0].length, rows = plan.length;
   const w = n / cols, h = n / rows;
   g.fillStyle = '#817757';
   g.fillRect(0, 0, n, n);
@@ -112,22 +133,9 @@ function drawTatami(g, n, size, random) {
     }
     g.restore();
   }
-  // Work inward from opposite edges to avoid four corners meeting.
-  let x = 0, y = 0;
-  while (2 * x < cols && 2 * y < rows) {
-    if (cols - 2 * x > rows - 2 * y) {
-      for (let i = y; i < rows - y; i += 2) {
-        matAt(x, i, true);
-        matAt(cols - x - 1, i, true);
-      }
-      x++;
-    } else {
-      for (let i = x; i < cols - x; i += 2) {
-        matAt(i, y, false);
-        matAt(i, rows - y - 1, false);
-      }
-      y++;
-    }
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if (plan[y][x] === '<') matAt(x, y, false);
+    if (plan[y][x] === 'v') matAt(x, y, true);
   }
   grain(g, n, random, 21);
 }
@@ -166,8 +174,6 @@ function dressBed(root, finish) {
 const bedName = () => roomFinish === 'tatami' ? '座布団' : 'ベッド';
 
 const cedar = mat(0x92552e, { map: oakTex });
-const screens = group(room, paneX, 0, backZ);
-const paper = mat(0xfff5da, { transparent: true, opacity: 0.93, emissive: 0xffdd96, emissiveIntensity: 0 });
 const hallPaper = mat(0xffffff, {
   roughness: 1, emissive: 0xffebc5, emissiveIntensity: 0,
   map: texture(256, (g, n) => {
@@ -181,25 +187,11 @@ const hallPaper = mat(0xffffff, {
   }),
 });
 const screenRail = mat(0xc18753);
-// Leave the centre open for the bird and the raindrop the cat follows.
-for (const side of [-1, 1]) {
-  const panel = group(screens, side * (paneW / 2 - 0.53), 0, 0.064);
-  mesh(panel, new T.PlaneGeometry(1.06, paneH), paper, 0, pane.bottom + paneH / 2, 0, false);
-  for (let i = 0; i <= 4; i++) {
-    const width = i === 0 || i === 4 ? 0.044 : 0.016;
-    box(panel, screenRail, i * 0.265 - 0.53, 1.30, 0.018, width, paneH, 0.032);
-  }
-  for (let i = 0; i <= 8; i++)
-    box(panel, screenRail, 0, pane.bottom + i * paneH / 8, 0.019, 1.06, i % 4 ? 0.016 : 0.043, 0.031);
-  box(panel, cedar, -side * 0.428, 1.08, 0.04, 0.036, 0.135, 0.008, 0.003);
-}
-for (const y of [0.12, 2.49])
-  box(screens, cedar, 0, y, 0.064, paneW + 0.16, 0.082, 0.125);
+const shojiPanels = [];
 function setDecor(o, active) {
   o.userData.inactive = !active;
   o.visible = active;
 }
-setDecor(screens, false);
 
 // Sliding shoji face the hall. The first leaf covers the doorway, and the
 // others extend along the wall, without taking up any of the cats' floor.
@@ -208,30 +200,28 @@ function hallShoji(left, size) {
   const count = size === roomSizes.standard ? 2 : 4;
   const width = 0.96, span = width * count;
   const run = group(left, size.z - start - span / 2, 0, 0);
-  const pull = mat(0x4a3025);
-  for (const side of [-1, 1])
-    box(run, cedar, side * (span / 2 + 0.052), 1.5, 0, 0.105, 3, 0.116);
-  for (const y of [0.024, 2.11]) box(run, cedar, 0, y, 0.027, span, y < 1 ? 0.048 : 0.098, 0.096);
-  // A low kick panel, fine lattice and a short transom above the track.
-  // Batch the wood strips so a row of four doors needs only one lattice mesh.
-  const slats = [];
-  function strip(x, y, z, w, h) {
-    slats.push(new T.BoxGeometry(w, h, 0.019).translate(x, y, z));
-  }
-  for (let i = 0; i < count; i++) {
-    const x = (i + 0.5) * width - span / 2, z = 0.026 + 0.018 * (i % 2);
-    box(run, hallPaper, x, 1.19, z, width, 1.78, 0.014);
-    box(run, wood, x, 0.184, z + 0.01, width, 0.278, 0.019);
-    for (const s of [-1, 1]) strip(x + s * (width / 2 - 0.019), 1.05, z + 0.023, 0.038, 2.02);
-    for (let j = 1; j < 4; j++) strip(x + width * (j / 4 - 0.5), 1.19, z + 0.019, 0.015, 1.72);
-    for (const y of [0.077, 0.325, 2.035]) strip(x, y, z + 0.022, width, 0.055);
-    for (let j = 1; j < 8; j++) strip(x, 0.325 + j * 1.71 / 8, z + 0.02, width, 0.014);
-    box(run, pull, x + (i % 2 ? -1 : 1) * (width / 2 - 0.02), 0.93, z + 0.033,
-      0.022, 0.142, 0.006, 0.003);
-    box(run, hallPaper, x, 2.305, 0.016, width, 0.29, 0.016);
-    for (let j = 0; j < 6; j++) strip(x + width * (j / 6 - 0.5), 2.305, 0.034, 0.022, 0.29);
-  }
-  mesh(run, mergeGeometries(slats), screenRail, 0, 0, 0);
+  // Beyond the paper the hall is recessed. The walkable boundary still
+  // ends at the sill, even when a whole section of paper has gone.
+  const lining = mat(0x583b2c, { map: oakTex });
+  box(run, lining, 0, 1.1, -0.64, span, 2.2, 0.04);
+  box(run, walnut, 0, 0.01, -0.31, span, 0.02, 0.66);
+  for (let k = 0; k <= count; k++)
+    box(run, cedar, width * k - span / 2, 1.08, -0.59, 0.075, 2.16, 0.08);
+  for (const s of [-1, 1]) box(run, lining, s * span / 2, 1.08, -0.31, 0.04, 2.16, 0.66);
+  const tail = size.front - start - span;
+  box(run, plaster, -(span + tail) / 2, 1.5, -0.04, tail, 3, 0.08);
+  box(run, plaster, 0, 2.53, -0.038, span, 0.94, 0.08);
+  if (tail > 0.052) box(run, cedar, -(span + tail) / 2, 0.066, 0, tail, 0.132, 0.10);
+for (const side of [-1, 1])
+    box(run, cedar, side * (span / 2 + 0.052), 1.5, 0.04, 0.104, 3, 0.125);
+  buildShoji(run, span, count, size);
+  // The transom stays over the opening, independent of the sliding leaves.
+  box(run, hallPaper, 0, 2.305, 0.016, span, 0.29, 0.016);
+  const bars = [];
+  for (let j = 0; j <= count * 6; j++)
+    bars.push(new T.BoxGeometry(j % 6 ? 0.016 : 0.03, 0.29, 0.019)
+      .translate(width * j / 6 - span / 2, 2.305, 0.034));
+  mesh(run, mergeGeometries(bars), screenRail);
   return run;
 }
 
@@ -260,14 +250,15 @@ function buildRoomTrim(size) {
   return { back, left, right, front, jambs, sliding: hallShoji(left, size) };
 }
 function applyFinish(finish) {
+  if (roomFinish === 'tatami' && finish !== 'tatami') stopShoji();
   roomFinish = finish;
   const japanese = finish === 'tatami', outdoors = finish === 'garden';
   fitFloor(floor, roomSize, finish);
   dressBed(bed, finish);
   furnishRoom();
-  setDecor(screens, japanese);
-  setDecor(glassRail, !japanese);
   setDecor(hingedDoor, !japanese);
+  for (const part of hallEnd) setDecor(part, !japanese);
+  $('shojiOptions').hidden = !japanese;
   joinery.color.copy(japanese ? screenRail.color : trim.color);
   dressCatDoor(japanese);
   for (const o of curtains) setDecor(o, !japanese && !outdoors);

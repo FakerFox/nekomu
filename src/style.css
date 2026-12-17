@@ -813,6 +813,8 @@ aside {
 }
 .options div { display: flex; flex-wrap: wrap; gap: 6px }
 .options div + strong { margin-top: 16px }
+#shojiOptions { margin: 16px 0 }
+#shojiOptions + strong { margin-top: 16px }
 .options small { display: block; margin-top: 10px; color: #77563d; font-size: 11px; white-space: normal }
 .options button {
   color: #63351b;

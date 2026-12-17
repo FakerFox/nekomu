@@ -41,6 +41,7 @@ const parts = [
   'nuisance',
   'props',
   'claws',
+  'shoji',
   'outfits',
   'plush',
   'wand',

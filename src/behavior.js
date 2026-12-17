@@ -257,10 +257,11 @@ function choose(c, d, a = c.dir, r = 0.35) {
     }
   return best || within(V());
 }
-function newCat(id, profile = pets[id]) {
-  const c = makeRig(id);
+function newCat(id, c = makeRig()) {
+  const profile = pets[id];
   setCoat(c, profile.coat, profile.marking);
   setCollar(c, profile.collar, profile.bell);
+  c.eyeUniforms.eyeGlowCol.value.setHex(tapetumPalette[id % tapetumPalette.length]);
   // Keep the original five cats' builds. Each cat draws its own size,
   // pace and motion offset independently of the room clock and arrival order.
   let state = [352848, 2878479379, 1108528689, 1249833977, 3210716827][id] ?? Math.imul(id + 1, 0x9e3779b9);
@@ -290,8 +291,8 @@ function newCat(id, profile = pets[id]) {
     hurry: 0,
   });
   c.root.scale.setScalar(c.size);
-  c.shadow = ao(c.root, 0, 0, 0.5, 0.83, 0.44, 0.0037);
-  c.paws = Array.from({ length: 4 }, () => ao(c.root, 0, 0, 0.105, 0.122, 0.6, 0.004));
+  c.shadow ??= ao(c.root, 0, 0, 0.5, 0.83, 0.44, 0.0037);
+  c.paws ??= Array.from({ length: 4 }, () => ao(c.root, 0, 0, 0.105, 0.122, 0.6, 0.004));
   resetNeeds(c);
   resetSocial(c);
   return c;
@@ -339,7 +340,7 @@ function act(c, mode, seconds = 0) {
     c.heading = c.dir;
     c.speed = 0;
   }
-  if (mode === 'wash' || mode === 'scratch') {
+  if (isCare(mode)) {
     // Keep one side throughout a bout, including when a command is repeated.
     if (c.mode !== mode && !(c.wash > 0.02 || c.scratch > 0.02)) {
       if (mode === 'wash') c.careSide = choosePaw(c, 0);

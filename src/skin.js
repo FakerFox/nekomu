@@ -169,7 +169,7 @@ function colorMat(coatUniforms, furry, furUniforms, eyeUniforms) {
   return m;
 }
 const rigCount = 55;
-function makeRig(id) {
+function makeRig() {
   let root = group(),
     bones = Array.from({ length: rigCount }, () => new T.Bone()),
     skel = new T.Skeleton(bones),
@@ -182,7 +182,7 @@ function makeRig(id) {
     furUniforms = makeFurUniforms(),
     eyeUniforms = {
       eyeGlow: { value: 0 },
-      eyeGlowCol: { value: C(tapetumPalette[id % tapetumPalette.length]) },
+      eyeGlowCol: { value: C() },
     };
   function make(g, hair = false) {
     let o = new T.SkinnedMesh(g, colorMat(coatUniforms, hair, hair ? furUniforms : null, hair ? null : eyeUniforms));

@@ -976,6 +976,21 @@ aside {
   top: 22px;
   padding: 7px 10px;
 }
+#reviewTop select {
+  font: inherit;
+  color: #63351b;
+  background: #f5e6d1;
+  border: 1px solid #caa88170;
+  border-radius: 20px;
+  width: 124px;
+  height: 36px;
+  padding: 0 10px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+#reviewTop select:hover { background: #ebc199 }
+#reviewTop select:focus-visible { outline: 2px solid #ad5123 }
+#reviewPartner { margin-right: 6px }
 #reviewTop button,
 #reviewBar button {
   font-size: 13px;
@@ -1130,6 +1145,11 @@ aside {
     height: 38px;
   }
 }
+@media (min-width: 791px) and (max-width: 960px) {
+  #reviewTop { gap: 6px }
+  #reviewTop button { padding: 0 9px }
+  #reviewTop select { width: 108px }
+}
 @media (max-width: 790px) {
   #reviewTop {
     display: none;
@@ -1155,6 +1175,17 @@ aside {
     height: 29px;
     font-size: 12px;
     padding: 0 8px;
+  }
+  #reviewTop select {
+    height: 29px;
+    font-size: 12px;
+    padding: 0 5px;
+    width: 105px;
+    min-width: 0;
+  }
+  #reviewTop #reviewCat {
+    width: 0;
+    flex-grow: 1;
   }
   #reviewBar {
     padding: 10px 14px;
@@ -1214,6 +1245,18 @@ aside {
   .bar {
     top: 61px;
   }
+}
+@media (min-width: 610px) and (max-width: 790px) and (max-height: 530px) {
+  .review #reviewTop {
+    width: min(720px, 96vw);
+    flex-wrap: nowrap;
+    top: 5px;
+  }
+  #reviewTop .modes {
+    width: auto;
+    order: initial;
+  }
+  #reviewTop .modes button { padding: 0 5px }
 }
 @media (max-height: 530px) {
   #reviewBar {
@@ -1282,6 +1325,7 @@ aside {
     padding: 0 4px;
     font-size: 11px;
   }
+  #reviewTop #passModes button { padding: 0 3px }
   #legend {
     font-size: 12px;
   }

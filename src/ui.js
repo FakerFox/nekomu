@@ -842,6 +842,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape') closeExtras();
   if (review) {
     if (e.code === 'Escape') endReview();
+    else if (e.target.tagName === 'SELECT') return;
     else if (e.code === 'Space' && !e.repeat && e.target.type !== 'checkbox' &&
         e.target !== $('toggleUI') && e.target !== $('hideReview')) {
       e.preventDefault();

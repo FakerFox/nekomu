@@ -34,7 +34,7 @@ try {
   await page.click('#pause');
   await page.locator('#toggleUI').click({ delay: 650 });
   const onlyRestore = async () => {
-    assert.equal(await page.locator('button:visible, summary:visible, input:visible, a:visible').count(), 1);
+    assert.equal(await page.locator('button:visible, summary:visible, input:visible, select:visible, a:visible').count(), 1);
     assert.ok(await page.getByRole('button', { name: '操作を表示' }).isVisible());
     assert.ok(await page.isHidden('#pin'));
     assert.ok(await page.isHidden('#track'));
@@ -126,7 +126,15 @@ try {
   await page.click('#passTab');
   await page.click('[data-pass="cross"]');
   assert.equal(await page.innerText('#demoPhase'), 'すれ違い');
+  await seek(65, 60);
+  await page.selectOption('#reviewPartner', '3');
+  await page.selectOption('#reviewCat', '3');
+  assert.equal(await page.inputValue('#reviewPartner'), '0');
+  assert.equal(await page.inputValue('#scrub'), '65');
   await page.click('#soloTab');
+  assert.ok(await page.isHidden('#reviewPartner'));
+  assert.equal(await page.inputValue('#reviewCat'), '3');
+  await page.selectOption('#reviewCat', '0');
   for (const [kind, frame, text] of [
     ['turn', 50, '顔を向ける'],
     ['corner', 60, '前足を運ぶ'],
@@ -191,6 +199,13 @@ try {
   const away = await readLeg(59);
   assert.ok(away[1] - touch[1] > 35);
   assert.ok(Math.abs(away[0] - touch[0]) < 20);
+  await page.selectOption('#reviewCat', '3');
+  assert.equal(await page.innerText('#demoPlay'), '再生');
+  assert.equal(await page.innerText('#demoTime'), '0.98 秒');
+  assert.equal(await page.inputValue('#scrub'), '59');
+  assert.notDeepEqual(await readLeg(59), away);
+  await page.selectOption('#reviewCat', '0');
+  assert.deepEqual(await readLeg(59), away);
   await page.click('[data-pass="gait"]');
   const support = await readLeg(42);
   assert.equal(await page.innerText('#footState'), '接地中');

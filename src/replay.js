@@ -1,8 +1,9 @@
 // Deterministic playback of the very same stepGroup() used in the room.
 // The temporary pair has its own rig and state. The room clock and seed
 // are restored immediately after recording, including when changing clips.
-let review = null,
-  actors = null;
+let review = null;
+const actors = [];
+const reviewPickers = [$('reviewCat'), $('reviewPartner')];
 const jumpNames = { up: '飛び乗り', down: '飛び降り', hop: '幅跳び' };
 const soloNames = {
   turn: '振り向く',
@@ -11,7 +12,6 @@ const soloNames = {
   wash: '前足をなめる',
   scratch: '背中をかく',
 };
-const isCare = (kind) => kind === 'wash' || kind === 'scratch';
 const isTurn = (kind) => kind === 'turn' || kind === 'corner';
 function soloPhase(c, kind, frame) {
   if (kind === 'gait') return frame < 136 ? '歩く' : c.actual < 1.55 ? '加速する' : '走る';
@@ -67,7 +67,10 @@ function recordPass(kind) {
   seed = 2739;
   t = 0;
   try {
-    if (!actors) actors = [newCat(0, profiles[0]), newCat(1, profiles[1])];
+    // Reuse just two independent rigs, even when browsing the whole roster.
+    for (const [i, picker] of reviewPickers.entries()) {
+      actors[i] = newCat(+picker.value, actors[i]);
+    }
     const jump = !!jumpNames[kind],
       solo = !!soloNames[kind],
       hz = jump ? 120 : 60;
@@ -83,11 +86,11 @@ function recordPass(kind) {
       c.dir = c.heading = c.lastDir = c.root.rotation.y = dir;
       c.ground = null;
       c.goal.copy(ahead(c.p, dir, 2.68));
-      c.size = c.id ? 0.96 : 1;
-      c.root.scale.setScalar(c.size);
+      // Keep the demonstration's rhythm tied to the role, not the roster ID.
+      const role = c === actors[0] ? 0 : 1;
       c.nature = 0.46 / 0.466;
-      c.blink = 2.25 + c.id * 1.6;
-      c.offset = c.id * 1.3;
+      c.blink = 2.25 + role * 1.6;
+      c.offset = role * 1.3;
       c.phase = 0;
       c.careSide = null;
       c.wash = c.scratch = c.careTime = c.gait = c.initialStride = 0;
@@ -194,6 +197,12 @@ function recordPass(kind) {
 }
 function beginReview(kind) {
   if (!review) {
+    const first = selected?.id ?? homeOrder[0];
+    for (const picker of reviewPickers) {
+      picker.replaceChildren(...homeOrder.map((id) => new Option(pets[id].name, id)));
+    }
+    $('reviewCat').value = first;
+    $('reviewPartner').value = homeOrder.find((id) => id !== first);
     let saved = [
       ...cats.map((c) => c.root),
       ...shelfProps.map((p) => p.world),
@@ -530,6 +539,14 @@ $('demo').onclick = () => {
 $('passTab').onclick = () => beginReview('head');
 $('soloTab').onclick = () => beginReview('turn');
 $('leaveReview').onclick = endReview;
+for (const [i, picker] of reviewPickers.entries()) {
+  picker.onchange = () => {
+    const other = reviewPickers[1 - i];
+    if (picker.value === other.value) other.value = actors[i].id;
+    review.frames = recordPass(review.kind);
+    showReview(0);
+  };
+}
 for (let b of document.querySelectorAll('[data-pass]')) b.onclick = () => beginReview(b.dataset.pass);
 $('scrub').oninput = (e) => seekReview(+e.target.value);
 $('demoPlay').onclick = () => {

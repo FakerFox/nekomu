@@ -123,6 +123,50 @@ export function checkSleepingFeet() {
   }
 }
 
+export function checkSeatedCare() {
+  const p = V(), q = V(), v = V();
+  function checkSkin(c, geometry, side, frame) {
+    const { position, skinIndex, skinWeight } = geometry.attributes;
+    const knee = joints[1][1].clone();
+    knee.x *= side;
+    knee.applyMatrix4(c.m[side > 0 ? 19 : 15]);
+    let seat = Infinity, top = -Infinity;
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i);
+      // Exclude the hind feet and tail: either could mask a floating rump.
+      const rump = p.z < -0.12 && p.y > 0.119 && p.y < 0.214;
+      const fold = side * p.x > 0.03 && p.z > -0.084 && p.z < -0.022 && p.y > 0.102 && p.y < 0.156;
+      if (!rump && !fold) continue;
+      q.set(0, 0, 0);
+      for (let j = 4 * i; j < 4 * i + 4; j++) {
+        const w = skinWeight.array[j];
+        if (w) q.addScaledVector(v.copy(p).applyMatrix4(c.m[skinIndex.array[j]]), w);
+      }
+      if (rump) seat = min(seat, q.y);
+      if (fold) top = max(top, q.y);
+    }
+    const label = [c.mode, c.id, side, frame, geometry === nearBody ? 'near' : 'far'];
+    if (!(seat > -0.001 && seat < 0.003)) throw Error('rump contact ' + [label, seat]);
+    if (c.scratch > 0.95 && !(abs(top - knee.y) < 0.012)) throw Error('stifle spike ' + [label, top, knee.y]);
+  }
+  for (const c of [cats[0], cats[3]]) {
+    c.dir = c.heading = c.lastDir = c.speed = c.actual = 0;
+    c.ground = c.flight = c.place = null;
+    for (const mode of ['wash', 'scratch']) for (const side of [-1, 1]) {
+      act(c, 'wait', 1);
+      pose(c, 1);
+      act(c, mode, mode === 'wash' ? 4.7 : 3.65);
+      c.careSide = side;
+      for (let frame = 1; frame <= 216; frame++) {
+        t += 1 / 60;
+        pose(c, 1 / 60);
+        if (![42, 54, 59, 105, 165, 216].includes(frame)) continue;
+        for (const g of [nearBody, farBody]) checkSkin(c, g, side, frame);
+      }
+    }
+  }
+}
+
 export function checkSupport() {
   seed = 37;
   const [c, o] = cats;

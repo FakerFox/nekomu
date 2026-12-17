@@ -211,6 +211,7 @@ function lowerToDrink(c, hp, headQ, lap, age, dt) {
   }
   if (c.lapOffset) hp.add(c.lapOffset);
 }
+const isCare = (mode) => mode === 'wash' || mode === 'scratch';
 function pose(c, dt) {
   let { m, mode, phase, turn, flight: j } = c,
     age = t - c.since,
@@ -229,8 +230,8 @@ function pose(c, dt) {
     curl = fade('curl', +(sleep && !c.sleepPlan?.poses), j?.napSlip ? 12 : 3.25),
     sit = fade(
       'sit',
-      +(['sit', 'wash', 'scratch', 'groom', 'groomed'].includes(mode) || (mode === 'interfere' && c.interferePose === 'sit')),
-      5.3,
+      +(isCare(mode) || ['sit', 'groom', 'groomed'].includes(mode) || (mode === 'interfere' && c.interferePose === 'sit')),
+      isCare(mode) ? 8.5 : 5.3,
     );
   const tailShow = fade('tailShow', +(mode === 'tail'), 5);
   const bite = mode === 'plushPick' && c.plush.biteAt !== null ? t - c.plush.biteAt : -1;
@@ -268,7 +269,7 @@ function pose(c, dt) {
     stretchBody = st?.body || 0;
   // Seat the cat and transfer its weight before freeing a paw. Keep the last
   // stroke time during an interruption so returning to the floor is continuous.
-  if (mode === 'wash' || mode === 'scratch') c.careTime = age;
+  if (isCare(mode)) c.careTime = age;
   let care = c.careTime || 0,
     hand = c.careSide || 1;
   const liftIn = sm(0.21, 0.61, age) * sm(c.timer - 0.06, c.timer - 0.51, age);
@@ -444,7 +445,9 @@ function pose(c, dt) {
   // Follow a curve through the rib cage, rather than rotating all three
   // sections around the same vertical axis. Account for the shorter chord.
   rear.x += 0.016 * bend - 0.014 * hand * scratch;
-  rear.y -= 0.012 * (wash + scratch);
+  // Seat the haunches before a paw lifts and keep them down between strokes.
+  // Allow for the thicker rump and leave most of the breathing in the chest.
+  rear.y -= (0.0285 - 0.0052 * plump + 0.86 * breath) * sm(0.45, 0.96, sit);
   chest.x += 0.025 * bend - hand * (0.018 * wash + 0.021 * scratch);
   if (hd?.paw) chest.x -= 0.018 * hd.paw * hd.grab;
   rear.z += 0.021 * bend ** 2;

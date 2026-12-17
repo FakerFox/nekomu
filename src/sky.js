@@ -583,6 +583,7 @@ function skyLights(neutral) {
     low = 1 - sm(0.05, 0.45, sin(el)),
     flash = o.flash;
   o.daylight = dl;
+  if (roomFinish === 'tatami') paper.emissiveIntensity = 0.14 * dl * (1 - dark) * (1 - o.cloud * 0.5);
   // Sunlight by day; the moon takes over once the sun is well down.
   const sunI = 2.11 * sunUp * clear * (1 - 0.3 * o.rain) * (1 - dark * 0.99),
     moonI = 0.32 * moonUp * clear * o.moonLit * mix(1, 0.16, dark);
@@ -596,6 +597,11 @@ function skyLights(neutral) {
     sun.intensity = moonI;
   }
   o.patchLight = (sunI / 2.11) * (1 - dark);
+  // Outside, the sunny side of the house faces across the lawn.
+  if (roomFinish === 'garden') {
+    sun.position.z *= -1;
+    drawGardenRain(o);
+  }
   const flashI = min(flash, 1) * 7.5;
   if (flashI > sun.intensity) {
     sun.position.copy(flashDir);

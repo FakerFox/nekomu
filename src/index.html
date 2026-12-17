@@ -405,6 +405,7 @@
         <h2 id="layoutTitle">模様替え</h2>
         <p id="layoutGuide">家具をドラッグするか、選んでから置きたい床をタップします。</p>
         <div id="roomSizes" role="group" aria-label="部屋の広さ"></div>
+        <div id="roomFinishes" role="group" aria-label="内装と庭"></div>
       </div>
       <div class="layoutBody">
         <div class="planFrame">
@@ -417,6 +418,22 @@
           </div>
         </div>
         <div class="layoutTools">
+          <div id="layoutModes" role="group" aria-label="模様替えの操作">
+            <button id="placeMode" aria-pressed="true">家具の配置</button>
+            <button id="styleMode" aria-pressed="false">種類と色</button>
+          </div>
+          <div id="styleOptions" hidden>
+            <div id="sofaPalette" role="group" aria-label="ソファの色">
+              <label for="sofaColor">ソファの色</label>
+              <div id="sofaSwatches"></div>
+              <input id="sofaColor" type="color" value="#66857b" title="好きな色を選ぶ">
+            </div>
+            <label>棚の種類<select id="shelfType"></select></label>
+            <label>敷物と小物<select id="matType"></select></label>
+            <label>棚の素材<select id="shelfMaterial"></select></label>
+            <label><span id="floorMaterialTitle">床の素材</span><select id="floorMaterial"></select></label>
+            <button id="resetLook">種類と色を初期設定に戻す</button>
+          </div>
           <div class="layoutSelection">
             <strong id="pieceTitle"></strong>
             <select id="pieceSelect" aria-label="移動する家具"></select>
@@ -572,7 +589,7 @@
           </div>
           <div>
             <dt><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sofaIcon"/></svg>模様替え</dt>
-            <dd>右上のソファのボタンを押し、部屋の広さを「標準」「広め」から選べます。家具をドラッグするか、一覧から選んで床をタップ。「回転」で向きを変えられます。点線の丸は猫が出入りする場所です。「配置を保存」で広さごとの配置をこのブラウザーに残せます。</dd>
+            <dd>右上のソファのボタンで広さと「板張り」「絨毯」「和室」「庭」を選べます。「家具の配置」で家具をドラッグするか、一覧から選んで床をタップ。「回転」で向きを変えられます。点線の丸は猫が出入りする場所です。「種類と色」ではソファの色や棚と床の素材を選べます。棚と敷物の種類は室内と庭で別々に選び、「配置を保存」でこのブラウザーに残せます。</dd>
           </div>
           <div>
             <dt><svg viewBox="0 0 24 24"><path d="M5 7h3l2-3h4l2 3h3q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>視点を変える</dt>
@@ -586,14 +603,15 @@
       </section>
       <section role="tabpanel" id="playGuide" aria-labelledby="playTab" tabindex="0" hidden>
         <dl>
+          <div><dt>敷物と小物</dt><dd>ピクニックの敷物やお昼寝マットをタップすると、猫が上に座りに来ます。パソコンをタップすると、キーボードの上に陣取ります。</dd></div>
           <div><dt>おもちゃ</dt><dd>「ボール」「ネズミ」「猫パンチ」のおもちゃは部屋の空からふんわり降ってきて、気づいた猫が自分から遊びに行きます。「猫パンチ」では最初に出す前足を見比べてみてください。</dd></div>
           <div><dt>ぬいぐるみ</dt><dd>「おもちゃ」で選ぶと、部屋のどこかに空から降ってきます。気づいた猫が口にくわえて運んだり、ほかの猫と引っぱり合ったり。破れたら、どちらが何を持っていくか見てみましょう。お気に入り以外のぬいぐるみや切れ端は、手放すとしばらくして光に包まれて消えます。</dd></div>
           <div><dt>抱っこ寝</dt><dd>同じ種類を続けて2回くわえるか、くわえているときに「眠る」を押すと、その子のお気に入りに。目が覚めても部屋に残り、あとで自分から探しに行くことがあります。ハートのついたボタンを押すと、探してきて抱いたまま眠ります。</dd></div>
           <div><dt>猫じゃらし</dt><dd>「おもちゃ」の「頬をなでる」で羽根にすり寄ります。「猫パンチ」を選んで追尾中にドラッグすると、羽根を動かせます。</dd></div>
           <div><dt>棚・タワー</dt><dd>猫タワーや壁の階段は、行きたい段をタップ。途中の段ではひと休みします。メニューから選ぶと一番上まで登り、もう一度選ぶと空いていれば一段ずつ降ります。<kbd>J</kbd> で床へ直接ジャンプ。</dd></div>
-          <div><dt>本棚の小物</dt><dd>小物をタップすると猫パンチで落とします。花瓶は猫パンチや体当たりで落とせますが、落ちても割れずに横倒しになり、こぼれた水を別の猫がぺろぺろ舐めに来ます。近くに猫がいると当たって痛そうにすることも。落ちた鉢植え・花瓶・写真立ては、数分待つと光に包まれて元に戻ります。</dd></div>
+          <div><dt>棚の小物</dt><dd>小物をタップすると猫パンチで落とします。花瓶は猫パンチや体当たりで落とせますが、落ちても割れずに横倒しになり、こぼれた水を別の猫がぺろぺろ舐めに来ます。近くに猫がいると当たって痛そうにすることも。落ちた鉢植え・花瓶・写真立ては、数分待つと光に包まれて元に戻ります。</dd></div>
           <div><dt>おやつ・ミルク</dt><dd>「おやつ」や「ミルク」は部屋の空いた場所へそっと置かれ、気づいた猫が自分から食べたりぺろぺろ飲んだりします。近くにいる仲良しの猫が一緒に飲みに来ることもあります。</dd></div>
-          <div><dt>箱・ベッド</dt><dd>「箱に入る」か空の箱をタップすると、中でお昼寝。赤いベッドをタップするか <kbd>B</kbd> を押すと、縁をまたぎます。</dd></div>
+          <div><dt>箱・ベッド</dt><dd>「箱に入る」か空の箱をタップすると、中でお昼寝。赤いベッド（和室では藍色の座布団）をタップするか <kbd>B</kbd> を押すと、そこへ歩いてひと休みします。</dd></div>
           <div><dt>眠る</dt><dd>床では小さく回ってから、丸まったり、横向きに伸びたり、仰向けになったり。寝返りを打つ子もいます。箱や家具の上ではその場で丸くなります。</dd></div>
           <div><dt>窓の外・消灯</dt><dd>「窓辺で眺める」で、昼は小鳥を、雨の日はガラスを伝う雨粒を目で追います。「早回し」では日差しが動き、日付が進むと月が満ち欠けします。強い稲光にはまばたき、雷鳴で物陰へ走る子やうずくまる子がいます。「消灯（まっくら）」（または <kbd>L</kbd> キー）でほぼ真っ暗にすると、暗闇で暗躍する猫や、こちらを向いた瞬間に光る眼が見えます。</dd></div>
           <div><dt>くつろぐ</dt><dd>「聞き耳」では耳が顔より先に動きます。「ごろごろ」では寝返りの合間に前足を伸ばします。「ご機嫌な尾」では尾の先に注目。「部屋の猫の活動量」を下げると、みんなのお昼寝の時間が増えます。</dd></div>

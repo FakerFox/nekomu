@@ -19,6 +19,8 @@ const parts = [
   'travel',
   'room-size',
   'room',
+  'finish',
+  'garden',
   'shed',
   'jump',
   'rest',
@@ -52,6 +54,7 @@ const parts = [
   'portrait',
   'roster',
   'layout',
+  'furnishings',
   'decorate',
   'ui',
 ];

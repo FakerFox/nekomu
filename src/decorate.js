@@ -2,7 +2,7 @@
 // Only transforms in this preview change until the user saves the layout.
 const layoutEditor = $('layoutEditor');
 const planInput = $('planInput');
-let draftSize, draftLayouts, draftLayout, draftPlan, chosenPiece, movingPiece, planPreview;
+let draftSize, draftFinish, draftLook, draftLayouts, draftLayout, draftPlan, chosenPiece, movingPiece, planPreview;
 let moveHistory, histories, invalidRooms;
 for (const size of Object.values(roomSizes)) {
   const button = document.createElement('button');
@@ -15,6 +15,17 @@ for (const size of Object.values(roomSizes)) {
     if (!movingPiece && draftSize !== size) showRoomPlan(size);
   };
   $('roomSizes').append(button);
+}
+for (const [id, finish] of Object.entries(roomFinishes)) {
+  const button = document.createElement('button');
+  button.dataset.finish = id;
+  button.append(document.createElement('i'), finish.name);
+  button.onclick = () => {
+    if (movingPiece || draftFinish === id) return;
+    draftFinish = id;
+    showRoomPlan(draftSize);
+  };
+  $('roomFinishes').append(button);
 }
 const pieceSymbols = {
   sofa: 'M4 12V8q0-3 3-3h10q3 0 3 3v4M5 20v-2m14 2v-2M2 11h4v3h12v-3h4v7H2Z',
@@ -37,11 +48,10 @@ for (const { id, name } of roomPieces) {
   $('pieceList').append(button);
   $('pieceSelect').add(new Option(name, id));
 }
-// The plan can show a different room from the live scene. Its plank
-// repeat and placement must not change the room behind the dialog.
+// Keep preview transforms and materials independent of the live room.
 const planFloor = floor.clone();
 planFloor.material = floor.material.clone();
-planFloor.material.map = planFloor.material.bumpMap = planks.clone();
+const previewFabric = upholstery.clone(), previewTimber = shelfTimber.clone();
 function buildPlanPreview() {
   const model = new T.Scene();
   const light = new T.DirectionalLight(0xfff5e8, 2.1);
@@ -51,14 +61,19 @@ function buildPlanPreview() {
   overhead.position.set(0, 8, 0);
   overhead.up.set(0, 0, -1);
   overhead.lookAt(0, 0, 0);
+  const angled = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 36);
   // Share buffers and materials, leaving owners, damage and animation data
   // on the live objects. A hidden cutaway wall doesn't hide a plan item.
   function copy(object) {
-    const node = object.isMesh ? new T.Mesh(object.geometry, object.material) : new T.Group();
+    const material = object.material === upholstery ? previewFabric :
+      object.material === shelfTimber ? previewTimber : object.material;
+    const node = object.isMesh ? new T.Mesh(object.geometry, material) : new T.Group();
     node.position.copy(object.position);
     node.quaternion.copy(object.quaternion);
     node.scale.copy(object.scale);
-    for (const child of object.children) if (child.visible) node.add(copy(child));
+    node.name = object.name;
+    for (const child of object.children)
+      if (child.visible || variantNames.has(child.name)) node.add(copy(child));
     return node;
   }
   model.add(planFloor, copy(wallShelves));
@@ -67,18 +82,27 @@ function buildPlanPreview() {
     model.add(node);
     return { piece, node };
   });
-  return { model, overhead, pieces };
+  return { model, overhead, angled, pieces, byId: Object.fromEntries(pieces.map(p => [p.piece.id, p.node])) };
 }
 function showRoomPlan(size) {
   draftSize = size;
   draftLayout = draftLayouts[size.id];
   moveHistory = histories[size.id] ??= [];
   for (const b of $('roomSizes').children) b.setAttribute('aria-pressed', b.dataset.roomSize === size.id);
-  fitFloor(planFloor, size);
+  for (const b of $('roomFinishes').children) b.setAttribute('aria-pressed', b.dataset.finish === draftFinish);
+  fitFloor(planFloor, size, draftFinish, draftLook);
+  dressBed(planPreview.byId.bed, draftFinish);
+  showStyles();
   const { left, right, back, front, width, depth } = size;
-  const { overhead } = planPreview;
+  const { overhead, angled } = planPreview;
   Object.assign(overhead, { left, right, top: -back, bottom: -front });
   overhead.updateProjectionMatrix();
+  // A slight tilt reveals the contents of the shelves without changing the
+  // coordinate system used by dragging on the overhead plan.
+  Object.assign(angled, { left: -width * 0.52, right: width * 0.52, top: depth * 0.52, bottom: -depth * 0.52 });
+  angled.position.set(size.x, 11, size.z + 8);
+  angled.lookAt(size.x, 0.52, size.z);
+  angled.updateProjectionMatrix();
   const style = $('floorPlan').style;
   style.aspectRatio = width + ' / ' + depth;
   style.width = 'min(100cqw, ' + (100 * width / depth) + 'cqh)';
@@ -107,7 +131,7 @@ function drawPlan() {
     node.position.z = z;
     node.rotation.y = piece.angle - turns * PI / 2;
   }
-  renderer.render(model, overhead);
+  renderer.render(model, $('styleOptions').hidden ? overhead : planPreview.angled);
 }
 function sizePlan() {
   if (!layoutEditor.open) return;
@@ -117,11 +141,11 @@ function sizePlan() {
 }
 function refreshPlan() {
   draftLayouts[draftSize.id] = draftLayout;
-  draftPlan = inspectLayout(draftLayout, draftSize);
+  draftPlan = inspectLayout(draftLayout, draftSize, planPieceName);
   if (draftPlan.error) invalidRooms.add(draftSize);
   else invalidRooms.delete(draftSize);
   const { id, name } = chosenPiece;
-  $('pieceTitle').textContent = name;
+  $('pieceTitle').textContent = planPieceName(id, name);
   $('pieceSelect').value = id;
   for (const b of $('pieceList').children) b.setAttribute('aria-pressed', b.dataset.piece === id);
   $('turnPiece').disabled = id === 'rug';
@@ -129,7 +153,8 @@ function refreshPlan() {
   $('resetRoom').disabled = draftPlan.stock === true;
   $('saveRoom').disabled = invalidRooms.size > 0;
   const error = draftPlan.error || (invalidRooms.size && '「' + [...invalidRooms][0].name + '」の配置を確認してください。');
-  $('layoutMessage').textContent = error || layoutReadError || '広さごとに家具の配置を保存します。';
+  const hint = $('styleOptions').hidden ? roomFinishes[draftFinish].clue : '棚と敷物の種類は室内と庭で別々に選べます。';
+  $('layoutMessage').textContent = error || layoutReadError || hint;
   $('layoutMessage').classList.toggle('invalid', !!error || !!layoutReadError);
   const [x, z] = draftLayout[id], rect = furnitureRect(chosenPiece, draftLayout[id]);
   const frame = $('pieceFrame');
@@ -137,7 +162,7 @@ function refreshPlan() {
   frame.style.width = (rect.right - rect.left) / draftSize.width * 100 + '%';
   frame.style.height = (rect.front - rect.back) / draftSize.depth * 100 + '%';
   frame.classList.toggle('invalid', !!draftPlan.error);
-  frame.classList.toggle('round', ['bed', 'fern', 'tree', 'rug'].includes(id));
+  frame.classList.toggle('round', (id === 'bed' && draftFinish !== 'tatami') || ['fern', 'tree', 'rug'].includes(id));
   const feet = $('planFeet');
   feet.replaceChildren();
   if (draftPlan.anchors) {
@@ -223,7 +248,7 @@ $('resetRoom').onclick = () => {
   refreshPlan();
 };
 layoutEditor.onkeydown = (e) => {
-  if (e.target === $('pieceSelect') || movingPiece) return;
+  if (e.target.matches('select,input') || movingPiece || !$('styleOptions').hidden) return;
   const v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (v) {
     e.preventDefault();
@@ -244,6 +269,9 @@ $('decorate').onclick = () => {
   movingPiece = null;
   histories = {};
   invalidRooms = new Set();
+  draftFinish = roomFinish;
+  draftLook = roomLook;
+  toggleStyles(false);
   draftLayouts = { ...homeLayouts };
   chosenPiece = roomPieces.find((f) => f.id === 'bed');
   planPreview = buildPlanPreview();
@@ -254,8 +282,9 @@ $('decorate').onclick = () => {
 $('cancelRoom').onclick = () => layoutEditor.close();
 $('saveRoom').onclick = () => {
   if (invalidRooms.size) return;
-  if (draftSize !== roomSize || JSON.stringify(draftLayouts) !== JSON.stringify(homeLayouts)) {
-    const error = saveLayout(draftLayouts, draftPlan);
+  if (draftLook !== roomLook || draftFinish !== roomFinish || draftSize !== roomSize ||
+      JSON.stringify(draftLayouts) !== JSON.stringify(homeLayouts)) {
+    const error = saveLayout(draftLayouts, draftPlan, draftFinish, draftLook);
     if (error) {
       $('layoutMessage').textContent = error;
       $('layoutMessage').classList.add('invalid');
@@ -275,3 +304,97 @@ layoutEditor.onclose = () => {
   renderer.render(scene, camera);
 };
 new ResizeObserver(sizePlan).observe(planInput);
+
+
+// Material and model choices are previewed in the same plan as the moves.
+// Only the small set of editable materials needs a private copy.
+const variantNames = new Set(['roundBed', 'zabuton', ...Object.keys(shelfTypes), ...Object.keys(matTypes)]);
+function planPieceName(id, name) {
+  if (id === 'bed' && draftFinish === 'tatami') return '座布団';
+  if (id === 'shelf') return shelfTypes[draftLook[shelfKey(draftFinish)]];
+  if (id === 'work') return matTypes[draftLook[matKey(draftFinish)]];
+  return name;
+}
+function toggleStyles(on) {
+  $('styleOptions').hidden = !on;
+  $('placeMode').setAttribute('aria-pressed', !on);
+  $('styleMode').setAttribute('aria-pressed', on);
+  layoutEditor.classList.toggle('styling', on);
+  $('layoutGuide').textContent = on ? 'ソファの色は右端の色見本からも選べます。' :
+    '家具をドラッグするか、選んでから置きたい床をタップします。';
+  if (planPreview) {
+    planPreview.model.background = on ? C(0xefe5d6) : null;
+    refreshPlan();
+    sizePlan();
+  }
+}
+$('placeMode').onclick = () => toggleStyles(false);
+$('styleMode').onclick = () => toggleStyles(true);
+function fillChoices(id, choices) {
+  const menu = $(id);
+  menu.replaceChildren();
+  for (const [value, item] of Object.entries(choices)) menu.add(new Option(item.name ?? item, value));
+}
+fillChoices('shelfType', shelfTypes);
+fillChoices('matType', matTypes);
+fillChoices('shelfMaterial', woodTypes);
+for (const [name, value] of [
+  ['青磁', '#66857b'], ['藍', '#385780'], ['山吹', '#dea63e'],
+  ['煉瓦', '#b95b42'], ['桜', '#e4a4aa'], ['生成り', '#ede1cb'],
+]) {
+  const button = document.createElement('button');
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.dataset.color = value;
+  button.style.background = value;
+  button.onclick = () => changeLook('sofa', value);
+  $('sofaSwatches').append(button);
+}
+function showStyles() {
+  const { shelf, work } = planPreview.byId;
+  dressFurniture(draftLook, draftFinish, shelf, work, previewFabric, previewTimber);
+  for (const f of roomPieces) {
+    const title = planPieceName(f.id, f.name);
+    $('pieceList').querySelector('[data-piece="' + f.id + '"]').lastChild.textContent = title;
+    $('pieceSelect').querySelector('[value="' + f.id + '"]').textContent = title;
+  }
+  const workSymbol = { laptop: 'work', picnic: 'box', blanket: 'rug' }[draftLook[matKey(draftFinish)]];
+  $('pieceList').querySelector('[data-piece=work] path').setAttribute('d', pieceSymbols[workSymbol]);
+  $('sofaColor').value = draftLook.sofa;
+  for (const b of $('sofaSwatches').children) b.setAttribute('aria-pressed', b.dataset.color === draftLook.sofa);
+  $('shelfType').value = draftLook[shelfKey(draftFinish)];
+  $('matType').value = draftLook[matKey(draftFinish)];
+  $('shelfMaterial').value = draftLook.shelf;
+  $('floorMaterialTitle').textContent = { wood: '床の素材', carpet: '絨毯の色', tatami: '畳の色', garden: '芝生の色' }[draftFinish];
+  const floorChoice = $('floorMaterial');
+  if (floorChoice.dataset.finish !== draftFinish) {
+    fillChoices('floorMaterial', floorStyles[draftFinish]);
+    floorChoice.dataset.finish = draftFinish;
+  }
+  floorChoice.value = draftLook[draftFinish];
+  for (const select of [$('shelfMaterial'), floorChoice]) {
+    const wood = woodTypes[select.value];
+    select.classList.toggle('timber', !!wood && (select !== floorChoice || draftFinish === 'wood'));
+    if (wood) {
+      select.style.setProperty('--grain', '#' + wood.light.toString(16));
+      select.style.setProperty('--heart', '#' + wood.dark.toString(16));
+    }
+  }
+}
+function changeLook(id, value) {
+  draftLook = { ...draftLook, [id]: value };
+  fitFloor(planFloor, draftSize, draftFinish, draftLook);
+  showStyles();
+  refreshPlan();
+}
+$('sofaColor').oninput = e => changeLook('sofa', e.target.value);
+$('shelfType').onchange = e => changeLook(shelfKey(draftFinish), e.target.value);
+$('matType').onchange = e => changeLook(matKey(draftFinish), e.target.value);
+$('shelfMaterial').onchange = e => changeLook('shelf', e.target.value);
+$('floorMaterial').onchange = e => changeLook(draftFinish, e.target.value);
+$('resetLook').onclick = () => {
+  draftLook = { ...draftLook };
+  for (const key of ['sofa', 'shelf', draftFinish, shelfKey(draftFinish), matKey(draftFinish)])
+    draftLook[key] = defaultLook[key];
+  showRoomPlan(draftSize);
+};

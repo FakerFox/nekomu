@@ -100,8 +100,10 @@ function doAction(id, point) {
       if (point.state === 'repair') return notify('小物が元に戻っています');
       if (point.state === 'falling' || point.state === 'down') return notify('落ち着くまで少し待ってね');
       if (c.place !== point.spot && c.reserved !== point.spot && !available(point.spot))
-        return notify('この本棚は使用中です');
+        return notify('この' + shelfName() + 'は使用中です');
     }
+    if (id === 'mat' && ((workArea.owner && workArea.owner !== c) || !clear(workArea.sitPoint, 0.44, c)))
+      return notify('敷物の上はほかの猫が使っています');
     disconnect(c);
     if (id === 'sleep') return c.place ? highNap(c) : startFloorNap(c, { manual: true });
     if ((id === 'loaf' && c.place?.shelf) || ((id === 'loaf' || id === 'sideSit') && spots.includes(c.place))) {
@@ -153,7 +155,7 @@ function doAction(id, point) {
       return;
     }
     if (id === 'shelf') {
-      if (!jumpUp(c, 'shelf')) return notify('この本棚は使用中です');
+      if (!jumpUp(c, 'shelf')) return notify('この' + shelfName() + 'は使用中です');
       watchShelf(c, c.reserved);
     }
     if (route) {
@@ -187,7 +189,11 @@ function doAction(id, point) {
       notify('この箱は使用中です');
     }
     if (id === 'jump' && !jumpUp(c)) notify('高い場所は使用中です');
-    if (id === 'bed' && !visitBed(c)) notify('ベッドは使用中です');
+    if (id === 'bed' && !visitBed(c)) notify(bedName() + 'は使用中です');
+    if (id === 'mat') {
+      visitMat(c);
+      markGoal(workArea.sitPoint);
+    }
     if (id === 'drinkPuddle') {
       if (!drinkPuddle(c)) notify('こぼれた水はもうありません');
     }
@@ -270,9 +276,10 @@ function status() {
     msg = posture?.kind === 'sleepBack' ? '仰向けでお昼寝' : 'のびのびお昼寝';
   }
   if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
+  if (c.mode === 'interfere' && c.interfere?.kind === 'cut') msg = '目の前に座り込んでいます';
   if (c.mode === 'wand' && c.nuzzle > 0.7) msg = '頬をすりすり';
   if (c.mode === 'flick' && c.feather?.stroke?.hit) msg = '羽根に猫パンチ！';
-  if (c.mode === 'climb' && c.reserved?.shelf) msg = '本棚に向かっています';
+  if (c.mode === 'climb' && c.reserved?.shelf) msg = shelfName() + 'に向かっています';
   if (c.mode === 'clawWalk' || c.mode === 'clawTurn') msg = c.clawSite.title + 'で爪とぎの準備';
   if (c.mode === 'claw') {
     const site = c.clawSite;
@@ -280,14 +287,14 @@ function status() {
   }
   if (c.mode === 'climb' && c.reserved?.route)
     msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
-  if (c.mode === 'perch' && c.place?.shelf) msg = '本棚の上でひと休み';
+  if (c.mode === 'perch' && c.place?.shelf) msg = shelfName() + 'の上でひと休み';
   if (c.mode === 'perch' && spots.includes(c.place)) msg = 'ソファでひと休み';
-  if (c.place && c.mode === 'loaf') msg = c.place.shelf ? '本棚の上で香箱座り' : 'ソファで香箱座り';
+  if (c.place && c.mode === 'loaf') msg = c.place.shelf ? shelfName() + 'の上で香箱座り' : 'ソファで香箱座り';
   if (c.place && c.mode === 'sideSit') msg = 'ソファでのんびり';
   if (c.mode === 'perch' && c.place?.route)
     msg = (c.place.route === wallSteps ? '壁の階段' : '猫タワー') + 'の' + (c.place.level + 1) + '段目でひと休み';
   if (c.mode === 'highNap' && !c.place.route)
-    msg = c.place === bedSpot ? 'ベッドでお昼寝' : c.place.shelf ? '本棚の上でお昼寝' : 'ソファでお昼寝';
+    msg = c.place === bedSpot ? bedName() + 'でお昼寝' : c.place.shelf ? shelfName() + 'の上でお昼寝' : 'ソファでお昼寝';
   if (c.mode === 'climbStep' && c.place === c.place.route.at(-1)) msg = '寝る向きを決めています';
   if (c.mode === 'descendStep' && !c.place.level) msg = '床を見下ろしています';
   if (c.mode === 'knock') {
@@ -587,8 +594,14 @@ function view(dt) {
   const bySteps = !overview && (c.place?.route === wallSteps || c.flight?.route === wallSteps);
   for (let o of room.children) {
     if (o.userData.skip) continue;
-    let x = o.position.x,
-      z = o.position.z;
+    if (o.userData.inactive) {
+      o.visible = false;
+      continue;
+    }
+    // The short wall past the hall door belongs to the left wall. Its
+    // centre can be close to the front edge, unlike the long beams above.
+    const x = o.position.x,
+      z = hallEnd.includes(o) ? roomSize.z : o.position.z;
     let near =
       (z > roomSize.front - 0.61 && camera.position.z > roomSize.front - 0.64) ||
       (z < roomSize.back + 0.33 && camera.position.z < roomSize.back + 0.35) ||
@@ -980,9 +993,14 @@ canvas.onpointerup = (e) => {
   );
   // Once the furniture moves, the bookcase or a carton may be in front
   // of a step or sofa seat. Resolve the nearest surface in a single pass.
-  const surfaces = [sofaGroup, tower, wallShelves, bookcaseGroup, bed, ...dens.map((d) => d.g)];
+  const surfaces = [sofaGroup, tower, wallShelves, bookcaseGroup, bed, workArea.g, ...dens.map((d) => d.g)];
   const furniture = ray.intersectObjects(surfaces.filter((o) => o.visible), true)
-    .find((h) => h.object.castShadow && h.object.visible);
+    .find(({ object }) => {
+      if (!object.castShadow) return false;
+      // Raycaster also hits meshes beneath a hidden furniture variant.
+      for (let node = object; node; node = node.parent) if (!node.visible) return false;
+      return true;
+    });
   let hit = null,
     best = 1e6;
   for (let c of cats) {
@@ -1022,6 +1040,7 @@ canvas.onpointerup = (e) => {
     if (part === sofaGroup) return doAction('sofa', sofaGroup.worldToLocal(furniture.point).x < 0 ? spots[0] : spots[1]);
     if (part === bookcaseGroup) return doAction('shelf');
     if (part === bed) return doAction('bed');
+    if (part === workArea.g) return doAction('mat');
     const d = dens.find((box) => box.g === part);
     if (d) {
       if (d.owner && isResident(d.owner)) select(d.owner);

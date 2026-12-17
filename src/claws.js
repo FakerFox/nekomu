@@ -217,6 +217,10 @@ function tornFabric(parent) {
   return tear;
 }
 
+function tintGrooves(track) {
+  const tint = { wood: 0xffffff, carpet: 0xb6dbf3, tatami: 0xe2efac, garden: 0xabce69 };
+  track.material.color.setHex(tint[roomFinish]);
+}
 function scoreSurface(site, paw, rip) {
   site.damage ||= group(site.surface);
   site.damage.visible = true;
@@ -226,6 +230,7 @@ function scoreSurface(site, paw, rip) {
       mat(0xffffff, { map: grooveMap, transparent: true, depthWrite: false }),
       -paw * 0.041, 0, 0.0015, false);
     grooves.rotation.z = paw * 0.045;
+    if (site.kind === 'floor') tintGrooves(grooves);
     grooves.visible = false;
     site.tracks.set(paw, grooves);
   }

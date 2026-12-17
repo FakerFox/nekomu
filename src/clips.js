@@ -33,8 +33,9 @@ const motionClips = {
   pet:     { seconds: 7.15, angle: 0.58, distance: 1.31 },
   carry:   { seconds: 4.4, angle: 0.65, distance: 1.39 },
   hug:     { seconds: 5, angle: 0.77, elevation: 0.64 },
-  groom:   { seconds: 4.4, pair: true, elevation: 0.42 },
-  snuggle: { seconds: 4, pair: true, elevation: 1.32, distance: 1.43 },
+  groom:      { seconds: 4.4, pair: true, elevation: 0.42 },
+  snuggle:    { seconds: 4, pair: true, elevation: 1.32, distance: 1.43 },
+  sitSnuggle: { seconds: 5.2, pair: true, elevation: 0.28, angle: 0.26, distance: 1.32 },
   tease:   { seconds: 2.7, pair: true, elevation: 0.88, distance: 1.66 },
   burst:   { seconds: 4.55, pair: true, tactic: 'burst', elevation: 0.68, distance: 1.65 },
   tiptoe:  { seconds: 3.2, pair: true, tactic: 'tiptoe', elevation: 0.64, distance: 1.68 },
@@ -366,6 +367,25 @@ function stageClip(stage, kind, clip, a, b, place) {
       stage.before = () => { if (a.flock) approachForNap(a, b, a.flock); };
       break;
     }
+    case 'sitSnuggle': {
+      a.catInterest = b.catInterest = 1;
+      place(b, -0.08, 0, 0);
+      act(b, 'sit', 30);
+      b.since = -2;
+      pose(b, 1);
+      place(a, 0.32, -0.58, -0.12);
+      const plan = planSideBySideSit(a, b);
+      a.flock = { ...plan, leader: b, kind: 'snuggle' };
+      go(a, plan.approach || plan.target);
+      stage.before = () => {
+        if (a.flock) approachForSit(a, b, a.flock);
+        const bg = gazeState(b);
+        bg.targetKey = 'demo:watch';
+        bg.lockPoint.set(0.58 * sin((t - 2.6) * 1.15), 0.38 + 0.08 * sin(t * 1.7), 1.85);
+        bg.lockUntil = t + 0.4;
+      };
+      break;
+    }
     case 'burst':
     case 'tiptoe':
     case 'spat':
@@ -482,6 +502,7 @@ function clipPhase(kind, c) {
       return age < 2.52 ? '相手が引っ張り返す' : age < 2.95 ? 'ひねって引く' : '2匹で踏ん張る';
     case 'groom': return age < 0.55 ? '顔を寄せる' : groomFrame(c, age)?.rest > 0.3 ? '頬を寄せ直す' : '毛づくろいする';
     case 'snuggle': return c.mode !== 'nap' ? 'そばへ歩く' : age < 1.05 ? '背中を寄せる' : '寄り添って眠る';
+    case 'sitSnuggle': return c.mode !== 'sit' ? '隣へ歩く' : age < 0.85 ? '肩を寄せて座る' : '並んで見つめる';
     case 'burst':
     case 'tiptoe': {
       if (c.mode === 'meet') return '寝ている猫に寄る';

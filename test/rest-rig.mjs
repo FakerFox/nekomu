@@ -5,6 +5,7 @@ import { checkStepJumps } from './jump-steps.mjs';
 import { checkDescent, checkProfiles, checkPawBalance } from './cats.mjs';
 import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
+import { checkFinishes } from './finishes.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
 import { checkSocialAffinity, checkSnuggleContact, checkSparContact, checkWrestle, checkPursuit } from './social.mjs';
 import { checkPlush, checkTugOutcomes, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
@@ -48,6 +49,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkEyes);
   await runScenario(browser, checkWindow);
   await runScenario(browser, checkClimate);
+  await runScenario(browser, checkFinishes);
   await runScenario(browser, checkPetting);
   await runScenario(browser, checkThunder);
   await runScenario(browser, checkSocialAffinity);

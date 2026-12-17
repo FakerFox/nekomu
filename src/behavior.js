@@ -77,9 +77,9 @@ let labels = {
   inspect: '何だろう？',
   visitorWalk: 'おもちゃを見つけた',
   punch: '猫パンチ！',
-  bedwalk: 'ベッドへ歩いています',
+  get bedwalk() { return bedName() + 'へ歩いています'; },
   stepover: '縁をまたいでいます',
-  bedrest: 'ベッドでひと休み',
+  get bedrest() { return bedName() + 'でひと休み'; },
   walk: 'おさんぽ中',
   wait: 'きょろきょろ',
   sit: 'ひとやすみ',
@@ -361,6 +361,7 @@ function act(c, mode, seconds = 0) {
   }
   c.tugStep = c.tugPlan = null;
   c.mode = mode;
+  c.toCover = false;
   c.guided = false;
   c.restAfterWatch = null;
   c.quietNap = false;
@@ -1434,6 +1435,7 @@ function tick(c, dt) {
           ? atan2(c.pushX, c.pushZ)
           : c.dir + (c.passSign || (c.id % 2 ? 1 : -1)) * 1.15;
       c.goal.copy(choose(c, rn(0.9, 2.2), away, 0.42));
+      c.toCover = false;
       c.goal.y = 0;
       c.guided = false;
       c.stuck = 0;
@@ -1534,6 +1536,8 @@ function tick(c, dt) {
       let pace =
         m === 'visitorWalk'
           ? mix(0.31, 0.79, sm(0.07, 0.6, dist)) * c.nature
+          : c.toCover
+          ? 0.83 * c.nature
           : m === 'walk' || m === 'carry' || m === 'plushSearch'
           ? 0.466 * c.nature * (c.creep ? 0.42 : c.prowl ? 0.64 : 1)
           : m === 'bedwalk'

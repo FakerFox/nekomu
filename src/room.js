@@ -100,11 +100,11 @@ const floor = mesh(
   false,
 );
 floor.rotation.x = -PI / 2;
-function fitFloor(surface, size) {
+function fitFloor(surface, size, finish, look = roomLook) {
   const sx = size.width / roomSizes.standard.width, sz = size.depth / roomSizes.standard.depth;
   surface.position.set(size.x, 0, size.z);
   surface.scale.set(sx, sz, 1);
-  surface.material.map.repeat.set(3.5 * sx, 3 * sz);
+  dressFloor(surface.material, size, finish, look);
 }
 let linen = texture(256, (g, n) => {
   g.fillStyle = '#ebdfcf';
@@ -245,6 +245,7 @@ const landTex = texture(1024, (g, n) => {
 });
 landTex.premultiplyAlpha = true;
 landTex.wrapS = landTex.wrapT = T.ClampToEdgeWrapping;
+const curtains = [];
 for (let x of [-2.62, 0.62]) {
   let g = new T.PlaneGeometry(0.74, 2.58, 90, 14),
     pos = g.attributes.position;
@@ -259,7 +260,7 @@ for (let x of [-2.62, 0.62]) {
     );
   }
   g.computeVertexNormals();
-  mesh(
+  curtains.push(mesh(
     room,
     g,
     mat(0xfff7e8, { side: T.DoubleSide, transparent: true, opacity: 0.84 }),
@@ -267,7 +268,7 @@ for (let x of [-2.62, 0.62]) {
     1.34,
     -2.52,
     false,
-  );
+  ));
 }
 const rugTex = texture(1024, (g, n) => {
   g.fillStyle = '#eee0c6';
@@ -323,6 +324,7 @@ const jade = cloth(0x66857b),
   sand = cloth(0xffebc2),
   sienna = cloth(0xde7754);
 const sofaPillows = [];
+const upholstery = jade.clone();
 let sofaArm;
 function sofa() {
   let g = group(room, 1.78, 0, -2.022);
@@ -333,11 +335,11 @@ function sofa() {
       ao(g, s * 0.897, k * 0.331, 0.24, 0.24);
     }
   box(g, walnut, 0, 0.199, 0, 2.15, 0.083, 0.873, 0.027);
-  box(g, jade, 0, 0.287, 0, 2.14, 0.137, 0.9, 0.045);
+  box(g, upholstery, 0, 0.287, 0, 2.14, 0.137, 0.9, 0.045);
   for (let s of [-1, 1]) {
-    box(g, jade, s * 0.464, 0.4, 0.064, 0.915, 0.17, 0.728, 0.065);
-    box(g, jade, s * 0.467, 0.627, -0.298, 0.937, 0.695, 0.25, 0.081).rotation.x = -0.137;
-    const arm = box(g, jade, s * 0.996, 0.464, 0, 0.17, 0.443, 0.918, 0.066);
+    box(g, upholstery, s * 0.464, 0.4, 0.064, 0.915, 0.17, 0.728, 0.065);
+    box(g, upholstery, s * 0.467, 0.627, -0.298, 0.937, 0.695, 0.25, 0.081).rotation.x = -0.137;
+    const arm = box(g, upholstery, s * 0.996, 0.464, 0, 0.17, 0.443, 0.918, 0.066);
     if (s < 0) sofaArm = arm;
     let pillow = box(g, s > 0 ? sienna : sand, s * 0.675, 0.656, -0.016, 0.427, 0.438, 0.189, 0.085);
     pillow.rotation.set(-0.34, s * -0.4, s * -0.24);
@@ -378,15 +380,19 @@ function plant(x, z, h, y = 0, base = 0xe4b698) {
 const windowPlant = plant(-1.52, -2.28, 1.22);
 const towerPlant = plant(2.86, 2.13, 1.17, 0, 0xb56545);
 const shelfDepth = 0.62;
+const shelfTimber = wood.clone();
 function shelf(x, z, theta) {
   let g = group(room, x, 0, z);
   g.rotation.y = theta;
   ao(g, 0, 0, 2.78, 1.14, 0.59);
   const topY = 0.866,
     thickness = 0.045;
-  for (let y of [0.13, 0.494, topY]) box(g, wood, 0, y, 0, 1.89, thickness, shelfDepth, 0.008);
-  for (let x of [-0.912, -0.22, 0.37, 0.912])
-    box(g, wood, x, 0.468, 0, 0.041, 0.815, shelfDepth - 0.007, 0.005);
+  box(g, shelfTimber, 0, topY, 0, 1.89, thickness, shelfDepth, 0.008);
+  const books = group(g);
+  books.name = 'books';
+  for (const y of [0.13, 0.494]) box(books, shelfTimber, 0, y, 0, 1.89, thickness, shelfDepth, 0.008);
+  for (const x of [-0.912, -0.22, 0.37, 0.912])
+    box(books, shelfTimber, x, 0.468, 0, 0.041, 0.815, shelfDepth - 0.007, 0.005);
   let bookColors = [0x993b2c, 0x747862, 0x365763, 0xf5e9cb, 0xd4994b, 0x48534b];
   for (let y of [0.153, 0.516])
     for (let x of [-0.86, -0.169, 0.419]) {
@@ -394,8 +400,8 @@ function shelf(x, z, theta) {
       for (let i = 0; i < n; i++) {
         let h = rn(0.185, 0.317),
           c = bookColors[Math.floor(rand() * 6)];
-        box(g, c, x + i * 0.065 + 0.03, y + h / 2, 0.148, 0.059, h, 0.247, 0.003);
-        box(g, 0xdcc397, x + i * 0.065 + 0.03, y + h * 0.79, 0.273, 0.052, 0.009, 0.003);
+        box(books, c, x + i * 0.065 + 0.03, y + h / 2, 0.148, 0.059, h, 0.247, 0.003);
+        box(books, 0xdcc397, x + i * 0.065 + 0.03, y + h * 0.79, 0.273, 0.052, 0.009, 0.003);
       }
     }
   // Two landing strips on a single bookcase, clear of the ornaments.
@@ -431,12 +437,11 @@ function print(x, z, y, w, a) {
   mesh(g, new T.PlaneGeometry(w * 0.796, w * 0.976), mat(0xffffff, { map: t }), 0, 0, 0.027);
   return g;
 }
-print(1.96, -2.767, 1.64, 0.81, 0);
+const backPrint = print(1.96, -2.767, 1.64, 0.81, 0);
 const sidePrint = print(roomSize.right - 0.028, 0.15, 1.24, 1.21, -PI / 2);
 const frontPrint = print(-1.98, roomSize.front - 0.031, 1.27, 0.94, PI);
 function fitRoom(size) {
   roomSize = size;
-  fitFloor(floor, size);
   const base = roomSizes.standard;
   for (const o of [backTrim, frontTrim, frontPanel]) {
     o.position.x = size.x;
@@ -467,8 +472,10 @@ let bed = group(room, -2.28, 0, 1.62);
 // The low cushion and the raised seam share their profile with bedHeight().
 bed.scale.y = 0.5;
 ao(bed, 0, 0, 1.24, 0.95, 0.54);
-oval(bed, sand, 0, 0.075, 0, 0.421, 0.071, 0.354);
-let border = mesh(bed, new T.TorusGeometry(0.349, 0.084, 24, 80), sienna, 0, 0.124, 0);
+const roundBed = group(bed);
+roundBed.name = 'roundBed';
+oval(roundBed, sand, 0, 0.075, 0, 0.421, 0.071, 0.354);
+let border = mesh(roundBed, new T.TorusGeometry(0.349, 0.084, 24, 80), sienna, 0, 0.124, 0);
 border.rotation.x = PI / 2;
 border.scale.y = 0.84;
 

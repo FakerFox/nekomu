@@ -59,11 +59,64 @@ export async function checkLayout(browser) {
     assert.ok(large.attached && large.clear && large.size === 'wide');
     await page.evaluate(() => window.checkOverview());
     assert.ok(Math.abs(large.bed[0] - 5.62) < 0.025 && Math.abs(large.bed[1] - 3.2) < 0.025);
+    // R24 saves have two furniture plans but no finish.
+    const savedRooms = await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem('nekomu.layout.v2'));
+      delete data.finish;
+      delete data.look;
+      localStorage.setItem('nekomu.layout.v2', JSON.stringify(data));
+      return data.rooms;
+    });
     await openRoom();
     assert.deepEqual(await page.evaluate(() => window.layoutState()), large);
+    assert.equal(large.finish, 'wood');
+    await page.click('#decorate');
+    await page.click('[data-finish=tatami]');
+    assert.equal(await page.innerText('#pieceTitle'), '座布団');
+    assert.equal(await page.evaluate(() => window.layoutState().finish), 'wood');
+    await save();
+    await openRoom();
+    assert.deepEqual(await page.evaluate(() => window.layoutState()), { ...large, finish: 'tatami' });
     await page.click('#decorate');
     await page.click(standard);
+    assert.equal(await page.getAttribute('[data-finish=tatami]', 'aria-pressed'), 'true');
+    await page.click('[data-finish=garden]');
+    await page.click('#styleMode');
+    assert.equal(await page.inputValue('#shelfType'), 'herbs');
+    assert.equal(await page.inputValue('#matType'), 'picnic');
+    await page.fill('#sofaColor', '#864182');
+    await page.selectOption('#shelfMaterial', 'teak');
+    assert.equal(await page.evaluate(() => window.lookState().sofa), '66857b');
+    await page.click('#cancelRoom');
+    await page.waitForSelector('body > #world');
+    assert.deepEqual(await page.evaluate(() => window.layoutState()), { ...large, finish: 'tatami' });
+    await page.click('#decorate');
+    await page.click('#styleMode');
+    assert.equal(await page.inputValue('#shelfMaterial'), 'oak');
+    await page.click('[data-finish=wood]');
+    await page.selectOption('#floorMaterial', 'maple');
+    await page.selectOption('#shelfMaterial', 'walnut');
+    await page.fill('#sofaColor', '#3263a2');
+    await page.click('[data-finish=garden]');
+    await page.selectOption('#matType', 'blanket');
     await save();
+    await openRoom();
+    assert.deepEqual(await page.evaluate(() => window.lookState()), {
+      sofa: '3263a2', pad: '66857b', wood: 'maple', shelf: 'walnut', herbs: true,
+      books: false, laptop: false, blanket: true, picnic: false,
+    });
+    assert.equal(await page.textContent('#shelf'), '園芸棚');
+    await page.click('#decorate');
+    await page.click(standard);
+    await page.click('[data-finish=wood]');
+    await page.click('#styleMode');
+    assert.equal(await page.inputValue('#shelfType'), 'books');
+    assert.equal(await page.inputValue('#matType'), 'laptop');
+    assert.equal(await page.inputValue('#floorMaterial'), 'maple');
+    await page.click('#resetLook');
+    await save();
+    assert.equal(await page.evaluate(() => window.lookState().sofa), '66857b');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('nekomu.layout.v2')).rooms), savedRooms);
     assert.deepEqual(await page.evaluate(() => window.layoutState()), result);
     await openRoom();
     await page.click('#decorate');
@@ -96,6 +149,13 @@ export async function checkLayout(browser) {
     assert.equal(await page.getAttribute('body', 'data-changing'), null);
     assert.ok(await page.isHidden('#decorate'));
     await page.tap('#toggleUI');
+    await page.tap('#decorate');
+    await page.tap('[data-finish=carpet]');
+    await save();
+    assert.deepEqual(await page.evaluate(() => window.layoutState()), { ...result, finish: 'carpet' });
+    await page.tap('#decorate');
+    await page.tap('[data-finish=wood]');
+    await save();
     await page.tap('#decorate');
     await page.tap(wide);
     await page.tap('#resetRoom');
@@ -143,8 +203,14 @@ export async function checkLayout(browser) {
 function setup() {
   paused = true;
   climate.off = true;
+  window.lookState = () => ({
+    sofa: upholstery.color.getHexString(), pad: jade.color.getHexString(),
+    wood: roomLook.wood, shelf: roomLook.shelf,
+    ...Object.fromEntries([...Object.keys(shelfTypes), ...Object.keys(matTypes)]
+      .map(id => [id, room.getObjectByName(id).visible])),
+  });
   window.layoutState = () => ({
-    size: roomSize.id, bed: homeLayout.bed, tower: homeLayout.tower,
+    size: roomSize.id, finish: roomFinish, bed: homeLayout.bed, tower: homeLayout.tower,
     attached: cats[4].place === lookout && range(cats[4].p, lookout.top) < 0.001,
     clear: cats.every((c) => c.place || valid(c.p)),
   });

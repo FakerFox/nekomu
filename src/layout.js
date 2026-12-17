@@ -102,14 +102,15 @@ function layoutFloor(blocks, bounds) {
   const turns = gates.filter(([a]) => connected.has(a)).map(([a, z]) => V(a.left, 0, z));
   return { areas, turns };
 }
-function inspectLayout(data, size = roomSize) {
+function inspectLayout(data, size = roomSize, pieceName = (id, name) => name) {
   const invalid = (error, id) => ({ error, id });
   const occupied = fixedSpace.slice(), obstacles = [stepBlock];
   const defaults = defaultLayouts[size.id], { walk } = size;
   const anchors = new Map();
   let stock = true;
   for (const piece of roomPieces) {
-    const { id, name, group, padding } = piece, item = data?.[id];
+    const { id, group, padding } = piece, item = data?.[id];
+    const name = pieceName(id, piece.name);
     if (!Array.isArray(item) || item.length !== 3 || !item.every(Number.isFinite) ||
         !Number.isInteger(item[2]) || item[2] < 0 || item[2] > 3 || (id === 'rug' && item[2]))
       return invalid('配置データを読み込めません。', id);
@@ -142,14 +143,14 @@ function inspectLayout(data, size = roomSize) {
   for (const [name, points] of [
     ['猫ドア', queueSpots],
     ['窓辺', [V(windowStand.x, 0, walk.back), windowStand]],
-    ['壁の爪とぎ', [V(walk.right, 0, wallClawZ)]], ['パソコン', [anchors.get(workArea.sitPoint)]],
+    ['壁の爪とぎ', [V(walk.right, 0, wallClawZ)]], ['敷物', [anchors.get(workArea.sitPoint)]],
   ]) {
     if (points.some((p) => !reachable(p))) return invalid(name + 'への通り道を空けてください。');
   }
   for (const [id, places] of [['sofa', spots], ['shelf', shelfSpots], ['tower', platforms]]) {
     if (places.some((s) => !clearPath(anchors.get(s.base), anchors.get(s.top), id))) {
       const piece = roomPieces.find((f) => f.id === id);
-      return invalid(piece.name + 'の前に、猫が跳べる空間を空けてください。', id);
+      return invalid(pieceName(id, piece.name) + 'の前に、猫が跳べる空間を空けてください。', id);
     }
   }
   for (const [i, box] of [...dens, litterBox].entries()) {
@@ -161,7 +162,7 @@ function inspectLayout(data, size = roomSize) {
   if (!clearPath(base, center, 'bed')) {
     base = Array.from({ length: 8 }, (_, i) => ahead(center, i * PI / 4, 0.89))
       .find((q) => clearPath(q, center, 'bed'));
-    if (!base) return invalid('猫ベッドの周りに通り道を空けてください。', 'bed');
+    if (!base) return invalid(pieceName('bed', '猫ベッド') + 'の周りに通り道を空けてください。', 'bed');
     base.y = 0;
     anchors.set(bedSpot.base, base);
   }
@@ -184,9 +185,13 @@ function crossesBlock(p, q, b) {
   return low < high;
 }
 
-function installLayout(data, plan) {
+function installLayout(data, plan, finish = roomFinish, look = roomLook) {
   const previous = homeLayout;
-  if (roomSize !== plan.size) fitRoom(plan.size);
+  if (roomSize !== plan.size || finish !== roomFinish || look !== roomLook) {
+    if (roomSize !== plan.size) fitRoom(plan.size);
+    roomLook = look;
+    applyFinish(finish);
+  }
   homeLayout = data;
   walkAreas = plan.areas;
   bends = plan.turns;
@@ -300,18 +305,19 @@ function loadLayout() {
       if (size.id === saved.active) activePlan = plan;
     }
     const data = homeLayouts[saved.active];
-    installLayout(data, activePlan ?? inspectLayout(data, roomSizes[saved.active]));
+    const finish = typeof saved.finish === 'string' && Object.hasOwn(roomFinishes, saved.finish) ? saved.finish : 'wood';
+    installLayout(data, activePlan ?? inspectLayout(data, roomSizes[saved.active]), finish, readLook(saved.look));
   } catch {
     layoutReadError = lastLayout === null && legacyLayout === null ? 'このブラウザでは配置を保存できません。'
       : '保存した配置を読み込めませんでした。初期配置を表示しています。';
   }
 }
-function saveLayout(rooms, plan) {
+function saveLayout(rooms, plan, finish = roomFinish, look = roomLook) {
   try {
     if (localStorage.getItem(layoutKey) !== lastLayout ||
         (lastLayout === null && localStorage.getItem(legacyLayoutKey) !== legacyLayout))
       return '別のタブで配置が変わりました。再読み込みしてください。';
-    const encoded = JSON.stringify({ active: plan.size.id, rooms });
+    const encoded = JSON.stringify({ active: plan.size.id, rooms, finish, look });
     localStorage.setItem(layoutKey, encoded);
     lastLayout = encoded;
     layoutReadError = '';
@@ -319,6 +325,13 @@ function saveLayout(rooms, plan) {
     layoutReadError = '配置はこのページを開いている間だけ有効です。';
   }
   homeLayouts = rooms;
-  installLayout(rooms[plan.size.id], plan);
+  const data = rooms[plan.size.id];
+  // A finish change does not invalidate a jump, an approach or a shared nap.
+  if (plan.size !== roomSize || data !== homeLayout) installLayout(data, plan, finish, look);
+  else if (finish !== roomFinish || look !== roomLook) {
+    roomLook = look;
+    applyFinish(finish);
+    refreshShade();
+  }
   return '';
 }

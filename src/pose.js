@@ -301,7 +301,8 @@ function pose(c, dt) {
   const scratchCycle = 34 * care + 0.56 * sin(6 * care);
   const stroke = burst * sin(scratchCycle);
   const tap = burst * (0.5 + 0.5 * cos(scratchCycle));
-  let action = interaction(c, age),
+  let action = interaction(c, age, dt),
+    grip = wrestlingPose(c, dt),
     duel = fade('duel', action?.warn || 0, 14),
     spar = mode === 'spar' ? duel : 0,
     toyWarn = duel - spar;
@@ -325,6 +326,7 @@ function pose(c, dt) {
     recoil = action?.flinch || 0,
     boxTilt = D ? hump((D.v - 0.19) / 0.53) : 0;
   let raise = action?.lift || 0;
+  const lunge = action?.drive ?? slap, deflect = action?.deflect || 0;
   let stalking = mode === 'stalk',
     aim = fade('aim', +stalking, 9),
     prowl = fade('prowlPose', +(mode === 'walk' && !!c.prowl), 6),
@@ -387,7 +389,7 @@ function pose(c, dt) {
       0.102 * charge -
       0.101 * land +
       0.017 * toyWarn +
-      0.039 * recoil -
+      (spar ? 0.012 : 0.039) * recoil -
       0.011 * slap,
     0.115 - 0.064 * sit + 0.023 * foreReach + 0.004 * eat + 0.014 * stretchFront - 0.036 * stretchArch,
   );
@@ -427,7 +429,7 @@ function pose(c, dt) {
   // Start drawing the muzzle back on the last stride, before the warning pose takes over.
   const distance = meeting && c.partner ? 2 * range(c.p, c.partner.p) / (c.size + c.partner.size) : Infinity;
   const drawBack = sm(0.78, 0.54, distance) * (1 - spar);
-  rear.y += 0.032 * spar + 0.009 * display + 0.014 * toyWarn - 0.029 * curiousPose - 0.04 * recoil - 0.018 * raise;
+  rear.y += 0.032 * spar + 0.009 * display + 0.014 * toyWarn - 0.029 * curiousPose - (spar ? 0.015 : 0.04) * recoil - 0.018 * raise;
   rear.x += 0.077 * flank;
   chest.x -= 0.01 * flank;
   rear.y -= 0.046 * duck + 0.064 * cower + 0.028 * prowl;
@@ -438,8 +440,8 @@ function pose(c, dt) {
   const sparHeight = spar && c.partner ? spar * (1 - 0.34 * display) * (c.partner.size / c.size - 1) : 0;
   chest.y += 0.075 * sparHeight;
   chest.z -= 0.03 * display;
-  chest.z += -0.015 * (spar + drawBack) - 0.026 * toyWarn - 0.03 * recoil + 0.043 * slap - 0.013 * raise;
-  chest.x -= 0.024 * raise * (action?.paw || 0);
+  chest.z += -0.015 * (spar + drawBack) - 0.026 * toyWarn - (spar ? 0.016 : 0.03) * recoil + 0.043 * lunge - 0.013 * raise;
+  chest.x += 0.009 * deflect - (0.024 * raise - 0.019 * spar * lunge) * (action?.paw || 0);
   rear.z -= 0.006 * spar + 0.018 * toyWarn + 0.024 * recoil;
   // Brace on the forepaws. Each cat yields as the other pulls, then both
   // lean back on the last pull and spring away when the stitching gives.
@@ -524,6 +526,7 @@ function pose(c, dt) {
       (1 - (rest?.body ?? 0));
     if (lounge) ({ pitch: spinePitch, yaw, roll } = loungeSpine(lounge, i, p, spinePitch, yaw, roll));
     if (rb) ({ pitch: spinePitch, yaw, roll } = rubSpine(rb, i, p, spinePitch, yaw, roll));
+    if (grip) ({ pitch: spinePitch, yaw, roll } = wrestlingSpine(grip, i, p, spinePitch, yaw, roll));
     if (rest) {
       reclineSpine(rest, i, p);
       roll = roll * (1 - rest.body) + rest.angle[i];
@@ -715,7 +718,10 @@ function pose(c, dt) {
   hp.z += walkLoad * (-0.009 + 0.0026 * sin(2 * cyc - 0.7));
   hp.z += 0.007 * curiousPose - 0.033 * slap * curiousPose - 0.006 * duel;
   // Let the shoulder lead the strike without pushing both muzzles together.
-  hp.z -= 0.034 * drawBack + 0.025 * spar * slap;
+  hp.z -= 0.034 * drawBack + 0.025 * spar * lunge;
+  hp.x += 0.023 * deflect;
+  look += 0.42 * deflect;
+  hp.y -= 0.021 * spar * (recoil - abs(deflect));
   // Keep the crown just above the hollow behind the ears. The low neck
   // reaches along the angled torso, the muzzle turns back to the other cat.
   hp.y -= 0.033 * display;
@@ -776,6 +782,7 @@ function pose(c, dt) {
       gx.headRoll,
   );
   if (rb) rubHead(rb, hp, headQ);
+  if (grip) wrestlingHead(grip, hp, headQ);
   if (lounge) loungeHead(lounge, chest, hp, headQ, look);
   if (rest) restHead(rest, chest, hp, headQ);
   if (jerk) headQ.slerp(rot(-0.12, 2.1, 0.48), jerk);
@@ -822,6 +829,7 @@ function pose(c, dt) {
     sm(0.158, 0.024, abs(c.blink - t - 0.19)) * gx.blinkScale * (lt ? lt.blinkScale : 1) * (1 - rigid) * (1 - display),
     flinch * 0.88,
     mode === 'spar' ? sm(0, 0.6, recoil) * 0.9 : 0,
+    grip ? grip.weight * grip.fold * (0.38 + 0.51 * max(grip.impact, grip.heave)) : 0,
     bonk * sm(1.35, 0.35, age) * 0.95,
     pet * 0.96,
     curl * (1 - 0.86 * wake) * drowsy,
@@ -840,7 +848,7 @@ function pose(c, dt) {
   poseEyes(m, c.pupilWidth, closed, gx.eyeYaw + (pw?.eyeYaw || 0), gx.eyePitch + (pw?.eyePitch || 0), gx.lidSquint, glare);
   // Fan the ears out with the tips still raised. Each cat holds a slightly
   // different angle and pins them closer to the skull when it recoils.
-  const earLift = (0.8 * spar + 0.2 * display) * (1 - 0.58 * recoil);
+  const earLift = (0.8 * spar + 0.2 * display) * (1 - 0.58 * recoil) * (1 - 0.8 * (grip?.fold || 0));
   const earTilt = 0.56 + 0.09 * cos(c.offset);
   for (let i = 0; i < 2; i++) {
     let s = i ? 1 : -1,
@@ -864,7 +872,7 @@ function pose(c, dt) {
         gx.earZ[i] +
         s * ((lt?.earZ || 0) + (rb?.earZ || 0)),
     );
-    if (rest) restEar(i, m[39], earQ);
+    if (rest || grip) restEar(i, m[39], earQ);
     pivot(m[40 + i], p, p, earQ).premultiply(m[39]);
   }
   let lickAmount = cl(
@@ -1052,7 +1060,12 @@ function pose(c, dt) {
       ankle.lerp(ank, sprint);
       mid.lerp(bend, sprint);
     }
-    if (striking && raise > 0) {
+    if (striking && mode === 'spar') {
+      // The wrist trails the pad around the cheek and folds underneath on return.
+      const wrist = toe.clone().add(V(s * 0.025 * slap, 0.018 * action.curl, -0.039));
+      ankle.lerp(wrist, raise);
+      mid.lerp(limbPoint(root, wrist, 0.102, 0.098, V(s * 0.42, -1, -0.65)), raise);
+    } else if (striking && raise > 0) {
       ankle.lerp(toe.clone().add(V(0, 0.034 - 0.033 * slap, 0.012 - 0.052 * slap)), raise);
       mid.lerp(
         V()
@@ -1122,6 +1135,7 @@ function pose(c, dt) {
     if (rest) restLeg(rest, m, b, ref, front, s, root, mid, ankle, toe, pawQ, swat, twitch);
     else {
       if (lounge) loungeLeg(lounge, m, front, s, root, mid, ankle, toe, pawQ);
+      if (grip) wrestlingLeg(grip, front, s, root, mid, ankle, toe, pawQ);
       if (hd && front) handLeg(hd, s, root, mid, ankle, toe, pawQ);
       if (claws && front) clawLeg(c, claws, s, root, mid, ankle, toe, pawQ);
       if (front && mode === 'windowWatch' && c.windowKind === 'rain' && s === c.windowPaw)
@@ -1196,6 +1210,10 @@ function pose(c, dt) {
     if (pw) ({ angle, yaw } = perchTail(pw, angle, yaw, tm, f));
     ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
     if (spar) angle = mix(angle, -0.57 - 0.51 * sin(PI * f) + 0.53 * sm(0.6, 1, f), spar);
+    if (grip) {
+      angle = mix(angle, -0.24 + 0.18 * sin(14 * grip.u - 4 * f), grip.weight);
+      yaw += grip.weight * grip.side * (0.38 + 0.44 * f * sin(17 * grip.u - 5 * f));
+    }
     if (display) {
       angle += display * (0.79 * sm(0.39, 0, f) - 0.27 * sm(0.16, 0.52, f));
       yaw = mix(yaw, 0.26 * sin(tm * 5 - 3 * f), display);

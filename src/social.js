@@ -49,6 +49,11 @@ function baseAffinity(ia, ib) {
 function catAffinity(a, b) {
   const key = pairId(a, b);
   if (!key) return 0;
+  if (actors.includes(a) && actors.includes(b)) {
+    if (review?.kind === 'wrestle') return -1;
+    if (review?.kind === 'snuggle') return 1;
+    return baseAffinity(a.id, b.id);
+  }
   if (!affinityMap.has(key)) {
     const ia = typeof a === 'number' ? a : a.id;
     const ib = typeof b === 'number' ? b : b.id;
@@ -66,6 +71,7 @@ function setAffinity(a, b, value) {
 }
 
 function nudgeAffinity(a, b, delta) {
+  if (inReplay(a)) return;
   setAffinity(a, b, catAffinity(a, b) + delta);
 }
 
@@ -189,7 +195,6 @@ function tickSocial(c, dt) {
     c.humanBlend = 0;
     c.catBlend = 0;
     c.catAlert = 0;
-    c.snuggleWith = null;
     return;
   }
 
@@ -348,12 +353,30 @@ function tickFlockMember(c) {
       !buddy.root?.visible ||
       buddy.place ||
       buddy.flight ||
+      buddy.exit ||
       tucked(buddy) ||
       t > f.until ||
       !socialCanAct(c) ||
+      !isBonded(c, buddy) ||
       range(buddy.p, f.target) > 0.95
     ) {
       c.flock = null;
+      return;
+    }
+    // A friend may start coming over while the sleeper is circling.
+    // Wait for the last footfall before choosing which flank to approach.
+    if (f.circling) {
+      if (buddy.mode !== 'napCircle') {
+        c.flock = null;
+        if (buddy.mode === 'nap') seekSnuggle(c, buddy);
+      } else if (c.mode === 'walk' && range(c.p, c.goal) < 0.16) {
+        act(c, 'wait', 8);
+        c.heading = yaw(c.p, buddy.p);
+      }
+      return;
+    }
+    if (f.back) {
+      approachForNap(c, buddy, f);
       return;
     }
     if (c.mode === 'walk' && range(c.p, c.goal) < 0.16) {
@@ -593,6 +616,70 @@ function socialTail(c, angle, tailYaw, tm, f, ctx) {
   return { angle, yaw: tailYaw };
 }
 
+// The curled spine bends towards local +x. Bring the two outer flanks
+// together, with the faces and the wrapped tails on the open sides.
+function planBackToBackNap(c, buddy) {
+  if (buddy.mode !== 'nap' || buddy.sleepPlan.poses || buddy.snuggleWith || buddy.partner) return null;
+  // Half-width of the folded coat near the waist, measured on the posed mesh.
+  const width = (o) => (0.118 + 0.017 * o.plump) * o.size;
+  const shoulder = ahead(buddy.p, buddy.dir, 0.026 * (buddy.size + c.size));
+  const side = buddy.dir - PI / 2;
+  const back = ahead(shoulder, side, width(c) + width(buddy));
+  const target = ahead(back, side, 0.043 * c.size);
+  // Turn before the last few steps so the nose does not sweep through the sleeper.
+  const beside = range(c.p, target) < 0.06 && abs(ang(c.dir - buddy.dir - PI)) < 0.35;
+  const approach = beside ? null : ahead(target, buddy.dir, 0.33 * c.size);
+  const open = (p) => valid(p) && clear(p, 0.35, c, buddy);
+  if (!open(back) || !open(target) || !straightWalk(target, back)) return null;
+  if (approach && (!open(approach) || !straightWalk(approach, target))) return null;
+  return { back, target, approach, anchor: buddy.p.clone() };
+}
+
+function approachForNap(c, buddy, f) {
+  if (buddy.mode !== 'nap' || buddy.sleepPlan.poses || buddy.partner || buddy.snuggleWith ||
+      c.mode !== (f.arrived ? 'wait' : 'walk') || range(buddy.p, f.anchor) > 0.01 ||
+      !clear(f.back, 0.32, c, buddy)) {
+    c.flock = null;
+    return;
+  }
+  if (!f.arrived) {
+    if (range(c.p, c.goal) > 0.06) return;
+    if (f.approach) {
+      f.approach = null;
+      c.goal.copy(f.target);
+      return;
+    }
+    f.arrived = true;
+    act(c, 'wait', 3);
+    c.heading = buddy.dir + PI;
+    return;
+  }
+  if (abs(ang(c.dir - c.heading)) > 0.03 || c.speed > 0.02 || c.ground?.some((g) => g.air)) return;
+  c.flock = null;
+  if (range(c.p, f.back) > 0.115 || !straightWalk(c.p, f.back)) return;
+  c.snuggleWith = buddy;
+  buddy.snuggleWith = c;
+  act(c, 'nap', rn(26, 58));
+  c.sleepPlan.snug = { from: c.p.clone(), to: f.back, anchor: f.anchor };
+  nudgeAffinity(c, buddy, 0.02);
+}
+
+// Only the newcomer shifts its weight as the legs fold. Never pull a
+// displaced sleeper back to its old spot after a collision or a room edit.
+function settleSnuggle(c, dt) {
+  const fit = c.sleepPlan.snug, buddy = c.snuggleWith;
+  const age = t - c.since;
+  const settling = age - dt < 1.05;
+  const expected = settling ? fit.from.clone().lerp(fit.to, sm(0.08, 1.05, age - dt)) : fit.to;
+  if (!buddy || buddy.snuggleWith !== c || buddy.mode !== 'nap' || buddy.sleepPlan.poses ||
+      buddy.partner || c.partner || range(buddy.p, fit.anchor) > 0.01 ||
+      range(c.p, expected) > 0.01) {
+    c.sleepPlan.snug = null;
+    return;
+  }
+  if (settling) c.p.lerpVectors(fit.from, fit.to, sm(0.08, 1.05, age));
+}
+
 // Helper: pick a cozy floor spot right beside a bonded friend for snuggling.
 function pickSnuggleSpot(c, buddy) {
   const gap = 0.38 * (c.size + buddy.size) * 0.5;
@@ -621,7 +708,7 @@ function pickSnuggleSpot(c, buddy) {
 
 // Walk over and curl up right beside a bonded friend.
 function seekSnuggle(c, preferred = null) {
-  if (!socialCanAct(c) || c.flock || isAloof(c)) return false;
+  if (!socialCanAct(c) || c.flock || c.snuggleWith || isAloof(c)) return false;
   let best = null;
   let bestScore = -1e9;
 
@@ -643,11 +730,20 @@ function seekSnuggle(c, preferred = null) {
   }
   if (!best) return false;
 
+  if (cats.some((o) => o.flock?.back && o.flock.leader === best)) return false;
+  const nap = planBackToBackNap(c, best);
+  if (nap) {
+    c.flock = { kind: 'snuggle', leader: best, ...nap, until: t + 13 };
+    go(c, nap.approach || nap.target);
+    return true;
+  }
+
   const q = pickSnuggleSpot(c, best);
   if (!q) return false;
 
   // Already right beside the bonded friend: settle down immediately.
-  if (range(c.p, best.p) < 0.56 && range(c.p, q) < 0.25) {
+  const circling = best.mode === 'napCircle';
+  if (!circling && range(c.p, best.p) < 0.56 && range(c.p, q) < 0.25) {
     c.heading = best.dir + rn(-0.32, 0.32);
     c.snuggleWith = best;
     if (SNUGGLE_ACTIVE_MODES.has(best.mode) && !best.snuggleWith) best.snuggleWith = c;
@@ -657,7 +753,7 @@ function seekSnuggle(c, preferred = null) {
     return true;
   }
 
-  c.flock = { kind: 'snuggle', leader: best, target: q.clone(), arrived: false, until: t + 13 };
+  c.flock = { kind: 'snuggle', leader: best, target: q.clone(), circling, until: t + 13 };
   go(c, q, 'walk');
   return true;
 }

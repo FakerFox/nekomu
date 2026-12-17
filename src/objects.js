@@ -185,7 +185,8 @@ function toyStep(dt) {
   tipZ = cl(tipZ + spinZ * dt, -0.8, 0.8);
   stalk.rotation.set(tipX, 0.48 + tipZ * 0.65, tipZ, 'ZXY');
 }
-function interaction(c, age) {
+function interaction(c, age, dt = 0) {
+  if (c.wrestle) return { warn: 0.94 * sm(wrestleDuration, wrestleDuration - 0.4, t - c.wrestle.start) };
   if (c.feather) return featherAction(c, age);
   if (c.mode === 'knock') return knockAction(c);
   if (c.mode === 'reachBed') return ledgeAction(c);
@@ -195,21 +196,18 @@ function interaction(c, age) {
     const flinch = sm(0.75, 0.89, age) * sm(1.38, 1.03, age);
     return { paw: c.sparPaw, kind: 'probe', lift, reach, curl: lift - reach, flinch, pitch: 0.55 - 0.33 * flinch };
   }
-  let toy = c.mode === 'punch',
-    fight = c.mode === 'spar';
-  if (!toy && !fight) return null;
-  let hits = toy ? taps : c.lead ? [1.24, 2.25, 2.57, 3.59] : [1.79, 3.02, 3.31];
-  let answer = c.lead ? [1.79, 3.02, 3.31] : [1.24, 2.25, 2.57, 3.59];
+  if (c.mode === 'spar') return sparAction(c, age, dt);
+  if (c.mode !== 'punch') return null;
+  const hits = taps;
   let reach = 0,
     lift = 0,
     paw = -1,
     kind = 'probe',
     follow = 0,
-    curl = 0,
-    flinch = 0;
+    curl = 0;
   for (let i = 0; i < hits.length; i++) {
     let a = age - hits[i],
-      slow = toy && i === 0;
+      slow = i === 0;
     if (a < -(slow ? 0.71 : 0.157) || a > 0.206) continue;
     let l = sm(slow ? -0.71 : -0.157, slow ? -0.31 : -0.072, a) * sm(0.206, 0.068, a);
     // Leave the working paw raised between short strokes.
@@ -217,29 +215,17 @@ function interaction(c, age) {
     if (hits[i + 1] - hits[i] < 0.4 && a > 0) l = max(l, 0.78 * sm(0.206, 0.154, a));
     if (l <= lift) continue;
     lift = l;
-    const stroke = toy
-      ? toyStroke(c, i)
-      : { paw: c.sparPaw, kind: (c.lead ? i === 0 : i < 2) ? 'bat' : 'poke' };
+    const stroke = toyStroke(c, i);
     paw = stroke.paw;
     kind = stroke.kind;
-    // Hold contact for a few frames before following through and recoiling.
-    if (fight) {
-      reach = sm(-0.089, 0, a) * sm(0.13, 0.052, a);
-      follow = sm(0.018, 0.103, a) * sm(0.153, 0.07, a);
-    } else {
-      reach = sm(slow ? -0.46 : -0.089, 0, a) * sm(slow ? 0.19 : 0.13, slow ? 0.046 : 0.021, a);
-      follow = slow ? 0 : sm(-0.018, 0.056, a) * sm(0.153, 0.07, a);
-    }
+    reach = sm(slow ? -0.46 : -0.089, 0, a) * sm(slow ? 0.19 : 0.13, slow ? 0.046 : 0.021, a);
+    follow = slow ? 0 : sm(-0.018, 0.056, a) * sm(0.153, 0.07, a);
     curl = l * (1 - reach);
   }
-  if (fight)
-    for (let q of answer) flinch = max(flinch, sm(q + 0.038, q + 0.14, age) * sm(q + 0.27, q + 0.14, age));
-  if (toy) flinch = 0.46 * sm(1.19, 1.45, age) * sm(2.15, 1.62, age);
-  let tilt = toy ? sm(0, 0.32, age) * sm(1.04, 0.53, age) - 0.78 * sm(3.48, 3.75, age) * sm(4.4, 4, age) : 0;
-  let warn = fight
-    ? sm(0.02, 0.36, age) * sm(4.23, 3.66, age)
-    : 0.22 * sm(1.14, 1.36, age) * sm(2.34, 1.65, age);
-  return { toy, paw, kind, lift, reach, follow, curl, flinch, tilt, warn };
+  const flinch = 0.46 * sm(1.19, 1.45, age) * sm(2.15, 1.62, age);
+  const tilt = sm(0, 0.32, age) * sm(1.04, 0.53, age) - 0.78 * sm(3.48, 3.75, age) * sm(4.4, 4, age);
+  const warn = 0.22 * sm(1.14, 1.36, age) * sm(2.34, 1.65, age);
+  return { toy: true, paw, kind, lift, reach, follow, curl, flinch, tilt, warn };
 }
 
 function strikingPaw(c, action, foot) {
@@ -267,11 +253,17 @@ function strikingPaw(c, action, foot) {
     target.applyMatrix4(o.sparHead ?? o.m[39]).multiplyScalar(o.size).applyQuaternion(o.root.quaternion).add(o.p);
     target.sub(c.p).applyAxisAngle(V(0, 1, 0), -c.dir).divideScalar(c.size);
     if (bat) target.add(V(s * 0.017, -0.014, 0));
-    target.z = min(0.347, target.z - 0.021) - (bat ? 0.03 : 0.016) * follow;
-    foot.lerp(bat ? V(s * 0.143, target.y + 0.015, 0.214) : V(s * 0.071, min(0.349, target.y + 0.035), 0.231), lift);
+    target.z = min(0.347, target.z - 0.021);
+    // Open the elbow first. The paw is already alongside the cheek when
+    // it cuts inward, then curves back around the muzzle to the chest.
+    const guard = V(s * 0.105, 0.185, 0.183);
+    const wind = bat ? V(s * 0.169, target.y + 0.009, target.z - 0.043)
+      : V(s * 0.061, target.y + 0.08, target.z - 0.047);
+    foot.lerp(guard.lerp(wind, action.wind), lift);
+    target.z -= 0.026 * follow;
+    if (bat) target.x -= s * 0.078 * follow;
+    target.y -= (bat ? 0.045 : 0.079) * follow;
     foot.lerp(target, reach);
-    if (bat) foot.x -= s * 0.115 * follow;
-    else foot.y -= 0.062 * follow;
     return;
   }
   const { x, y: height, z } = springTarget(c);

@@ -237,6 +237,31 @@ try {
   await page.click('#help');
   await page.click('#demo');
   await seek(72);
+  for (const [tab, kind, frame, phase, hz = 60] of [
+    ['restModes', 'stretch', 225, 'あくびをする'],
+    ['dailyModes', 'drink', 115, '舌ですくう'],
+    ['playModes', 'punch', 91, '一歩引く'],
+    ['reactionModes', 'rain', 230, '雨粒に触る'],
+    ['pairModes', 'snuggle', 212, '寄り添って眠る'],
+    ['pairModes', 'spar', 143, '横から払う', 120],
+    ['pairModes', 'spar', 179, '上から叩く', 120],
+    ['pairModes', 'wrestle', 216, '後ろ足で蹴り返す', 120],
+  ]) {
+    const group = page.locator('#reviewTop [aria-controls="' + tab + '"]');
+    await group.click();
+    const button = page.locator('[data-pass="' + kind + '"]');
+    await button.click();
+    await seek(frame, hz);
+    assert.equal(await group.getAttribute('aria-pressed'), 'true');
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.innerText('#demoPhase'), phase);
+    assert.ok(await page.locator('#' + tab).evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  }
+  await page.selectOption('#reviewPartner', '97');
+  assert.equal(await page.inputValue('#scrub'), '216');
+  assert.equal(await page.innerText('#demoPhase'), '後ろ足で蹴り返す');
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(() => document.querySelector('#scrub').value === '215');
   await page.click('#leaveReview');
   assert.ok(await page.locator('#help:focus').count());
   assert.equal(await page.innerText('#number'), '1匹');

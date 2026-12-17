@@ -1,10 +1,10 @@
 // One clear spot between the houseplant and the carton. The bird, the
 // drop on the glass and the cat's gaze all use room coordinates.
-function makeSparrow() {
+function makeSparrow(parent = room) {
   // A narrow outer lip on the crossbar keeps the feet and folded wings
   // on the garden side of the glass.
-  box(room, trim, -1, 1.175, -2.94, 3.16, 0.03, 0.16, 0.004);
-  const bird = group(group(room)), body = group(bird), skull = group(body, 0.04, 0.033, 0);
+  box(parent, trim, -1, 1.175, -2.94, 3.16, 0.03, 0.16, 0.004);
+  const bird = group(group(parent)), body = group(bird), skull = group(body, 0.04, 0.033, 0);
   const wing = [], feet = group(bird);
   const chestnut = mat(0x9d5934), sable = mat(0x49352d), buff = mat(0xffe4b6), black = mat(0x211b19);
   oval(body, chestnut, 0, 0, 0, 0.074, 0.044, 0.042, false).rotation.z = 0.28;
@@ -72,8 +72,8 @@ function windowLabel(c) {
 }
 
 // Glide onto the outside of the crossbar, hop sideways, then take off.
-function birdFrame(age, dir) {
-  const { bird, body, skull, wing, feet } = sparrow;
+function birdFrame(age, dir, model = sparrow) {
+  const { bird, body, skull, wing, feet } = model;
   const incoming = 1 - sm(0, 1.7, age), outgoing = sm(5.15, 6.9, age),
     hop = sm(3.1, 3.4, age), jump = sin(PI * hop),
     flying = 1 - sm(1.28, 1.75, age) + sm(4.94, 5.31, age),
@@ -107,7 +107,7 @@ function dropFrame(c, target, age) {
     mix(0.81, max(0.23, 0.245 * c.size), fall) - 0.12 * slip,
     pane.z,
   );
-  if (target.y > pane.bottom)
+  if (!inReplay(c) && target.y > pane.bottom)
     glassUniforms.watchedDrop.value.set(target.x - pane.left, target.y - pane.bottom);
   target.y = max(target.y, pane.bottom);
 }

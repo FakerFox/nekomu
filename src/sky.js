@@ -583,7 +583,11 @@ function skyLights(neutral) {
     low = 1 - sm(0.05, 0.45, sin(el)),
     flash = o.flash;
   o.daylight = dl;
-  if (roomFinish === 'tatami') paper.emissiveIntensity = 0.14 * dl * (1 - dark) * (1 - o.cloud * 0.5);
+  if (roomFinish === 'tatami') {
+    const glow = dl * (1 - dark) * (1 - o.cloud * 0.5);
+    paper.emissiveIntensity = 0.14 * glow;
+    hallPaper.emissiveIntensity = 0.095 * glow;
+  }
   // Sunlight by day; the moon takes over once the sun is well down.
   const sunI = 2.11 * sunUp * clear * (1 - 0.3 * o.rain) * (1 - dark * 0.99),
     moonI = 0.32 * moonUp * clear * o.moonLit * mix(1, 0.16, dark);

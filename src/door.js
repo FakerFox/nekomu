@@ -120,6 +120,7 @@ function swingFlap(dt) {
 }
 function updateDoor(dt) {
   swingFlap(dt);
+  if (noren.visible) moveNoren(dt);
   if (passenger && (passenger.mode === 'enter' ? passenger.p.x >= landing.x : passenger.p.x < -4.3))
     finishPassage(passenger);
   let queued = passenger?.mode === 'leave' ? 1 : 0;

@@ -168,6 +168,18 @@ const bedName = () => roomFinish === 'tatami' ? '座布団' : 'ベッド';
 const cedar = mat(0x92552e, { map: oakTex });
 const screens = group(room, paneX, 0, backZ);
 const paper = mat(0xfff5da, { transparent: true, opacity: 0.93, emissive: 0xffdd96, emissiveIntensity: 0 });
+const hallPaper = mat(0xffffff, {
+  roughness: 1, emissive: 0xffebc5, emissiveIntensity: 0,
+  map: texture(256, (g, n) => {
+    const light = g.createLinearGradient(0, 0, 0, n);
+    light.addColorStop(0, '#f5e9d2');
+    light.addColorStop(0.38, '#fffdf5');
+    light.addColorStop(1, '#eaddc6');
+    g.fillStyle = light;
+    g.fillRect(0, 0, n, n);
+    grain(g, n, finishRandom(), 13);
+  }),
+});
 const screenRail = mat(0xc18753);
 // Leave the centre open for the bird and the raindrop the cat follows.
 for (const side of [-1, 1]) {
@@ -189,6 +201,40 @@ function setDecor(o, active) {
 }
 setDecor(screens, false);
 
+// Sliding shoji face the hall. The first leaf covers the doorway, and the
+// others extend along the wall, without taking up any of the cats' floor.
+function hallShoji(left, size) {
+  const start = hallEntry.z - 0.48;
+  const count = size === roomSizes.standard ? 2 : 4;
+  const width = 0.96, span = width * count;
+  const run = group(left, size.z - start - span / 2, 0, 0);
+  const pull = mat(0x4a3025);
+  for (const side of [-1, 1])
+    box(run, cedar, side * (span / 2 + 0.052), 1.5, 0, 0.105, 3, 0.116);
+  for (const y of [0.024, 2.11]) box(run, cedar, 0, y, 0.027, span, y < 1 ? 0.048 : 0.098, 0.096);
+  // A low kick panel, fine lattice and a short transom above the track.
+  // Batch the wood strips so a row of four doors needs only one lattice mesh.
+  const slats = [];
+  function strip(x, y, z, w, h) {
+    slats.push(new T.BoxGeometry(w, h, 0.019).translate(x, y, z));
+  }
+  for (let i = 0; i < count; i++) {
+    const x = (i + 0.5) * width - span / 2, z = 0.026 + 0.018 * (i % 2);
+    box(run, hallPaper, x, 1.19, z, width, 1.78, 0.014);
+    box(run, wood, x, 0.184, z + 0.01, width, 0.278, 0.019);
+    for (const s of [-1, 1]) strip(x + s * (width / 2 - 0.019), 1.05, z + 0.023, 0.038, 2.02);
+    for (let j = 1; j < 4; j++) strip(x + width * (j / 4 - 0.5), 1.19, z + 0.019, 0.015, 1.72);
+    for (const y of [0.077, 0.325, 2.035]) strip(x, y, z + 0.022, width, 0.055);
+    for (let j = 1; j < 8; j++) strip(x, 0.325 + j * 1.71 / 8, z + 0.02, width, 0.014);
+    box(run, pull, x + (i % 2 ? -1 : 1) * (width / 2 - 0.02), 0.93, z + 0.033,
+      0.022, 0.142, 0.006, 0.003);
+    box(run, hallPaper, x, 2.305, 0.016, width, 0.29, 0.016);
+    for (let j = 0; j < 6; j++) strip(x + width * (j / 6 - 0.5), 2.305, 0.034, 0.022, 0.29);
+  }
+  mesh(run, mergeGeometries(slats), screenRail, 0, 0, 0);
+  return run;
+}
+
 // Groups at the wall origin follow the same camera cutaway as that wall.
 const roomTrim = new Map();
 function buildRoomTrim(size) {
@@ -205,11 +251,13 @@ function buildRoomTrim(size) {
     }
     const posts = wall === back
       ? [hallX + 0.055, pane.left - 0.055, pane.right + 0.055, size.right - 0.055].map(x => x - size.x)
-      : wall === left ? [size.z - (hallEntry.z + 0.54), size.z - (hallEntry.z - 0.54)]
+      : wall === left ? []
       : [-length / 2 + 0.055, length / 2 - 0.055];
     for (const x of posts) box(wall, cedar, x, 1.5, 0, 0.115, 3, 0.116);
   }
-  return [back, left, right, front];
+  const jambs = group(left, size.z - hallEntry.z, 0, 0);
+  for (const x of [-0.54, 0.54]) box(jambs, cedar, x, 1.5, 0, 0.115, 3, 0.116);
+  return { back, left, right, front, jambs, sliding: hallShoji(left, size) };
 }
 function applyFinish(finish) {
   roomFinish = finish;
@@ -218,11 +266,19 @@ function applyFinish(finish) {
   dressBed(bed, finish);
   furnishRoom();
   setDecor(screens, japanese);
+  setDecor(glassRail, !japanese);
+  setDecor(hingedDoor, !japanese);
+  joinery.color.copy(japanese ? screenRail.color : trim.color);
+  dressCatDoor(japanese);
   for (const o of curtains) setDecor(o, !japanese && !outdoors);
   plaster.color.setHex(japanese ? 0xead9b4 : outdoors ? 0xe5d7ba : finish === 'carpet' ? 0xf4e9dc : 0xeee2cd);
   if ((japanese || outdoors) && !roomTrim.has(roomSize)) roomTrim.set(roomSize, buildRoomTrim(roomSize));
-  for (const [size, trim] of roomTrim)
-    trim.forEach((o, i) => setDecor(o, size === roomSize && (japanese || (outdoors && i < 2))));
+  for (const [size, parts] of roomTrim) {
+    const active = size === roomSize;
+    for (const o of [parts.back, parts.left]) setDecor(o, active && (japanese || outdoors));
+    for (const o of [parts.right, parts.front, parts.sliding]) setDecor(o, active && japanese);
+    setDecor(parts.jambs, active && outdoors);
+  }
   for (const o of [backPrint, sidePanel, sideTrim, sidePrint, frontPanel, frontTrim, frontPrint])
     setDecor(o, !outdoors);
   showGarden(outdoors);

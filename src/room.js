@@ -121,6 +121,8 @@ function cloth(c) {
 }
 const plaster = mat(0xeee2cd),
   trim = mat(0xfff5e5);
+// The window, skirting and cat doorway share a wooden finish in the tatami room.
+const joinery = trim.clone();
 let room = group();
 const walls = [];
 function wall(x, y, z, w, h, d) {
@@ -132,12 +134,12 @@ wall((hallX + pane.left) / 2, 1.5, pane.z, pane.left - hallX, 3, 0.08);
 const backPanel = wall((pane.right + roomSize.right) / 2, 1.5, pane.z, roomSize.right - pane.right, 3, 0.08);
 wall(paneX, (3 + pane.top) / 2, pane.z, paneW, 3 - pane.top, 0.08);
 wall(paneX, pane.bottom / 2, pane.z, paneW, pane.bottom, 0.08);
-const backTrim = box(room, trim, 0, 0.063, backZ + 0.02, roomSize.width, 0.126, 0.04, 0.003);
+const backTrim = box(room, joinery, 0, 0.063, backZ + 0.02, roomSize.width, 0.126, 0.04, 0.003);
 // The scratch marks belong to the wall mount, not the stretchable panel.
 const rightWall = group(room, roomSize.right + 0.04, 1.5, 0);
 walls.push(rightWall);
 const sidePanel = box(rightWall, plaster, 0, 0, 0, 0.08, 3, roomSize.depth);
-const sideTrim = box(room, trim, roomSize.right - 0.018, 0.063, 0, 0.038, 0.126, roomSize.depth, 0.003);
+const sideTrim = box(room, joinery, roomSize.right - 0.018, 0.063, 0, 0.038, 0.126, roomSize.depth, 0.003);
 const hallEnd = [];
 // The room door opens out to the hall, clear of the cushion and bookcase.
 function hallDoor() {
@@ -146,7 +148,7 @@ function hallDoor() {
   for (const s of [-1, 1]) wall(hallX - 0.04, flapH / 2, doorZ + s * (flapW + 0.25) / 2, 0.08, flapH, 0.25 - flapW);
   for (const [a, b] of [[backZ, doorZ - 0.25], [doorZ + 0.25, z - half], [z + half, roomSize.front]]) {
     const panel = wall(hallX - 0.04, 1.5, (a + b) / 2, 0.08, 3, b - a);
-    const rail = box(room, trim, hallX + 0.018, 0.063, (a + b) / 2, 0.038, 0.126, b - a, 0.003);
+    const rail = box(room, joinery, hallX + 0.018, 0.063, (a + b) / 2, 0.038, 0.126, b - a, 0.003);
     if (b === roomSize.front) hallEnd.push(panel, rail);
   }
   wall(hallX - 0.04, (height + 3) / 2, z, 0.08, 3 - height, half * 2);
@@ -168,12 +170,14 @@ function hallDoor() {
   box(door, cloth(0x709185), 0, 0.005, 0.29, 0.92, 0.01, 0.48, 0.004);
   for (const s of [-1, 1]) for (const x of [0.365, 0.397])
     box(door, trim, s * x, 0.011, 0.29, 0.012, 0.002, 0.46);
+  return door;
 }
-hallDoor();
-const frontTrim = box(room, trim, 0, 0.063, roomSize.front - 0.02, roomSize.width, 0.126, 0.04, 0.003);
+const hingedDoor = hallDoor();
+const frontTrim = box(room, joinery, 0, 0.063, roomSize.front - 0.02, roomSize.width, 0.126, 0.04, 0.003);
 const frontPanel = wall(0, 1.5, roomSize.front + 0.04, roomSize.width, 3, 0.08);
-for (let x of [pane.left, paneX - 0.53, paneX + 0.53, pane.right]) box(room, trim, x, 1.28, backZ, 0.055, 2.36, 0.135, 0.007);
-for (let y of [0.14, 1.16, pane.top]) box(room, trim, paneX, y, backZ + 0.004, paneW + 0.08, 0.06, 0.15, 0.007);
+for (let x of [pane.left, paneX - 0.53, paneX + 0.53, pane.right]) box(room, joinery, x, 1.28, backZ, 0.055, 2.36, 0.135, 0.007);
+for (const y of [0.14, pane.top]) box(room, joinery, paneX, y, backZ + 0.004, paneW + 0.08, 0.06, 0.15, 0.007);
+const glassRail = box(room, joinery, paneX, 1.16, backZ + 0.004, paneW + 0.08, 0.06, 0.15, 0.007);
 box(room, wood, paneX, 0.132, backZ + 0.07, paneW + 0.21, 0.038, 0.28, 0.007);
 // A pet flap set straight into the hall wall, hinged along its top edge.
 function catDoor() {
@@ -181,14 +185,15 @@ function catDoor() {
   frame.rotation.y = PI / 2;
   const w = flapW, h = flapH, dark = mat(0x1d1715);
   // Line the cut through the wall and finish the room side with a casing
-  // that stands proud of the baseboard and runs into the floor.
+  // that stands proud of the baseboard and runs into the floor. Project
+  // the lining 2 mm past the plaster to avoid coplanar faces at the cut.
   for (const s of [-1, 1]) {
-    box(frame, trim, s * (w + 0.006), h / 2, 0, 0.012, h, 0.08);
-    box(frame, trim, s * (w + 0.034), (h + 0.056) / 2, 0.062, 0.044, h + 0.056, 0.044, 0.006);
+    box(frame, joinery, s * (w + 0.004), h / 2, 0, 0.012, h, 0.084);
+    box(frame, joinery, s * (w + 0.034), (h + 0.056) / 2, 0.062, 0.044, h + 0.056, 0.044, 0.006);
   }
-  box(frame, trim, 0, h + 0.006, 0, w * 2 + 0.024, 0.012, 0.08);
-  box(frame, trim, 0, h + 0.034, 0.062, w * 2 + 0.112, 0.044, 0.044, 0.006);
-  box(frame, trim, 0, 0.003, 0.004, w * 2, 0.006, 0.088, 0.002, false);
+  box(frame, joinery, 0, h + 0.004, 0, w * 2 + 0.024, 0.012, 0.084);
+  box(frame, joinery, 0, h + 0.034, 0.062, w * 2 + 0.112, 0.044, 0.044, 0.006);
+  box(frame, joinery, 0, 0.003, 0.004, w * 2, 0.006, 0.088, 0.002, false);
   // A dim passage on the hall side, deep enough for the flap to swing into.
   for (const s of [-1, 1]) box(frame, dark, s * (w + 0.03), h / 2 + 0.03, -0.29, 0.02, h + 0.06, 0.5);
   box(frame, dark, 0, h + 0.05, -0.29, w * 2 + 0.08, 0.02, 0.5);
@@ -205,12 +210,13 @@ function catDoor() {
   const rod = cyl(hinge, rim, 0, 0, 0, 0.007, 0.007, w * 2 + 0.01, 12);
   rod.rotation.z = PI / 2;
   // The paw print above the casing.
-  oval(frame, trim, 0, h + 0.1, 0.044, 0.036, 0.022, 0.008);
-  for (let i = -1; i <= 1; i++) oval(frame, trim, i * 0.034, h + 0.146 - 0.011 * abs(i), 0.044, 0.012, 0.015, 0.007);
+  const paw = group(frame);
+  oval(paw, trim, 0, h + 0.1, 0.044, 0.036, 0.022, 0.008);
+  for (let i = -1; i <= 1; i++) oval(paw, trim, i * 0.034, h + 0.146 - 0.011 * abs(i), 0.044, 0.012, 0.015, 0.007);
   ao(frame, 0, 0.1, w * 2 + 0.16, 0.14, 0.45);
-  return hinge;
+  return { hinge, paw, frame };
 }
-const catFlap = catDoor();
+const { hinge: catFlap, paw: flapPaw, frame: flapFrame } = catDoor();
 // The garden beyond the window, painted on a clear canvas so that the sky
 // shader in sky.js shows through above and between the trees. The canopy
 // sits low enough that the sky fills the upper part of the window.

@@ -250,13 +250,13 @@ function startTease(c, host) {
 
 function flurryPhase(plan, age) {
   const { taps } = plan;
-  if (age > taps.at(-1).at + 0.04) return plan.outcome === 'leave' ? '手を引く' : '怒って叩き返す';
-  if (age < taps[0].at + 0.17) return '試しに一発';
+  if (age > taps.at(-1).at + 0.04) return plan.outcome === 'leave' ? 'Відсмикує лапу' : 'Сердито б’є у відповідь';
+  if (age < taps[0].at + 0.17) return 'Пробний удар';
   for (let i = 1; i < taps.length; i += 2) {
     if (age < taps[i].at - 0.23) break;
-    if (age < taps[i + 1].at + 0.15) return i === 1 ? '続けて二発' : 'もう一度二発';
+    if (age < taps[i + 1].at + 0.15) return i === 1 ? 'Два удари поспіль' : 'Ще два удари';
   }
-  return '反応をうかがう';
+  return 'Чекає на реакцію';
 }
 
 function teaseFrame(visitor, age) {

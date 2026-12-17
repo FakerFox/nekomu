@@ -568,125 +568,125 @@ function clipPhase(kind, c) {
   if (review.clip?.snatch) {
     if (c.snatch) {
       if (c.snatch.outcome !== 'take' && t - c.snatch.since >= c.snatch.hit - 0.15)
-        return c.snatch.outcome === 'counter' ? '猫パンチで反撃' : '身をかわす';
-      if (c.mode === 'tug') return 'くわえて引き抜く';
-      if (t - c.snatch.since >= c.snatch.wait) return '横から飛び込む';
-      return c.snatch.style === 'rear' ? '後ろから忍び寄る' : '素知らぬ顔で近づく';
+        return c.snatch.outcome === 'counter' ? 'Відбивається лапою' : 'Ухиляється';
+      if (c.mode === 'tug') return 'Витягає зубами';
+      if (t - c.snatch.since >= c.snatch.wait) return 'Стрибає збоку';
+      return c.snatch.style === 'rear' ? 'Підкрадається ззаду' : 'Невинно підходить';
     }
-    return review.clip.outcome === 'take' ? 'ぬいぐるみを持ち逃げ' : '横取り失敗';
+    return review.clip.outcome === 'take' ? 'Тікає з іграшкою' : 'Не вдалося відібрати';
   }
   if (c.prank) {
     const { phase, fall, hit } = c.prank;
-    if (phase === 'swoop') return hit ? '不意を突かれる' : '上から飛びかかる';
-    if (phase === 'approach') return '隣に忍び寄る';
-    if (phase === 'spring') return '下から飛びつく';
-    if (phase === 'tap') return hit ? 'びっくりしてよろける' : '前足を伸ばす';
-    return fall === 'both' ? '二匹で転落' : fall ? '足を踏み外す' : '着地する';
+    if (phase === 'swoop') return hit ? 'Не очікує нападу' : 'Стрибає згори';
+    if (phase === 'approach') return 'Підкрадається збоку';
+    if (phase === 'spring') return 'Стрибає знизу';
+    if (phase === 'tap') return hit ? 'Здригається й заточується' : 'Простягає лапу';
+    return fall === 'both' ? 'Падіння вдвох' : fall ? 'Ступає повз опору' : 'Приземляється';
   }
-  if (review.clip?.prank && c.mode !== 'spar') return c.mode === 'meet' ? '間合いを詰める' :
-    c.mode === 'flee' ? '先に逃げる' : 'ひと息つく';
-  if (review.clip?.prank && c.mode === 'spar') return age < 1.1 ? '背中を丸める' : '怒って叩き返す';
+  if (review.clip?.prank && c.mode !== 'spar') return c.mode === 'meet' ? 'Скорочує відстань' :
+    c.mode === 'flee' ? 'Тікає першим' : 'Переводить подих';
+  if (review.clip?.prank && c.mode === 'spar') return age < 1.1 ? 'Вигинає спину' : 'Сердито б’є у відповідь';
   if (c.wrestle) {
     const u = c.grip?.u ?? t - c.wrestle.start;
-    return u < 0.23 ? '間合いを詰める' : u < 0.34 ? '肩に前足を掛ける' : u < 0.7 ? '横に転がる'
-      : u < 1.22 ? '後ろ足で蹴り返す' : u < 1.71 ? '飛び離れる' : 'にらみ合う';
+    return u < 0.23 ? 'Скорочує відстань' : u < 0.34 ? 'Кладе лапу на плече' : u < 0.7 ? 'Перекочується на бік'
+      : u < 1.22 ? 'Відбивається задніми лапами' : u < 1.71 ? 'Відстрибує' : 'Міряються поглядами';
   }
   switch (kind) {
     case 'tower':
     case 'steps':
-      if (c.flight?.bridge) return '段をまたぐ';
+      if (c.flight?.bridge) return 'Переступає на сходинку';
       if (c.flight) return jumpPhase(c);
-      return c.mode === 'highNap' ? '上で丸くなる' : !c.place ? '姿勢を戻す' : '次の段を見る';
-    case 'bed': return c.flight ? '縁をまたぐ' : 'ひと休み';
-    case 'litter': return t < LITTER_IN ? '縁をまたぐ' : t < LITTER_READY ? '向きを変える'
-      : t < LITTER_READY + 1.7 ? '砂を掘る' : t < LITTER_READY + 5.7 ? '腰を落とす' : t < LITTER_EXIT ? '砂をかける' : '外へ出る';
-    case 'rub': return c.mode === 'call' ? '駆け寄る' : c.mode === 'rub' ? '体をすり寄せる' : '顔を上げる';
-    case 'rain': return dropReach(c) > 0.5 ? '雨粒に触る' : '雨粒を目で追う';
-    case 'bird': return t < 1.75 ? '小鳥に気づく' : t < 5.1 ? '小鳥を見つめる' : '飛び立つ鳥を追う';
-    case 'thunder': return t < c.flinchAt ? '耳をすます' : c.mode === 'startle' ? 'びくっとする' : '身を低くする';
-    case 'sit': return age < 0.52 ? '腰を下ろす' : '座って見回す';
-    case 'loaf': return age < 0.86 ? '前足をたたむ' : '香箱座り';
-    case 'sideSit': return age < 0.86 ? '腰をずらす' : '脚を横に寄せる';
-    case 'listen': return age < 1.14 ? '横になる' : age > 6.36 ? '起き上がる' : '聞き耳を立てる';
+      return c.mode === 'highNap' ? 'Згортається нагорі' : !c.place ? 'Випрямляється' : 'Дивиться на наступну сходинку';
+    case 'bed': return c.flight ? 'Переступає через край' : 'Перепочинок';
+    case 'litter': return t < LITTER_IN ? 'Переступає через край' : t < LITTER_READY ? 'Повертається'
+      : t < LITTER_READY + 1.7 ? 'Риє наповнювач' : t < LITTER_READY + 5.7 ? 'Присідає' : t < LITTER_EXIT ? 'Загрібає' : 'Виходить';
+    case 'rub': return c.mode === 'call' ? 'Підбігає' : c.mode === 'rub' ? 'Тулиться боком' : 'Підводить голову';
+    case 'rain': return dropReach(c) > 0.5 ? 'Торкнутися краплі' : 'Стежить за краплями';
+    case 'bird': return t < 1.75 ? 'Помічає пташку' : t < 5.1 ? 'Дивиться на пташку' : 'Стежить за польотом';
+    case 'thunder': return t < c.flinchAt ? 'Нашорошує вуха' : c.mode === 'startle' ? 'Здригається' : 'Пригинається';
+    case 'sit': return age < 0.52 ? 'Сідає' : 'Сидить і озирається';
+    case 'loaf': return age < 0.86 ? 'Підгортає лапи' : 'Буханець';
+    case 'sideSit': return age < 0.86 ? 'Зсуває таз' : 'Кладе лапи набік';
+    case 'listen': return age < 1.14 ? 'Лягає на бік' : age > 6.36 ? 'Підіймається' : 'Дослухається';
     case 'roll': {
       const move = c.rollPlan.find((m) => age >= m.start && age < m.start + m.length);
-      return { turn: '仰向けになる', across: '寝返りを打つ', rub: '背中をこする', peek: '顔を上げる', stretch: '足を伸ばす' }[move?.kind]
-        || (age > c.timer - 1.04 ? '起き上がる' : '横になる');
+      return { turn: 'Лягає горілиць', across: 'Перевертається', rub: 'Чухає спину об підлогу', peek: 'Підводить голову', stretch: 'Витягує лапи' }[move?.kind]
+        || (age > c.timer - 1.04 ? 'Підіймається' : 'Лягає на бік');
     }
-    case 'nap': return c.mode === 'napCircle' ? '寝床を回る' : age < 1 ? '丸くなる' : '眠る';
-    case 'stretch': return age < 1.85 ? '前足を伸ばす' : age < 3.25 ? '背中を丸める' : 'あくびをする';
-    case 'tail': return 'しっぽを振る';
-    case 'stare': return 'じっと見上げる';
-    case 'flehmen': return c.mode === 'sniff' ? '匂いをかぐ' : '口を半開きにする';
-    case 'eat': return age < 0.46 ? '顔を下ろす' : 'おやつを食べる';
-    case 'drink': return age < 0.6 ? '水面に近づく' : '舌ですくう';
-    case 'box': return c.mode === 'boxin' ? '縁を越える' : c.mode === 'boxsleep' ? '箱で丸くなる'
-      : age < BOX_WAKE ? '起き上がる' : age < BOX_EXIT ? '向きを変える' : '箱から出る';
+    case 'nap': return c.mode === 'napCircle' ? 'Кружляє на місці' : age < 1 ? 'Згортається клубочком' : 'Спати';
+    case 'stretch': return age < 1.85 ? 'Простягає лапу' : age < 3.25 ? 'Вигинає спину' : 'Позіхає';
+    case 'tail': return 'Махає хвостом';
+    case 'stare': return 'Вдивляється вгору';
+    case 'flehmen': return c.mode === 'sniff' ? 'Нюхає' : 'Прочиняє рота';
+    case 'eat': return age < 0.46 ? 'Опускає голову' : 'Їсть смаколик';
+    case 'drink': return age < 0.6 ? 'Нахиляється до блюдця' : 'Хлебче язиком';
+    case 'box': return c.mode === 'boxin' ? 'Перелазить через край' : c.mode === 'boxsleep' ? 'Згортається в коробці'
+      : age < BOX_WAKE ? 'Підіймається' : age < BOX_EXIT ? 'Повертається' : 'Вилазить із коробки';
     case 'shoji': {
-      if (!atShoji(c)) return '破れた跡を見る';
+      if (!atShoji(c)) return 'Розглядає дірку';
       const { action, pass, hit, land, peek } = c.clawSite;
       if (age < hit) {
-        if (action === 'jump') return age < 0.51 ? '腰を沈める' : '高く跳びつく';
-        if (action === 'climb') return age < 0.58 ? '前足を掛ける' : 'よじ登る';
-        if (action === 'face') return '顔を近づける';
-        if (pass.index && age < hit - 0.16) return '隣のマスへ歩く';
-        return '前足を伸ばす';
+        if (action === 'jump') return age < 0.51 ? 'Припадає до землі' : 'Високо стрибає';
+        if (action === 'climb') return age < 0.58 ? 'Чіпляється лапами' : 'Вилізти';
+        if (action === 'face') return 'Наближає мордочку';
+        if (pass.index && age < hit - 0.16) return 'Іде до сусідньої секції';
+        return 'Простягає лапу';
       }
-      if (age < hit + 0.18) return '障子が破れる';
-      if (action === 'face') return age < hit + peek ? '向こうをのぞく' : '顔を引き抜く';
-      if (action === 'punch') return '前足を引く';
-      if (age < land) return action === 'climb' ? 'ずり落ちる' : '飛び降りる';
-      return age < land + 0.33 ? '着地する' : '破れた跡を見る';
+      if (age < hit + 0.18) return 'Папір рветься';
+      if (action === 'face') return age < hit + peek ? 'Зазирає всередину' : 'Витягає голову';
+      if (action === 'punch') return 'Забирає лапу';
+      if (age < land) return action === 'climb' ? 'Зісковзує' : 'Зістрибує';
+      return age < land + 0.33 ? 'Приземляється' : 'Розглядає дірку';
     }
-    case 'claw': return age < rakeStart ? '立ち上がる' : age < rakeStart + rakeCount(c) * rakeBeat ? '交互に研ぐ' : '前足を下ろす';
+    case 'claw': return age < rakeStart ? 'Стає дибки' : age < rakeStart + rakeCount(c) * rakeBeat ? 'Точить кігті по черзі' : 'Опускає передні лапи';
     case 'ball':
-    case 'mouse': return c.flight ? jumpPhase(c) : c.mode === 'stalk' ? '狙いを定める' : c.mode === 'bat' ? '前足で弾く' : '見送る';
-    case 'punch': return age < 1.2 ? 'そっと触る' : age < 2.2 ? '一歩引く' : age < 3.73 ? '上から叩く' : '横から払う';
+    case 'mouse': return c.flight ? jumpPhase(c) : c.mode === 'stalk' ? 'Цілиться' : c.mode === 'bat' ? 'Відбиває лапою' : 'Проводжає поглядом';
+    case 'punch': return age < 1.2 ? 'Легко торкається' : age < 2.2 ? 'Робить крок назад' : age < 3.73 ? 'Б’є згори' : 'Змахує збоку';
     case 'knock':
-    case 'bump': return age > swatTime ? '落下を見送る' : age < 1.17 ? 'そっと触る' : kind === 'knock' ? '前足で払う' : '肩で押す';
-    case 'flick': return c.feather.stroke ? '羽根に手を出す' : '羽根を目で追う';
-    case 'wand': return cheekContact(age) > 0.4 ? '頬を寄せる' : '羽根を見つめる';
-    case 'pet': return c.handPress > 0.3 ? '手にすり寄る' : '手を見上げる';
-    case 'carry': return c.mode === 'carry' ? 'くわえて歩く' : c.plush.biteAt == null ? '顔を近づける' : 'くわえ上げる';
-    case 'hug': return age < 1.15 ? '横になる' : age < 1.62 ? '抱き寄せる' : '抱えて眠る';
+    case 'bump': return age > swatTime ? 'Стежить за падінням' : age < 1.17 ? 'Легко торкається' : kind === 'knock' ? 'Змітає лапою' : 'Штовхнути плечем';
+    case 'flick': return c.feather.stroke ? 'Тягнеться до пір’їнки' : 'Стежить за пір’їнкою';
+    case 'wand': return cheekContact(age) > 0.4 ? 'Тулиться щічкою' : 'Дивиться на пір’їнку';
+    case 'pet': return c.handPress > 0.3 ? 'Треться об руку' : 'Дивиться на руку';
+    case 'carry': return c.mode === 'carry' ? 'Несе в зубах' : c.plush.biteAt == null ? 'Наближає мордочку' : 'Піднімає зубами';
+    case 'hug': return age < 1.15 ? 'Лягає на бік' : age < 1.62 ? 'Пригортає до себе' : 'Засинає в обіймах';
     case 'tug':
-      if (c.mode === 'plushRecoil') return age < 0.18 ? '縫い目が裂ける' : '切れ端をくわえて踏み直す';
-      if (age < 0.86) return age < tugGripTime ? '両端をくわえる' : '引っ張り合う';
-      if (age < 1.42) return '後ずさりして引く';
-      if (age < 1.88) return '首を振る';
-      return age < 2.52 ? '相手が引っ張り返す' : age < 2.95 ? 'ひねって引く' : '2匹で踏ん張る';
-    case 'groom': return age < 0.55 ? '顔を寄せる' : groomFrame(c, age)?.rest > 0.3 ? '頬を寄せ直す' : '毛づくろいする';
-    case 'snuggle': return c.mode !== 'nap' ? 'そばへ歩く' : age < 1.05 ? '背中を寄せる' : '寄り添って眠る';
-    case 'sitSnuggle': return c.mode !== 'sit' ? '隣へ歩く' : age < 0.85 ? '肩を寄せて座る' : '並んで見つめる';
+      if (c.mode === 'plushRecoil') return age < 0.18 ? 'Шов розходиться' : 'Переступає з клаптиком у зубах';
+      if (age < 0.86) return age < tugGripTime ? 'Хапають з обох боків' : 'Тягнуть кожен до себе';
+      if (age < 1.42) return 'Задкує й тягне';
+      if (age < 1.88) return 'Трясе головою';
+      return age < 2.52 ? 'Суперник тягне до себе' : age < 2.95 ? 'Викручується й тягне' : 'Обоє впираються';
+    case 'groom': return age < 0.55 ? 'Наближає мордочку' : groomFrame(c, age)?.rest > 0.3 ? 'Знову тулиться щічкою' : 'Вилизує шерсть';
+    case 'snuggle': return c.mode !== 'nap' ? 'Підходить ближче' : age < 1.05 ? 'Притуляється спиною' : 'Сплять в обіймах';
+    case 'sitSnuggle': return c.mode !== 'sit' ? 'Підходить збоку' : age < 0.85 ? 'Сідають пліч-о-пліч' : 'Разом дивляться вдалечінь';
     case 'burst':
     case 'tiptoe': {
-      if (c.mode === 'meet') return '寝ている猫に寄る';
-      if (c.mode !== 'tease') return '身をひるがえす';
+      if (c.mode === 'meet') return 'Підходить до сонька';
+      if (c.mode !== 'tease') return 'Рвучко розвертається';
       const taps = c.visitPlan.taps;
-      if (kind === 'tiptoe') return age < 0.54 ? '腰を引いて構える' : age < taps[0].at + 0.08 ? '前足だけ伸ばす' : 'さっと手を引く';
+      if (kind === 'tiptoe') return age < 0.54 ? 'Відступає й завмирає' : age < taps[0].at + 0.08 ? 'Простягає лише лапу' : 'Різко забирає лапу';
       return flurryPhase(c.visitPlan, age);
     }
     case 'spat':
-      if (c.mode === 'flee') return '怒られて逃げる';
-      if (c.mode === 'spar') return age < 1.1 ? '威嚇し合う' : '猫パンチの応酬';
-      if (c.retaliating) return '追いついて向き合う';
+      if (c.mode === 'flee') return 'Тікає від розлюченого друга';
+      if (c.mode === 'spar') return age < 1.1 ? 'Шиплять одне на одного' : 'Обмінюються ударами лап';
+      if (c.retaliating) return 'Наздоганяє й стає навпроти';
       if (c.mode === 'tease' && age >= c.visitPlan.taps[1].at)
-        return teaseFrame(c, age).angry ? '怒って叩き返す' : 'もう一度ちょっかい';
+        return teaseFrame(c, age).angry ? 'Сердито б’є у відповідь' : 'Знову дражнить';
       // Fall through to the ordinary first visit.
-    case 'tease': return c.mode === 'meet' ? '寝ている猫に寄る' : c.mode !== 'tease' ? '離れる' : age < 0.75 ? '前足を伸ばす' : '払いのける';
+    case 'tease': return c.mode === 'meet' ? 'Підходить до сонька' : c.mode !== 'tease' ? 'Відходить' : age < 0.75 ? 'Простягає лапу' : 'Відмахується';
     case 'pursue':
-      if (!c.partner) return '立ち止まる';
-      return abs(pursuitGlance(c.partner)) > 0.3 ? '逃げる猫が振り返る' : '追いかける';
+      if (!c.partner) return 'Зупиняється';
+      return abs(pursuitGlance(c.partner)) > 0.3 ? 'Втікач озирається' : 'Наздоганяє';
     case 'spar':
     case 'wrestle': {
-      if (age < 1.05) return '背中を丸める';
-      if (kind === 'spar' && age > 1.61 && age < 1.84) return '上体を起こす';
+      if (age < 1.05) return 'Вигинає спину';
+      if (kind === 'spar' && age > 1.61 && age < 1.84) return 'Підіймає тулуб';
       const beat = (c.sparPlan?.beats ?? sparBeats).find(({ at }) => age >= at - 0.105 && age < at + 0.068);
-      if (beat?.stumble || (kind === 'wrestle' && age > 2.35)) return 'よけてよろける';
-      if (beat?.dodge) return beat.dodge === 'duck' ? '頭を低くしてかわす' : '身を引いてかわす';
-      if (beat?.late) return 'よけきれずに受ける';
-      if (beat) return beat.kind === 'bat' ? '横から払う' : '上から叩く';
-      return 'にらみ合う';
+      if (beat?.stumble || (kind === 'wrestle' && age > 2.35)) return 'Ухиляється й заточується';
+      if (beat?.dodge) return beat.dodge === 'duck' ? 'Пригинає голову' : 'Відхиляється';
+      if (beat?.late) return 'Отримує удар';
+      if (beat) return beat.kind === 'bat' ? 'Змахує збоку' : 'Б’є згори';
+      return 'Міряються поглядами';
     }
   }
 }

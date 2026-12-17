@@ -5,12 +5,12 @@ const householdKey = 'nekomu.household.v2';
 let lastHousehold = null;
 let protectSave = false;
 const temperaments = {
-  ordinary: ['マイペース', ordinary],
-  lively: ['活発', lively],
-  sleepy: ['お昼寝好き', sleepy],
-  laidBack: ['ごろごろ好き', laidBack],
-  cuddly: ['あまえんぼう', ordinary],
-  explorer: ['好奇心旺盛', ordinary],
+  ordinary: ['Самостійність', ordinary],
+  lively: ['Енергійність', lively],
+  sleepy: ['Сонько', sleepy],
+  laidBack: ['Любить качатися', laidBack],
+  cuddly: ['Любить ласку', ordinary],
+  explorer: ['Цікавість', ordinary],
 };
 const pets = profiles.map((p) => ({ ...p, temper: habitKey(p), marking: null, collar: null, bell: false, favorite: null }));
 const changedBonds = new Set();
@@ -56,7 +56,7 @@ function loadHousehold() {
       if ((pet.marking != null && !validMarking(pet.marking)) || (pet.collar != null && !collar) ||
           (pet.favorite?.outfit != null && pet.favorite.outfit !== 0 && !plushStyle(pet.favorite.outfit))) {
         protectSave = true;
-        storageWarning = '一部の見た目を読み込めません。元のデータは上書きしません。';
+        storageWarning = 'Деякі налаштування вигляду не завантажились. Попередні дані збережено.';
       }
       editPet({ ...pet, marking: validMarking(pet.marking) ? pet.marking : null,
         collar, bell: !!collar && pet.bell === true });
@@ -77,8 +77,8 @@ function loadHousehold() {
     }
   } catch {
     protectSave = lastHousehold !== null;
-    storageWarning = protectSave ? '保存した猫を読み込めません。元のデータは上書きしません。'
-      : '保存した猫を読み込めませんでした。';
+    storageWarning = protectSave ? 'Не вдалося завантажити котів. Попередні дані збережено.'
+      : 'Не вдалося завантажити котів.';
   }
 }
 
@@ -88,7 +88,7 @@ function saveHousehold() {
   if (protectSave) return;
   try {
     if (localStorage.getItem(householdKey) !== lastHousehold) {
-      storageWarning = '別のタブで保存されました。再読み込みしてから編集してください。';
+      storageWarning = 'Зміни збережено в іншій вкладці. Оновіть сторінку перед редагуванням.';
       return;
     }
     const json = JSON.stringify({
@@ -102,7 +102,7 @@ function saveHousehold() {
     lastHousehold = json;
     storageWarning = '';
   } catch {
-    storageWarning = '保存できないため、このページを開いている間だけ有効です。';
+    storageWarning = 'Не вдалося зберегти зміни. Вони діятимуть, доки сторінка відкрита.';
   }
 }
 

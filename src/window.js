@@ -67,9 +67,9 @@ function arriveWindow(c) {
   act(c, 'windowWatch', kind === 'sky' ? 5 : 7);
 }
 function windowLabel(c) {
-  if (c.windowKind === 'rain') return dropReach(c) > 0.5 ? '雨粒にちょん' : '雨粒を目で追っています';
-  if (c.windowKind === 'sky') return '夜空を眺めています';
-  return c.voiceKind === 'chirp' && c.voiceUntil > t ? 'カカカッ' : '小鳥にくぎづけ';
+  if (c.windowKind === 'rain') return dropReach(c) > 0.5 ? 'Торкається краплі' : 'Стежить за краплями';
+  if (c.windowKind === 'sky') return 'Милується нічним небом';
+  return c.voiceKind === 'chirp' && c.voiceUntil > t ? 'Ке-ке-ке' : 'Не зводить очей із пташки';
 }
 
 // Glide onto the outside of the crossbar, hop sideways, then take off.

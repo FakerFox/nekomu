@@ -1,12 +1,12 @@
 // Furniture styles share the original footprints, seat heights and anchors.
 const woodTypes = {
-  oak: { name: 'オーク', light: 0xe1b07c, dark: 0x85522e },
-  maple: { name: 'メープル', light: 0xffebca, dark: 0xcdaa80 },
-  teak: { name: 'チーク', light: 0xd28c4e, dark: 0x79361e },
-  walnut: { name: 'ウォルナット', light: 0x935d42, dark: 0x41271e },
+  oak: { name: 'Дуб', light: 0xe1b07c, dark: 0x85522e },
+  maple: { name: 'Клен', light: 0xffebca, dark: 0xcdaa80 },
+  teak: { name: 'Тик', light: 0xd28c4e, dark: 0x79361e },
+  walnut: { name: 'Горіх', light: 0x935d42, dark: 0x41271e },
 };
-const shelfTypes = { books: '本棚', herbs: '園芸棚' };
-const matTypes = { laptop: 'パソコンと本', picnic: 'ピクニック', blanket: 'お昼寝マット' };
+const shelfTypes = { books: 'Стелаж', herbs: 'Стелаж для рослин' };
+const matTypes = { laptop: 'Ноутбук і книги', picnic: 'Пікнік', blanket: 'Мат для сну' };
 const defaultLook = {
   sofa: '#66857b', shelf: 'oak', wood: 'oak', carpet: 'mist', tatami: 'straw', garden: 'spring',
   indoorShelf: 'books', indoorMat: 'laptop', gardenShelf: 'herbs', gardenMat: 'picnic',
@@ -19,20 +19,20 @@ const shelfName = () => shelfTypes[roomLook[shelfKey(roomFinish)]];
 const floorStyles = {
   wood: woodTypes,
   carpet: {
-    mist: { name: 'ブルーグレー', tint: 0xffffff },
-    moss: { name: 'モスグリーン', tint: 0xbde09c },
-    rose: { name: 'ローズ', tint: 0xffb1b6 },
-    cocoa: { name: 'ココア', tint: 0xdfb393 },
+    mist: { name: 'Сіро-блакитний', tint: 0xffffff },
+    moss: { name: 'Мох', tint: 0xbde09c },
+    rose: { name: 'Троянда', tint: 0xffb1b6 },
+    cocoa: { name: 'Какао', tint: 0xdfb393 },
   },
   tatami: {
-    straw: { name: '黄金色', tint: 0xffffff },
-    rush: { name: '青畳', tint: 0xc2ffdd },
-    tea: { name: '薄茶', tint: 0xf1d4b3 },
+    straw: { name: 'Золотий', tint: 0xffffff },
+    rush: { name: 'Свіже татамі', tint: 0xc2ffdd },
+    tea: { name: 'Пісочний', tint: 0xf1d4b3 },
   },
   garden: {
-    spring: { name: '若草', grass: ['#78904b', '#a2b764', '#849e4d'] },
-    summer: { name: '深緑', grass: ['#40613a', '#62984e', '#477837'] },
-    autumn: { name: '秋草', grass: ['#967437', '#c2a24f', '#b08b40'] },
+    spring: { name: 'Молода трава', grass: ['#78904b', '#a2b764', '#849e4d'] },
+    summer: { name: 'Темно-зелений', grass: ['#40613a', '#62984e', '#477837'] },
+    autumn: { name: 'Осіння трава', grass: ['#967437', '#c2a24f', '#b08b40'] },
   },
 };
 function readLook(data) {
@@ -154,6 +154,6 @@ function furnishRoom() {
   dressFurniture(roomLook, roomFinish, bookcaseGroup, workArea.g, upholstery, shelfTimber);
   $('shelf').textContent = shelfName();
   const item = roomLook[matKey(roomFinish)];
-  labels.interferewalk = item === 'laptop' ? '作業エリアへ向かっています' : '敷物へ向かっています';
-  labels.interfere = item === 'laptop' ? '作業をじゃましています' : '敷物の上でひと休み';
+  labels.interferewalk = item === 'laptop' ? 'Іде до ноутбука' : 'Іде до килимка';
+  labels.interfere = item === 'laptop' ? 'Заважає працювати' : 'Відпочиває на килимку';
 }

@@ -13,9 +13,9 @@ const stepPositions = [
   V(-3.11, 1.36, -0.53), V(-3.105, 1.51, -1.0),
 ];
 const fixedSpace = [
-  { name: '猫ドア', left: hallX, right: -2.12, back: doorZ - 0.29, front: -1.32 },
-  { name: '玄関', left: hallX, right: -2.72, back: 0.81, front: 1.77 },
-  { name: '壁の階段', left: hallX, right: -2.91, back: -1.19, front: 0.54 },
+  { name: 'Котячі дверцята', left: hallX, right: -2.12, back: doorZ - 0.29, front: -1.32 },
+  { name: 'Передпокій', left: hallX, right: -2.72, back: 0.81, front: 1.77 },
+  { name: 'Сходинки', left: hallX, right: -2.91, back: -1.19, front: 0.54 },
 ];
 const stepBlock = { left: hallX, right: -2.66, back: -0.07, front: 0.77, id: 'wall' };
 const wallClawZ = 1.35;
@@ -29,7 +29,7 @@ function roomBounds(id, name, right, front) {
   };
 }
 const roomSizes = {
-  standard: roomBounds('standard', '標準', 3.3, 2.8),
-  wide: roomBounds('wide', '広め', 6.3, 5.2),
+  standard: roomBounds('standard', 'Звична', 3.3, 2.8),
+  wide: roomBounds('wide', 'Простора', 6.3, 5.2),
 };
 let roomSize = roomSizes.standard;

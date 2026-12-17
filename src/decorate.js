@@ -152,8 +152,8 @@ function refreshPlan() {
   $('undoMove').disabled = !moveHistory.length;
   $('resetRoom').disabled = draftPlan.stock === true;
   $('saveRoom').disabled = invalidRooms.size > 0;
-  const error = draftPlan.error || (invalidRooms.size && '「' + [...invalidRooms][0].name + '」の配置を確認してください。');
-  const hint = $('styleOptions').hidden ? roomFinishes[draftFinish].clue : '棚と敷物の種類は室内と庭で別々に選べます。';
+  const error = draftPlan.error || (invalidRooms.size && '«' + [...invalidRooms][0].name + '» — перевірте розстановку.');
+  const hint = $('styleOptions').hidden ? roomFinishes[draftFinish].clue : 'Для кімнати й саду можна вибрати різні стелажі та килимки.';
   $('layoutMessage').textContent = error || layoutReadError || hint;
   $('layoutMessage').classList.toggle('invalid', !!error || !!layoutReadError);
   const [x, z] = draftLayout[id], rect = furnitureRect(chosenPiece, draftLayout[id]);
@@ -290,7 +290,7 @@ $('saveRoom').onclick = () => {
       $('layoutMessage').classList.add('invalid');
       return;
     }
-    notify(layoutReadError || '模様替えをしました');
+    notify(layoutReadError || 'Кімнату оновлено');
   }
   layoutEditor.close();
 };
@@ -310,7 +310,7 @@ new ResizeObserver(sizePlan).observe(planInput);
 // Only the small set of editable materials needs a private copy.
 const variantNames = new Set(['roundBed', 'zabuton', ...Object.keys(shelfTypes), ...Object.keys(matTypes)]);
 function planPieceName(id, name) {
-  if (id === 'bed' && draftFinish === 'tatami') return '座布団';
+  if (id === 'bed' && draftFinish === 'tatami') return 'Подушка для сидіння';
   if (id === 'shelf') return shelfTypes[draftLook[shelfKey(draftFinish)]];
   if (id === 'work') return matTypes[draftLook[matKey(draftFinish)]];
   return name;
@@ -320,8 +320,8 @@ function toggleStyles(on) {
   $('placeMode').setAttribute('aria-pressed', !on);
   $('styleMode').setAttribute('aria-pressed', on);
   layoutEditor.classList.toggle('styling', on);
-  $('layoutGuide').textContent = on ? 'ソファの色は右端の色見本からも選べます。' :
-    '家具をドラッグするか、選んでから置きたい床をタップします。';
+  $('layoutGuide').textContent = on ? 'Крайній правий зразок відкриває палітру кольорів дивана.' :
+    'Перетягніть меблі або виберіть предмет і торкніться місця на підлозі.';
   if (planPreview) {
     planPreview.model.background = on ? C(0xefe5d6) : null;
     refreshPlan();
@@ -339,8 +339,8 @@ fillChoices('shelfType', shelfTypes);
 fillChoices('matType', matTypes);
 fillChoices('shelfMaterial', woodTypes);
 for (const [name, value] of [
-  ['青磁', '#66857b'], ['藍', '#385780'], ['山吹', '#dea63e'],
-  ['煉瓦', '#b95b42'], ['桜', '#e4a4aa'], ['生成り', '#ede1cb'],
+  ['Селадон', '#66857b'], ['Індиго', '#385780'], ['Бурштин', '#dea63e'],
+  ['Цегла', '#b95b42'], ['Сакура', '#e4a4aa'], ['Льон', '#ede1cb'],
 ]) {
   const button = document.createElement('button');
   button.title = name;
@@ -365,7 +365,7 @@ function showStyles() {
   $('shelfType').value = draftLook[shelfKey(draftFinish)];
   $('matType').value = draftLook[matKey(draftFinish)];
   $('shelfMaterial').value = draftLook.shelf;
-  $('floorMaterialTitle').textContent = { wood: '床の素材', carpet: '絨毯の色', tatami: '畳の色', garden: '芝生の色' }[draftFinish];
+  $('floorMaterialTitle').textContent = { wood: 'Покриття підлоги', carpet: 'Колір килимового покриття', tatami: 'Колір татамі', garden: 'Колір газону' }[draftFinish];
   const floorChoice = $('floorMaterial');
   if (floorChoice.dataset.finish !== draftFinish) {
     fillChoices('floorMaterial', floorStyles[draftFinish]);

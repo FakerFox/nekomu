@@ -1,7 +1,7 @@
 // The two halves share a seam at x = 0. Keep the actual cloth meshes when
 // the seam gives way, so each cat can leave with the end it was biting.
 const plushRoom = group(), plushModels = new Map(), plushPool = [];
-const plushNames = { bear: 'くま', bunny: 'うさぎ', fish: 'さかな' };
+const plushNames = { bear: 'Ведмедик', bunny: 'Зайчик', fish: 'Рибка' };
 const plushCream = cloth(0xfff4da), plushInk = mat(0x35212a), stuffing = mat(0xfffaed);
 
 function plushModel(kind, outfit = 0) {
@@ -163,7 +163,7 @@ function offerPlush(c, kind) {
   if (c && c.favoritePlush?.kind === kind) {
     if (!seekFavorite(c, true)) {
       act(c, 'wait', 1.1);
-      notify('今はぬいぐるみの周りが混んでいます');
+      notify('Навколо іграшки зараз тісно');
     } else if (c === selected) focusMode(true);
     return;
   }

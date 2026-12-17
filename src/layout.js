@@ -16,18 +16,18 @@ function furnishing(id, name, group, w, d, padding, points = []) {
 const spotPoints = (list) => list.flatMap((s) => [s.top, s.base]);
 const rubPoints = (i) => [rubAnchors[i].point, rubAnchors[i].stand];
 const scentPoints = (i) => [staticScentSpots[i].target, staticScentSpots[i].stand];
-furnishing('sofa', 'ソファ', sofaGroup, 1.081, 0.459, 0.22, [...spotPoints(spots), ...rubPoints(0)]);
-furnishing('bed', '猫ベッド', bed, 0.433, 0.364, 0.20, [bedSpot.top, bedSpot.base]);
-furnishing('tower', '猫タワー', tower, 0.305, 0.735, 0.145, [...spotPoints(platforms), ...rubPoints(2)]);
-furnishing('shelf', '本棚', bookcaseGroup, 0.945, 0.31, 0.23,
+furnishing('sofa', 'Диван', sofaGroup, 1.081, 0.459, 0.22, [...spotPoints(spots), ...rubPoints(0)]);
+furnishing('bed', 'Лежанка', bed, 0.433, 0.364, 0.20, [bedSpot.top, bedSpot.base]);
+furnishing('tower', 'Котяча вежа', tower, 0.305, 0.735, 0.145, [...spotPoints(platforms), ...rubPoints(2)]);
+furnishing('shelf', 'Стелаж', bookcaseGroup, 0.945, 0.31, 0.23,
   [...spotPoints(shelfSpots), ...rubPoints(1), ...shelfProps.flatMap((p) => [p.target, p.touch])]);
-dens.forEach((den, i) => furnishing('box' + i, '段ボール ' + (i + 1), den.g,
+dens.forEach((den, i) => furnishing('box' + i, 'Коробка ' + (i + 1), den.g,
   i === 1 ? 0.238 : 0.30, i === 1 ? 0.30 : 0.238, 0.18, [den.base, den.center, ...scentPoints(i + 1)]));
-furnishing('tray', '猫トイレ', litterBox.g, 0.243, 0.213, 0.18, [litterBox.base, litterBox.center, ...scentPoints(4)]);
-furnishing('work', 'パソコンと本', workArea.g, 0.36, 0.30, 0, [workArea.center, workArea.sitPoint]);
-furnishing('fern', '白い鉢植え', windowPlant, 0.20, 0.20, 0.22);
-furnishing('tree', '赤い鉢植え', towerPlant, 0.19, 0.19, 0.22);
-furnishing('rug', 'ラグ', rug, 1.17, 1.17, 0, scentPoints(5));
+furnishing('tray', 'Лоток', litterBox.g, 0.243, 0.213, 0.18, [litterBox.base, litterBox.center, ...scentPoints(4)]);
+furnishing('work', 'Ноутбук і книги', workArea.g, 0.36, 0.30, 0, [workArea.center, workArea.sitPoint]);
+furnishing('fern', 'Білий вазон', windowPlant, 0.20, 0.20, 0.22);
+furnishing('tree', 'Червоний вазон', towerPlant, 0.19, 0.19, 0.22);
+furnishing('rug', 'Килимок', rug, 1.17, 1.17, 0, scentPoints(5));
 // Leave an open lane behind the sofa and a long run across the front of
 // the rug. Offsets for seats and approaches still come from the same rig.
 const defaultLayouts = {
@@ -113,15 +113,15 @@ function inspectLayout(data, size = roomSize, pieceName = (id, name) => name) {
     const name = pieceName(id, piece.name);
     if (!Array.isArray(item) || item.length !== 3 || !item.every(Number.isFinite) ||
         !Number.isInteger(item[2]) || item[2] < 0 || item[2] > 3 || (id === 'rug' && item[2]))
-      return invalid('配置データを読み込めません。', id);
+      return invalid('Не вдалося прочитати план кімнати.', id);
     if (item.some((v, i) => v !== defaults[id][i])) stock = false;
     const rect = furnitureRect(piece, item);
     if (rect.left < size.left + 0.01 || rect.right > size.right - 0.01 ||
         rect.back < size.back + 0.01 || rect.front > size.front - 0.01)
-      return invalid(name + 'を部屋の中に置いてください。', id);
+      return invalid(name + ' — перемістіть у межі кімнати.', id);
     if (id !== 'rug') {
       const hit = occupied.find((other) => overlapRect(rect, other));
-      if (hit) return invalid(hit.name + 'と' + name + 'が重なっています。', id);
+      if (hit) return invalid(hit.name + ' і ' + name + ' накладаються.', id);
       occupied.push({ ...rect, name });
     }
     if (padding) obstacles.push({ ...furnitureRect(piece, item, padding), id });
@@ -139,30 +139,30 @@ function inspectLayout(data, size = roomSize, pieceName = (id, name) => name) {
     return obstacles.every((b) => b.id === id || !crossesBlock(from, to, b));
   };
   if (wallSteps.some((s) => !clearPath(s.base, s.top, 'wall')))
-    return invalid('壁の階段の前に、猫が跳べる空間を空けてください。');
+    return invalid('Перед сходинками має бути місце для стрибка.');
   for (const [name, points] of [
-    ['猫ドア', queueSpots],
-    ['窓辺', [V(windowStand.x, 0, walk.back), windowStand]],
-    ['壁の爪とぎ', [V(walk.right, 0, wallClawZ)]], ['敷物', [anchors.get(workArea.sitPoint)]],
+    ['Котячі дверцята', queueSpots],
+    ['Біля вікна', [V(windowStand.x, 0, walk.back), windowStand]],
+    ['Настінна дряпка', [V(walk.right, 0, wallClawZ)]], ['Підстилка', [anchors.get(workArea.sitPoint)]],
   ]) {
-    if (points.some((p) => !reachable(p))) return invalid(name + 'への通り道を空けてください。');
+    if (points.some((p) => !reachable(p))) return invalid(name + ' — звільніть прохід.');
   }
   for (const [id, places] of [['sofa', spots], ['shelf', shelfSpots], ['tower', platforms]]) {
     if (places.some((s) => !clearPath(anchors.get(s.base), anchors.get(s.top), id))) {
       const piece = roomPieces.find((f) => f.id === id);
-      return invalid(pieceName(id, piece.name) + 'の前に、猫が跳べる空間を空けてください。', id);
+      return invalid(pieceName(id, piece.name) + ' — залиште попереду місце для стрибка.', id);
     }
   }
   for (const [i, box] of [...dens, litterBox].entries()) {
     if (!clearPath(anchors.get(box.base), anchors.get(box.center), i === 3 ? 'tray' : 'box' + i))
-      return invalid((i === 3 ? '猫トイレ' : '段ボール ' + (i + 1)) + 'の入口を空けてください。');
+      return invalid((i === 3 ? 'Лоток' : 'Коробка ' + (i + 1)) + ' — звільніть вхід.');
   }
   const center = anchors.get(bedSpot.top);
   let base = anchors.get(bedSpot.base);
   if (!clearPath(base, center, 'bed')) {
     base = Array.from({ length: 8 }, (_, i) => ahead(center, i * PI / 4, 0.89))
       .find((q) => clearPath(q, center, 'bed'));
-    if (!base) return invalid(pieceName('bed', '猫ベッド') + 'の周りに通り道を空けてください。', 'bed');
+    if (!base) return invalid(pieceName('bed', 'Лежанка') + ' — залиште місце для проходу.', 'bed');
     base.y = 0;
     anchors.set(bedSpot.base, base);
   }
@@ -298,7 +298,7 @@ function loadLayout() {
       if (!data && size.id !== saved.active) continue;
       const plan = inspectLayout(data, size);
       if (plan.error) {
-        layoutReadError = size.name + 'の配置を読み込めず、初期配置に戻しました。';
+        layoutReadError = size.name + ' — не вдалося завантажити план. Відновлено початковий.';
         continue;
       }
       homeLayouts[size.id] = data;
@@ -308,21 +308,21 @@ function loadLayout() {
     const finish = typeof saved.finish === 'string' && Object.hasOwn(roomFinishes, saved.finish) ? saved.finish : 'wood';
     installLayout(data, activePlan ?? inspectLayout(data, roomSizes[saved.active]), finish, readLook(saved.look));
   } catch {
-    layoutReadError = lastLayout === null && legacyLayout === null ? 'このブラウザでは配置を保存できません。'
-      : '保存した配置を読み込めませんでした。初期配置を表示しています。';
+    layoutReadError = lastLayout === null && legacyLayout === null ? 'Цей браузер не дозволяє зберегти план.'
+      : 'Не вдалося відкрити збережений план. Показано початковий.';
   }
 }
 function saveLayout(rooms, plan, finish = roomFinish, look = roomLook) {
   try {
     if (localStorage.getItem(layoutKey) !== lastLayout ||
         (lastLayout === null && localStorage.getItem(legacyLayoutKey) !== legacyLayout))
-      return '別のタブで配置が変わりました。再読み込みしてください。';
+      return 'План змінили в іншій вкладці. Оновіть сторінку.';
     const encoded = JSON.stringify({ active: plan.size.id, rooms, finish, look });
     localStorage.setItem(layoutKey, encoded);
     lastLayout = encoded;
     layoutReadError = '';
   } catch {
-    layoutReadError = '配置はこのページを開いている間だけ有効です。';
+    layoutReadError = 'План діятиме, доки сторінка відкрита.';
   }
   homeLayouts = rooms;
   const data = rooms[plan.size.id];

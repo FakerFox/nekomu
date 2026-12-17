@@ -1,8 +1,8 @@
 // Names are stable save values. The same swatches appear on the model and badges.
 const collarColors = new Map([
-  ['red', ['赤', '#d83340']], ['blue', ['青', '#2476c7']],
-  ['green', ['緑', '#139b76']], ['yellow', ['黄', '#f6ac16']],
-  ['pink', ['桃', '#f579a3']], ['violet', ['紫', '#9261cd']],
+  ['red', ['Червоний', '#d83340']], ['blue', ['Синій', '#2476c7']],
+  ['green', ['Зелений', '#139b76']], ['yellow', ['Жовтий', '#f6ac16']],
+  ['pink', ['Рожевий', '#f579a3']], ['violet', ['Фіолетовий', '#9261cd']],
 ]);
 let collarArt;
 function makeCollarArt() {

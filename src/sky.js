@@ -41,10 +41,10 @@ const outside = {
 const thunderHooks = [],
   lightningHooks = [];
 const weathers = {
-  clear: { cloud: 0.18, rain: 0, storm: 0, label: '晴れ', stay: [240, 600] },
-  cloudy: { cloud: 0.9, rain: 0, storm: 0, label: 'くもり', stay: [150, 360] },
-  rain: { cloud: 1, rain: 0.7, storm: 0, label: '雨', stay: [150, 330] },
-  storm: { cloud: 1, rain: 1, storm: 1, label: '雷雨', stay: [70, 170] },
+  clear: { cloud: 0.18, rain: 0, storm: 0, label: 'Ясно', stay: [240, 600] },
+  cloudy: { cloud: 0.9, rain: 0, storm: 0, label: 'Хмарно', stay: [150, 360] },
+  rain: { cloud: 1, rain: 0.7, storm: 0, label: 'Дощ', stay: [150, 330] },
+  storm: { cloud: 1, rain: 1, storm: 1, label: 'Гроза', stay: [70, 170] },
 };
 const weatherNext = {
   clear: [['cloudy', 1]],
@@ -700,14 +700,14 @@ function clockText(hour) {
 function skyPanel() {
   const o = outside;
   $('hour').value = o.hour.toFixed(2);
-  const date = o.daysAhead ? (o.date.getMonth() + 1) + '月' + o.date.getDate() + '日 ' : '';
-  $('clockText').textContent = date + clockText(o.hour) + (o.clockMode === 'live' ? '（いま）' : o.clockMode === 'fast' ? '（早回し）' : '');
+  const date = o.daysAhead ? o.date.toLocaleDateString('uk-UA', { day:'2-digit', month:'2-digit' }) + ' ' : '';
+  $('clockText').textContent = date + clockText(o.hour) + (o.clockMode === 'live' ? ' (зараз)' : o.clockMode === 'fast' ? ' (прискорено)' : '');
   $('weatherText').textContent = weathers[o.weather].label;
   $('clockNow').setAttribute('aria-pressed', o.clockMode === 'live');
   $('clockFast').setAttribute('aria-pressed', o.clockMode === 'fast');
   for (const b of document.querySelectorAll('[data-weather]'))
     b.setAttribute('aria-pressed', b.dataset.weather === o.weatherMode);
-  $('roomLightText').textContent = o.darkMode ? '消灯' : '点灯';
+  $('roomLightText').textContent = o.darkMode ? 'Вимкнено' : 'Увімкнено';
   $('roomLightOn').setAttribute('aria-pressed', !o.darkMode);
   $('roomLightOff').setAttribute('aria-pressed', o.darkMode);
 }

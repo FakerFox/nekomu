@@ -238,15 +238,15 @@ function clearFlock(c) {
 
 function socialLabel(c) {
   if (!c) return null;
-  if (c.foodFight && c.partner) return c.partner.name + 'とおやつを取り合い！';
-  if (c.flock?.kind === 'foodShare') return (c.flock.leader ? c.flock.leader.name + 'と' : '') + '一緒におやつへ';
-  if (c.flock?.kind === 'foodFight') return 'おやつを狙っています';
+  if (c.foodFight && c.partner) return c.partner.name + ' — бій за смаколик!';
+  if (c.flock?.kind === 'foodShare') return (c.flock.leader ? c.flock.leader.name + ' · ' : '') + 'Разом до смаколиків';
+  if (c.flock?.kind === 'foodFight') return 'Полює на смаколик';
   if (c.mode === 'eat' && food.visible) {
     const buddy = cats.find((o) => o !== c && o.mode === 'eat');
-    if (buddy) return buddy.name + 'と仲良くもぐもぐ';
+    if (buddy) return buddy.name + ' — перекус удвох';
   }
-  if (c.flock?.kind === 'snuggle' && c.flock.leader) return c.flock.leader.name + 'のそばへ';
-  if (c.flock?.kind === 'avoid') return 'ひとりの場所へ';
+  if (c.flock?.kind === 'snuggle' && c.flock.leader) return c.flock.leader.name + ' — іде ближче';
+  if (c.flock?.kind === 'avoid') return 'Шукає затишний куточок';
   if (
     c.snuggleWith &&
     SNUGGLE_ACTIVE_MODES.has(c.mode) &&
@@ -261,11 +261,11 @@ function socialLabel(c) {
       SIT_SNUGGLE_MODES.has(c.snuggleWith.mode)
     ) {
       if (c.mode === 'windowWatch' || c.snuggleWith.mode === 'windowWatch') {
-        return c.snuggleWith.name + 'と並んで眺めています';
+        return c.snuggleWith.name + ' — милуються краєвидом';
       }
-      return c.snuggleWith.name + 'と並んで座っています';
+      return c.snuggleWith.name + ' — сидять поруч';
     }
-    return c.snuggleWith.name + 'と寄り添っています';
+    return c.snuggleWith.name + ' — обіймаються';
   }
   return null;
 }

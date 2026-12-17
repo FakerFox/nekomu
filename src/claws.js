@@ -12,12 +12,12 @@ function clawSite(kind, title, parent, x, y, z, angle, spot) {
   };
 }
 const clawSites = [
-  clawSite('post', '猫タワーの柱', scratchingPost, -0.054, -0.265, 0, -PI / 2),
-  clawSite('floor', '床', room, 0.67, 0.001, 0.42, 0),
-  clawSite('wall', '壁', rightWall, -0.04, -1.10, wallClawZ, -PI / 2),
-  clawSite('sofa', 'ソファ', sofaArm, -0.085, -0.064, 0.19, -PI / 2),
+  clawSite('post', 'Стовпчик вежі', scratchingPost, -0.054, -0.265, 0, -PI / 2),
+  clawSite('floor', 'Підлога', room, 0.67, 0.001, 0.42, 0),
+  clawSite('wall', 'Стіна', rightWall, -0.04, -1.10, wallClawZ, -PI / 2),
+  clawSite('sofa', 'Диван', sofaArm, -0.085, -0.064, 0.19, -PI / 2),
   ...sofaPillows.map((p, i) =>
-    clawSite('cushion', 'クッション', p, i ? -0.074 : 0.074, -0.022, 0.0945, 0, spots[i])),
+    clawSite('cushion', 'Подушка', p, i ? -0.074 : 0.074, -0.022, 0.0945, 0, spots[i])),
 ];
 
 function clawDestination(c, site) {

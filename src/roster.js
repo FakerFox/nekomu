@@ -2,8 +2,8 @@
 // so Cancel and Escape also undo additions, departures and moves.
 const household = $('household');
 const coatChoices = new Map([
-  [0, '茶トラ'], [1, 'サバ白'], [2, '黒'], [3, '白'],
-  [15, '三毛'], [13, 'キジ白'], [19, 'シャム'], [7, 'ブルー'],
+  [0, 'Руда смужка'], [1, 'Сіро-біле'], [2, 'Чорне'], [3, 'Біле'],
+  [15, 'Триколірне'], [13, 'Смугасте з білим'], [19, 'Сіамське'], [7, 'Блакитне'],
 ]);
 const faceTemplate = document.querySelector('#editCats > svg');
 let draft, paintPortrait;
@@ -91,16 +91,16 @@ function setJournal(open) {
   household.classList.toggle('reading', open);
   $('journalPage').hidden = !open;
   $('petOptions').hidden = open;
-  $('houseTitle').textContent = open ? 'うちの子手帳' : 'うちの猫';
+  $('houseTitle').textContent = open ? 'Котячий щоденник' : 'Мої коти';
   $('journalToggle').setAttribute('aria-expanded', open);
-  $('journalToggle').lastElementChild.textContent = open ? '編集に戻る' : 'うちの子手帳';
+  $('journalToggle').lastElementChild.textContent = open ? 'Редагувати' : 'Щоденник';
   const changes = draft.count !== requested || draft.order.some((id, i) => id !== homeOrder[i]) ||
     draft.pets.some((p) => ['name', 'coat', 'marking', 'temper', 'collar', 'bell'].some((k) => p[k] !== pets[p.id][k]));
   $('savePets').hidden = open && !changes;
-  $('cancelPets').textContent = open && !changes ? '閉じる' : 'キャンセル';
+  $('cancelPets').textContent = open && !changes ? 'Закрити' : 'Скасувати';
   $('saveNote').textContent = open
-    ? journalWarning || storageWarning || (changes ? '猫の編集はまだ保存されていません。' : 'このブラウザーに自動で記録します。')
-    : storageWarning || 'このブラウザーに保存します。';
+    ? journalWarning || storageWarning || (changes ? 'Зміни ще не збережено.' : 'Записи автоматично зберігаються в браузері.')
+    : storageWarning || 'Зміни збережуться в цьому браузері.';
 }
 $('journalToggle').onclick = () => {
   setJournal($('journalPage').hidden);
@@ -134,27 +134,27 @@ function showJournal(pet) {
     for (const [index, [key, record]] of rows.entries()) {
       if (index === 2) {
         target = document.createElement('details');
-        target.append(label('summary', 'ほかの記録も見る（' + (rows.length - 2) + '）'));
+        target.append(label('summary', 'Інші записи (' + (rows.length - 2) + ')'));
         parent.append(target);
       }
       target.append(render(key, record));
     }
   }
-  discoveries(placeList, places, (n) => n, '同じ場所で2回くつろぐと、ここに残ります。', (key, n) => {
+  discoveries(placeList, places, (n) => n, 'Тут з’являться місця, де кіт відпочине принаймні двічі.', (key, n) => {
     const row = document.createElement('div');
-    row.append(label('strong', placeNames[key]), label('small', n + '回'));
+    row.append(label('strong', placeNames[key]), label('small', n + '×'));
     return row;
   });
   discoveries(friendList, friends, (n) => n.groom + n.snuggle,
-    '毛づくろいしたり、寄り添ったり。合計2回で、その子の名前が残ります。', (id, n) => {
+    'Ім’я друга з’явиться тут після двох спільних умивань чи обіймів.', (id, n) => {
       const friend = draft.pets[id];
       const row = document.createElement('div');
       row.append(catBadge(friend.coat, friend), label('strong', friend.name));
-      row.append(label('small', [n.groom && '毛づくろい ' + n.groom + '回',
-        n.snuggle && '寄り添い ' + n.snuggle + '回'].filter(Boolean).join(' ・ ')));
+      row.append(label('small', [n.groom && 'Вмивання ' + n.groom + '×',
+        n.snuggle && 'Обійми ' + n.snuggle + '×'].filter(Boolean).join(' · ')));
       return row;
     });
-  const stamp = new Intl.DateTimeFormat('ja-JP', {
+  const stamp = new Intl.DateTimeFormat('uk-UA', {
     month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
   for (const { at, scene, buddy, toy } of recent) {
@@ -163,12 +163,12 @@ function showJournal(pet) {
     const when = label('time', stamp.format(date));
     when.dateTime = date.toISOString();
     const text = buddy != null ? draft.pets[buddy].name + friendScenes[scene]
-      : scene === 'hug' ? '「' + plushLabel(toy) + '」をぎゅっと抱いて眠りました。'
+      : scene === 'hug' ? '«' + plushLabel(toy) + '» — сон в обіймах з іграшкою.'
       : journalScenes[scene][1];
     item.append(when, label('span', text));
     notes.append(item);
   }
-  if (!recent.length) notes.append(label('li', '最初のひとこまは何かな。なでてみたり、窓辺に誘ったりしてみましょう。'));
+  if (!recent.length) notes.append(label('li', 'З чого почнемо? Погладьте кота або запросіть до вікна.'));
 }
 
 function showPet(id) {
@@ -181,7 +181,7 @@ function showPet(id) {
   $('petName').value = pet.name;
   $('petName').placeholder = profiles[id].name;
   const toy = pet.favorite;
-  $('petInfo').textContent = pet.sex + '　' + ['左利き', '両利き', '右利き'][pet.pawBias + 1] +
+  $('petInfo').textContent = pet.sex + ' · ' + ['Ліва лапа', 'Обидві лапи', 'Права лапа'][pet.pawBias + 1] +
     (toy ? '\n♥ ' + plushLabel(toy) : '');
   if (!$('journalPage').hidden) {
     showJournal(pet);
@@ -192,7 +192,7 @@ function showPet(id) {
   $('moveLater').disabled = index === draft.count - 1;
   $('sendOut').disabled = draft.count === 1;
   const choices = new Map(coatChoices);
-  if (!choices.has(id)) choices.set(id, '元の柄');
+  if (!choices.has(id)) choices.set(id, 'Початкове');
   $('coats').replaceChildren();
   for (const [coat, name] of choices) {
     const button = petButton(name, () => {
@@ -218,7 +218,7 @@ function updateChoices() {
   for (const b of $('tempers').children) b.setAttribute('aria-pressed', b.dataset.temper === pet.temper);
   updatePetLabel();
 }
-for (const [id, [name, color]] of [['', ['なし']], ...collarColors]) {
+for (const [id, [name, color]] of [['', ['Немає']], ...collarColors]) {
   const button = petButton(color ? '' : name, () => {
     const pet = draft.pets[draft.id];
     pet.collar = id || null;
@@ -248,13 +248,13 @@ for (const [key, [name]] of Object.entries(temperaments)) {
 }
 
 function renderRoster(id) {
-  $('petCount').textContent = draft.count + '匹';
+  $('petCount').textContent = catCountUA(draft.count);
   $('petList').replaceChildren();
   $('candidate').replaceChildren();
   for (const [i, catId] of draft.order.entries()) {
     const pet = draft.pets[catId];
     if (i >= draft.count) {
-      $('candidate').add(new Option(pet.name + ' ・ ' + temperaments[pet.temper][0], catId));
+      $('candidate').add(new Option(pet.name + ' · ' + temperaments[pet.temper][0], catId));
       continue;
     }
     const row = petButton('', () => showPet(catId));
@@ -263,7 +263,7 @@ function renderRoster(id) {
     $('petList').append(row);
   }
   const full = draft.count === MAX_CATS;
-  if (full) $('candidate').add(new Option('全員います'));
+  if (full) $('candidate').add(new Option('Усі вже тут'));
   $('candidate').disabled = $('welcomePet').disabled = full;
   showPet(id);
 }
@@ -310,5 +310,5 @@ $('savePets').onclick = () => {
   const c = pool[draft.id];
   if (c && c !== selected && cats.includes(c) && isResident(c)) select(c);
   household.close();
-  notify(storageWarning || 'うちの猫を保存しました');
+  notify(storageWarning || 'Зміни збережено');
 };

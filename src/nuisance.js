@@ -2,11 +2,11 @@
 // and sitting/loafing on the work area).
 // Loaded immediately after litter.js in the shared simulation bundle.
 
-labels.rub = 'くるっとすりすり';
-labels.rubwalk = 'すりすりしに行きます';
-labels.interfere = '作業をじゃましています';
-labels.interferewalk = '作業エリアへ向かっています';
-labels.cutwalk = '目の前を横切っています';
+labels.rub = 'Кружляє й треться';
+labels.rubwalk = 'Іде горнутися';
+labels.interfere = 'Заважає працювати';
+labels.interferewalk = 'Іде до ноутбука';
+labels.cutwalk = 'Проходить просто перед вами';
 
 // Local deterministic PRNG so R11/R12 visuals and autonomous rolls never
 // perturb the shared simulation seed.

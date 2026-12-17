@@ -21,9 +21,9 @@ function revision() {
       // Building the offline HTML does not require a Git installation.
     }
   }
-  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(hash)) return 'コミット不明';
-  const link = `<a href="https://github.com/espresso3389/nekomu/commit/${hash}" target="_blank" rel="noopener noreferrer" title="コミット ${hash}">${hash.slice(0, 7)}</a>`;
-  return link + (dirty ? ' <span title="このコミット以降に未コミットの変更があります">変更あり</span>' : '');
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(hash)) return 'локальна збірка';
+  const link = `<a href="https://github.com/FakerFox/nekomu/commit/${hash}" target="_blank" rel="noopener noreferrer" title="Коміт ${hash}">${hash.slice(0, 7)}</a>`;
+  return link + (dirty ? ' <span title="Є незбережені в Git зміни">зі змінами</span>' : '');
 }
 
 const { version } = JSON.parse(await read('package.json'));

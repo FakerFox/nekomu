@@ -298,10 +298,10 @@ function fragment(p, mesh, x, y, z, duration, tilt = 0, angle = 0) {
 }
 
 const shelfProps = [
-  shelfProp('pot', '鉢植え', shelfSpots[0], -0.252, 0.07, 0.119, 0.09),
-  shelfProp('vase', '花瓶', shelfSpots[0], 0.232, 0.088, 0.125, 0.085),
-  shelfProp('toy', 'ひよこ', shelfSpots[1], -0.238, 0.059, 0.067, 0.078),
-  shelfProp('frame', '写真立て', shelfSpots[1], 0.246, 0.092, 0.126, 0.049),
+  shelfProp('pot', 'Вазон', shelfSpots[0], -0.252, 0.07, 0.119, 0.09),
+  shelfProp('vase', 'Ваза', shelfSpots[0], 0.232, 0.088, 0.125, 0.085),
+  shelfProp('toy', 'Курча', shelfSpots[1], -0.238, 0.059, 0.067, 0.078),
+  shelfProp('frame', 'Рамка', shelfSpots[1], 0.246, 0.092, 0.126, 0.049),
 ];
 potModel(shelfProps[0]);
 vaseModel(shelfProps[1]);

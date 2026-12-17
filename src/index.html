@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="ja">
+<html lang="uk">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>こむぎと仲間たち｜猫のシミュレーター</title>
+    <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEpUlEQVR4AcSWT2hcVRTGz5tMW0EbWxI1f7owNNi0CBpxbFDR1IUpgrYgiDuruBgcg+hKXJhEhK4k1FgpKPXPpgtd1Fq1kULa4qIYIRVKDCWCiyYT0FXdaBz7PL9z333vzpuZdqCKj/fde8+553znu+fNe0lB/uerTkB5pGdUMfFfaVLuBv5UQHmkd04kApO6jssjPf+aELjKI71xxp9xpwJEZFT0Giv16cgd3bCQsnW01w4F42DfZiZFNKmD3SaAQCwC9pb6pbJvSFjjE0FIpljavJRTO0hHZRQuOCv7M17dtwObAOV8VCHb+53CQZ0Jru+GE0FigomyPrayPqoEPF8jLatfVLjoBQdccKrZcHsBdRvFbSWz6QYEZiihEvvn6NuqBWmnAd+cixH1i3USDtHLc45ph9XUO5rQQRIBkSUM9nXik+K2B2Tjrv1S6OwXCGjfmP42ujZFAmjpE0Nb5MHuomH3wK32yO7a3JHuk8Op4YALTiPPDYmAnFfNLLEkEN2+/ocW22CoJM+ya1NBCxZk90Cn4NvR2WH7O6M/LYdTUxwupWx6txSQj97adXOda0v3LakdrnEO7LiDqS20FHD1yoqsLx6X2uV5IxoY6rHZD1sDAeGafR9LLhxw4W+GpgJql7+34vnE4Ye213Fw8vC02PkYOBABZ11yYiQC4jPYy6tXmNJTmxEMnPSxffekHopT1DvuU4HEeDuca0knfQ0RVzMREIa2v6YYaD+jMfKGBDTSXd/jX3UR9+onAiL7NvPOS3B9u/CbPPXWDwbWwZYtizvHBJgRDMS2yuOVTkLt21Mo66cUBx8X5hDvffmL/PV3bGAd7hVuG5Tirr0G1uEesa3yiPO1tPZo0gER/3eAgHYQnjxct5Ob1YomVEBkrcieTUbx8pN3yoaOyMDa72x8pCLhqVmHIohtlufzw1oqwLsb58eHu+XEm/cbWFMoX9xn8ThuenrahBEb5vmYxjk+owLc+5i9n41hvrAvfmF+Qfbc/XAdfBYxYTe8P5zDWirAbf288rtb6EhBDwgBtm7ZfW9pWJ576QVbM4RrbN8NhAByAXt5IOAszuVVJ4BiIVolIoI8EK6xPRACPB9i2JudX2UCZwtHzq/xGQayrF2o/TTLRlN8/P5Razvzq8+PpzGsAY+FvXQjt4D71PxK4o0nqU0H1BFP6SCHv1iSSxcWpLZ4CrMBB7TttPsTFcKppz+aEUAgvwt8ADsPODngbHZ6CzEBKNE/DvY1RMTS6c+vKWLu4ndWmGIAGyAG25iDgeJwwu3cdno7tAnAqSLUEaciTn56tKUI4tvF+rnDAlez4nCkAjBCEbRqfPxtOf76MyaEUxDTDq7+uiwUvvjuizLzwUmBy+VlJ3e2+H9KvSmSiXDdIBkhhw4eMjFLpz8TgCAKgUs/Lphv8dhBOfHOGzL92ri8MnXMflPJ26U/8niP485qsarrAA5AIHC/CycEIsQgBCCq8uwBARTEN/PhV/LN1+eEWHgUSeEqxXWtntzdVICPQYRDNQrEQAR8GDN2AE5bjY6cr7YsTBK4pgACPJyQtSlHCnGVAh5aqBpgDTGWer3hHwAAAP//mvpCtAAAAAZJREFUAwAYqgtf7wBZBgAAAABJRU5ErkJggg=="><title>Комуґі та друзі — симулятор котів</title>
     <style>
       /* STYLES */
     </style>
   </head>
   <body class="compact-top compact-bottom">
-    <canvas id="world" aria-label="猫たちが暮らす部屋"></canvas>
+    <canvas id="world" aria-label="Кімната, де живуть коти"></canvas>
     <header class="glass">
-      <button id="prev" aria-label="前の猫">‹</button>
-      <button id="editCats" title="うちの猫" aria-label="うちの猫" aria-haspopup="dialog" aria-controls="household" aria-describedby="state">
+      <button id="prev" aria-label="Попередній кіт">‹</button>
+      <button id="editCats" title="Мої коти" aria-label="Мої коти" aria-haspopup="dialog" aria-controls="household" aria-describedby="state">
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <circle cx="24" cy="24" r="24" fill="#f6d9b5" stroke="none" />
           <path
@@ -29,132 +29,132 @@
         </svg>
         <span class="identity">
           <span class="nameLine">
-            <strong id="name">こむぎ</strong><span id="sexMark" role="img"></span>
+            <strong id="name">Комуґі</strong><span id="sexMark" role="img"></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4"/></svg>
           </span>
           <span id="state"></span>
         </span>
       </button>
-      <button id="next" aria-label="次の猫">›</button>
+      <button id="next" aria-label="Наступний кіт">›</button>
     </header>
     <section class="glass bar">
       <div class="toggle">
-        <button id="all">全体</button><button id="one">追尾</button>
+        <button id="all">Огляд</button><button id="one">Стежити</button>
       </div>
-      <div id="catCount" role="group" aria-label="猫の数">
-        <button id="minus" aria-label="1匹減らす" title="1匹減らす（長押しで連続）">−</button>
-        <output id="number">5匹</output>
-        <button id="plus" aria-label="1匹増やす" title="1匹増やす（長押しで連続）">＋</button>
+      <div id="catCount" role="group" aria-label="Кількість котів">
+        <button id="minus" aria-label="На одного кота менше" title="Зменшити кількість котів. Утримуйте для повторення">−</button>
+        <output id="number">5 котів</output>
+        <button id="plus" aria-label="На одного кота більше" title="Збільшити кількість котів. Утримуйте для повторення">＋</button>
       </div>
       <span id="traffic" hidden></span>
     </section>
     <canvas id="track" class="inReview" hidden aria-hidden="true"></canvas>
-    <div id="hindReadout" class="inReview" hidden title="モデルの骨同士がなす角度（まっすぐ伸びた状態が180度）">
-      <span>膝 <output id="kneeAngle"></output></span>
-      <span>飛節 <output id="hockAngle"></output></span>
+    <div id="hindReadout" class="inReview" hidden title="Кут між кістками моделі. У випрямленої лапи він становить 180°">
+      <span>Коліно <output id="kneeAngle"></output></span>
+      <span>Скакальний суглоб <output id="hockAngle"></output></span>
       <span id="footState"></span>
     </div>
     <div class="inReview glass" id="reviewTop">
-      <button id="leaveReview" title="部屋に戻る（Esc）">‹　部屋に戻る</button>
-      <select id="reviewCat" aria-label="観察する猫" title="観察する猫を選ぶ"></select>
+      <button id="leaveReview" title="До кімнати (Esc)">‹ До кімнати</button>
+      <select id="reviewCat" aria-label="Кіт у кадрі" title="Вибрати кота для спостереження"></select>
       <div class="modes">
-        <button id="jumpTab" aria-controls="jumpModes">ジャンプ</button>
-        <button id="passTab" aria-controls="passModes">すれ違い</button>
-        <button id="soloTab" aria-controls="soloModes">しぐさ</button>
-        <button aria-controls="restModes">休む</button>
-        <button aria-controls="dailyModes">日常</button>
-        <button aria-controls="playModes">遊ぶ</button>
-        <button aria-controls="reactionModes">反応</button>
-        <button aria-controls="pairModes">2匹</button>
+        <button id="jumpTab" aria-controls="jumpModes">Стрибок</button>
+        <button id="passTab" aria-controls="passModes">Зустріч</button>
+        <button id="soloTab" aria-controls="soloModes">Рухи</button>
+        <button aria-controls="restModes">Спокій</button>
+        <button aria-controls="dailyModes">Будні</button>
+        <button aria-controls="playModes">Ігри</button>
+        <button aria-controls="reactionModes">Реакції</button>
+        <button aria-controls="pairModes">Удвох</button>
       </div>
       <div id="jumpModes" hidden>
-        <button data-pass="up">飛び乗り</button><button data-pass="down">飛び降り</button>
-        <button data-pass="hop">幅跳び</button>
-        <button data-pass="tower">タワー</button><button data-pass="steps">階段下り</button>
-        <button data-pass="bed">ベッド</button>
+        <button data-pass="up">Вгору</button><button data-pass="down">Вниз</button>
+        <button data-pass="hop">У довжину</button>
+        <button data-pass="tower">Вежа</button><button data-pass="steps">Сходами вниз</button>
+        <button data-pass="bed">Лежанка</button>
       </div>
       <div id="passModes" hidden>
-        <select id="reviewPartner" aria-label="相手の猫" title="相手の猫を選ぶ"></select>
-        <button data-pass="head">正面</button><button data-pass="offset">少しずれて</button
-        ><button data-pass="cross">横切り</button><button data-pass="slant">斜め</button
-        ><button data-pass="park">立ち止まり</button>
+        <select id="reviewPartner" aria-label="Другий кіт" title="Вибрати другого кота"></select>
+        <button data-pass="head">Назустріч</button><button data-pass="offset">Зі зміщенням</button
+        ><button data-pass="cross">Навперейми</button><button data-pass="slant">Навскіс</button
+        ><button data-pass="park">Зупинка</button>
       </div>
       <div id="soloModes" hidden>
-        <button data-pass="turn">振り向く</button><button data-pass="corner">角を曲がる</button>
-        <button data-pass="gait">歩く・走る</button>
-        <button data-pass="wash">前足をなめる</button><button data-pass="scratch">背中をかく</button>
+        <button data-pass="turn">Розворот</button><button data-pass="corner">За ріг</button>
+        <button data-pass="gait">Крок і біг</button>
+        <button data-pass="wash">Лизнути лапку</button><button data-pass="scratch">Почухати спину</button>
       </div>
       <div id="restModes" hidden>
-        <button data-pass="sit">座る</button><button data-pass="loaf">香箱座り</button>
-        <button data-pass="sideSit">片寄せ</button><button data-pass="listen">聞き耳</button>
-        <button data-pass="roll">ごろごろ</button><button data-pass="nap">昼寝</button>
-        <button data-pass="hug">抱っこ寝</button>
-        <button data-pass="stretch">伸び</button>
+        <button data-pass="sit">Сісти</button><button data-pass="loaf">Буханець</button>
+        <button data-pass="sideSit">Лапи вбік</button><button data-pass="listen">Прислухатись</button>
+        <button data-pass="roll">Качатися</button><button data-pass="nap">Дрімота</button>
+        <button data-pass="hug">Сон в обіймах</button>
+        <button data-pass="stretch">Потягтись</button>
       </div>
       <div id="dailyModes" hidden>
-        <button data-pass="tail">しっぽ</button><button data-pass="stare">見上げる</button>
-        <button data-pass="flehmen">フレーメン</button><button data-pass="eat">おやつ</button>
-        <button data-pass="drink">ミルク</button><button data-pass="box">箱の出入り</button>
-        <button data-pass="claw">爪とぎ</button>
-        <button data-pass="litter">トイレ</button>
+        <button data-pass="tail">Хвіст</button><button data-pass="stare">Погляд угору</button>
+        <button data-pass="flehmen">Флемен</button><button data-pass="eat">Смаколик</button>
+        <button data-pass="drink">Молоко</button><button data-pass="box">У коробці</button>
+        <button data-pass="claw">Точити кігті</button>
+        <button data-pass="litter">Лоток</button>
       </div>
       <div id="playModes" hidden>
-        <button data-pass="ball">ボール</button><button data-pass="mouse">ネズミ</button>
-        <button data-pass="punch">バネ遊び</button><button data-pass="flick">羽根を追う</button>
-        <button data-pass="carry">ぬいぐるみ</button>
-        <button data-pass="wand">頬ずり</button>
-        <button data-pass="knock">前足で落とす</button><button data-pass="bump">肩で押す</button>
-        <button data-pass="shoji">障子を破る</button>
-        <select id="reviewShoji" aria-label="障子の破り方" title="障子の破り方" hidden>
-          <option value="climb">よじ登る</option><option value="jump">跳びつく</option>
-          <option value="face">顔を突っ込む</option><option value="punch">次々に破る</option>
+        <button data-pass="ball">М’яч</button><button data-pass="mouse">Мишка</button>
+        <button data-pass="punch">Пружинка</button><button data-pass="flick">За пір’їнкою</button>
+        <button data-pass="carry">М’яка іграшка</button>
+        <button data-pass="wand">Тертись щічкою</button>
+        <button data-pass="knock">Зіштовхнути лапою</button><button data-pass="bump">Штовхнути плечем</button>
+        <button data-pass="shoji">Порвати сьодзі</button>
+        <select id="reviewShoji" aria-label="Як порвати паперову перегородку" title="Як порвати паперову перегородку" hidden>
+          <option value="climb">Вилізти</option><option value="jump">Настрибнути</option>
+          <option value="face">Просунути мордочку</option><option value="punch">Дірка за діркою</option>
         </select>
       </div>
       <div id="reactionModes" hidden>
-        <button data-pass="pet">なでる</button>
-        <button data-pass="rub">呼ぶ・すりすり</button><button data-pass="bird">小鳥を追う</button>
-        <button data-pass="rain">雨粒に触る</button><button data-pass="thunder">雷に驚く</button>
+        <button data-pass="pet">Гладити</button>
+        <button data-pass="rub">На поклик</button><button data-pass="bird">За пташкою</button>
+        <button data-pass="rain">Торкнутися краплі</button><button data-pass="thunder">Грім</button>
       </div>
       <div id="pairModes" hidden>
-        <select id="reviewFight" aria-label="猫パンチのきっかけ" title="猫パンチのきっかけ" hidden>
-          <option value="spar">打ち合い</option><option value="swoop">上から奇襲</option>
-          <option value="spring">下から一発</option><option value="sofa">ソファで</option>
-          <option value="fall">二匹で転落</option><option value="snatch">後ろから奪う</option>
-          <option value="snatchFront">正面から奪う</option><option value="snatchSide">横から奪う</option>
-          <option value="snatchDodge">横取りをかわす</option><option value="snatchCounter">横取りに反撃</option>
+        <select id="reviewFight" aria-label="Початок сутички" title="Початок сутички" hidden>
+          <option value="spar">Обмін ударами</option><option value="swoop">Напад згори</option>
+          <option value="spring">Удар знизу</option><option value="sofa">На дивані</option>
+          <option value="fall">Падіння вдвох</option><option value="snatch">Відібрати ззаду</option>
+          <option value="snatchFront">Відібрати спереду</option><option value="snatchSide">Відібрати збоку</option>
+          <option value="snatchDodge">Ухилитися</option><option value="snatchCounter">Дати відсіч</option>
         </select>
-        <select id="reviewTarget" aria-label="ちょっかいを出す場所" title="ちょっかいを出す場所" hidden>
-          <option value="paw">前足</option><option value="hind">後ろ足</option>
-          <option value="rump">お尻</option><option value="body">胴</option>
-          <option value="head">頭</option><option value="face">ほっぺ</option>
+        <select id="reviewTarget" aria-label="Куди торкнутись" title="Куди торкнутись" hidden>
+          <option value="paw">Передня лапа</option><option value="hind">Задня лапа</option>
+          <option value="rump">Попа</option><option value="body">Тулуб</option>
+          <option value="head">Голова</option><option value="face">Щічка</option>
         </select>
-        <button data-pass="groom">毛づくろい</button><button data-pass="snuggle">添い寝</button><button data-pass="sitSnuggle">並び座り</button>
-        <button data-pass="tease">ちょっかい</button><button data-pass="spat">しつこいちょっかい</button>
-        <button data-pass="burst">連打して逃げる</button><button data-pass="tiptoe">逃げ腰でつつく</button>
-        <button data-pass="pursue">追いっこ</button>
-        <button data-pass="tug">引っ張り合い</button>
-        <button data-pass="spar">猫パンチ</button><button data-pass="wrestle">取っ組み合い</button>
+        <button data-pass="groom">Вилизати</button><button data-pass="snuggle">Сон поруч</button><button data-pass="sitSnuggle">Сісти поруч</button>
+        <button data-pass="tease">Дражнити</button><button data-pass="spat">Надокучати</button>
+        <button data-pass="burst">Вдарити й утекти</button><button data-pass="tiptoe">Обережно штурхнути</button>
+        <button data-pass="pursue">Навздогін</button>
+        <button data-pass="tug">Перетягування</button>
+        <button data-pass="spar">Лапою</button><button data-pass="wrestle">Боротьба</button>
       </div>
-      <button id="overhead">真上に戻す</button>
-      <button id="hideReview" title="操作を隠す（H）" aria-label="操作を隠す" aria-keyshortcuts="H">
+      <button id="overhead">Вид згори</button>
+      <button id="hideReview" title="Сховати панелі (H)" aria-label="Сховати панелі" aria-keyshortcuts="H">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#collapseIcon"/></svg>
       </button>
     </div>
     <div class="inReview glass" id="reviewBar">
       <div class="reviewLine">
-        <b id="demoPhase">飛び乗り</b
+        <b id="demoPhase">Вгору</b
         ><label
-          ><input type="checkbox" id="dots" checked /><span id="legend"><i></i>肩　<i></i>腰</span></label
-          ><label id="stepsOption" hidden title="足跡と、足が床を離れるタイミングを表示"><input type="checkbox" id="showSteps" checked />足跡</label
-        ><label title="股関節・膝・飛節・足先を線で結ぶ"><input type="checkbox" id="hindBones" />後ろ足の骨格</label>
+          ><input type="checkbox" id="dots" checked /><span id="legend"><i></i>Плечі　<i></i>Таз</span></label
+          ><label id="stepsOption" hidden title="Показати сліди й момент відриву лап від підлоги"><input type="checkbox" id="showSteps" checked />Сліди</label
+        ><label title="З’єднати лініями суглоби задніх лап і пальці"><input type="checkbox" id="hindBones" />Скелет задніх лап</label>
       </div>
         <div id="contacts" hidden>
-          <span>左前</span><span>右前</span><span>左後</span><span>右後</span>
-          <small>● 接地　○ 空中</small>
+          <span>Ліва передня</span><span>Права передня</span><span>Ліва задня</span><span>Права задня</span>
+          <small>● На землі　○ У повітрі</small>
         </div>
       <div class="reviewLine">
-        <button id="demoPlay">一時停止</button
-        ><input type="range" id="scrub" min="0" value="0" aria-label="再生位置" /><output
+        <button id="demoPlay">Пауза</button
+        ><input type="range" id="scrub" min="0" value="0" aria-label="Позиція відтворення" /><output
           id="demoTime"
         ></output
         ><button id="demoRate">0.5×</button>
@@ -164,281 +164,281 @@
     <i id="pin"></i>
     <div id="toast" hidden></div>
     <aside>
-      <button class="glass" id="pause" title="一時停止" aria-label="一時停止">
+      <button class="glass" id="pause" title="Пауза" aria-label="Пауза">
         <svg viewBox="0 0 24 24">
           <path class="stop" d="M8 5v14m8-14v14" stroke-width="3.6" />
           <path class="play" d="M6 4l13 8-13 8z" fill="currentColor" />
         </svg>
       </button>
-      <button class="glass" id="sound" title="猫の声と環境音：オフ" aria-label="猫の声と環境音：オフ" aria-pressed="false">
+      <button class="glass" id="sound" title="Нявкання та звуки довкілля вимкнено" aria-label="Нявкання та звуки довкілля вимкнено" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9h4l5-4v14l-5-4H4z" />
           <path class="soundOn" d="M16.5 8.8a4.5 4.5 0 010 6.4M19.2 6.2a8.2 8.2 0 010 11.6" />
           <path class="soundOff" d="M16 9.5l5 5m0-5-5 5" />
         </svg>
       </button>
-      <button class="glass" id="home" title="視点を戻す" aria-label="視点を戻す">
+      <button class="glass" id="home" title="Скинути ракурс" aria-label="Скинути ракурс">
         <svg viewBox="0 0 24 24">
           <path d="M4 7h3l2-3h6l2 3h3a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z" />
           <circle cx="12" cy="13" r="4" />
         </svg>
       </button>
-      <button class="glass" id="full" title="全画面" aria-label="全画面">
+      <button class="glass" id="full" title="На весь екран" aria-label="На весь екран">
         <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
       </button>
-      <button class="glass" id="decorate" title="模様替え" aria-label="模様替え" aria-haspopup="dialog" aria-controls="layoutEditor">
+      <button class="glass" id="decorate" title="Облаштування" aria-label="Облаштування" aria-haspopup="dialog" aria-controls="layoutEditor">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path id="sofaIcon" d="M5 11V7q0-3 3-3h8q3 0 3 3v4M5 20v-2m14 2v-2M4 10a2 2 0 0 0-2 2v4q0 2 2 2h16q2 0 2-2v-4a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-2-2Z"/>
         </svg>
       </button>
-      <button class="glass" id="help" title="遊び方とバージョン" aria-label="遊び方" aria-haspopup="dialog" aria-controls="guide">
+      <button class="glass" id="help" title="Як грати й версія симулятора" aria-label="Як грати" aria-haspopup="dialog" aria-controls="guide">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7.6 7.8C8 2 17 2 17 7.6c0 4.1-5 3.7-5 7M12 19v.2" stroke-width="2.9" />
         </svg>
       </button>
-      <button class="glass" id="toggleUI" title="上の操作を開く（長押しで全操作を隠す）" aria-label="上の操作を開く" aria-expanded="false" aria-controls="catCount decorate home full help">
+      <button class="glass" id="toggleUI" title="Показати верхню панель. Утримуйте, щоб сховати всі панелі" aria-label="Показати верхню панель" aria-expanded="false" aria-controls="catCount decorate home full help">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path id="collapseIcon" d="m9 5 7 7-7 7" stroke-width="2.2"/>
         </svg>
       </button>
     </aside>
-    <section id="extras" class="glass" aria-label="部屋での遊びとしぐさ">
+    <section id="extras" class="glass" aria-label="Ігри й рухи в кімнаті">
       <details name="extras">
         <summary>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 21V6h18v15M3 17h18M6 14V9m3 5V8m4 6V9m5 5-2-5M2 6h20" />
-          </svg>棚・タワー
+          </svg>Полиці
         </summary>
         <div class="options glass">
-          <strong>高い場所にのぼる</strong>
+          <strong>Залізти вище</strong>
           <div>
-            <button id="shelf">本棚</button>
-            <button id="wallSteps">壁の階段</button>
-            <button id="tower">猫タワー</button>
+            <button id="shelf">Стелаж</button>
+            <button id="wallSteps">Сходинки</button>
+            <button id="tower">Котяча вежа</button>
           </div>
-          <strong>猫パンチ・体当たりで落とす</strong>
+          <strong>Зіштовхнути лапою або боком</strong>
           <div>
-            <button id="pot" data-prop="pot"><svg viewBox="0 0 24 24"><path d="M6 13h12l-2 8H8zM12 13Q12 3 3 4q0 7 9 7m0-1q1-8 9-8-1 8-9 8"/></svg>鉢植え</button>
-            <button id="vase" data-prop="vase" title="猫パンチや体をぶつけて花瓶を落とす"><svg viewBox="0 0 24 24"><path d="M9 10h6l2 5q1 5-5 5t-5-5zm3 0V5m0 3-3-3m3 3 3-3"/><circle cx="12" cy="4" r="1.5"/></svg>花瓶</button>
-            <button id="toy" data-prop="toy"><svg viewBox="0 0 24 24"><path d="M3 12Q4 6 10 6a6 6 0 0 1 11 4l2 2-3 1q0 7-9 7-8 0-8-8ZM7 13q3 5 7 0"/><circle cx="17" cy="9" r=".8"/></svg>ひよこ</button>
-            <button id="frame" data-prop="frame"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M4 16l6-6 5 6 2-2 4 4"/><circle cx="16" cy="9" r="1"/></svg>写真立て</button>
+            <button id="pot" data-prop="pot"><svg viewBox="0 0 24 24"><path d="M6 13h12l-2 8H8zM12 13Q12 3 3 4q0 7 9 7m0-1q1-8 9-8-1 8-9 8"/></svg>Вазон</button>
+            <button id="vase" data-prop="vase" title="Зіштовхнути вазу лапою або боком"><svg viewBox="0 0 24 24"><path d="M9 10h6l2 5q1 5-5 5t-5-5zm3 0V5m0 3-3-3m3 3 3-3"/><circle cx="12" cy="4" r="1.5"/></svg>Ваза</button>
+            <button id="toy" data-prop="toy"><svg viewBox="0 0 24 24"><path d="M3 12Q4 6 10 6a6 6 0 0 1 11 4l2 2-3 1q0 7-9 7-8 0-8-8ZM7 13q3 5 7 0"/><circle cx="17" cy="9" r=".8"/></svg>Курча</button>
+            <button id="frame" data-prop="frame"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M4 16l6-6 5 6 2-2 4 4"/><circle cx="16" cy="9" r="1"/></svg>Рамка</button>
           </div>
-          <button id="tidy">小物を元に戻す</button>
+          <button id="tidy">Повернути речі на місце</button>
         </div>
       </details>
       <details name="extras">
         <summary>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 17c0-7 10-9 12-2M4 18h15a3 3 0 0 0 2-4l-1-5-3 3h-2l-3-3-1 3M16 15h.3M19 15h.2M5 18Q1 19 2 12"/>
-          </svg>くつろぐ
+          </svg>Відпочинок
         </summary>
         <div class="options glass">
-          <strong>のんびり過ごす</strong>
+          <strong>Байдикувати</strong>
           <div>
-            <button id="listen"><svg viewBox="0 0 24 24"><path d="M4 18a6 6 0 0 1 0-7L3 4l6 4h3l4-4v6a6 6 0 0 1 1 8Q11 22 4 18ZM6 14h2m4 0h2m6-6 2-2m-2 6h3"/></svg>聞き耳</button>
-            <button id="roll"><svg viewBox="0 0 24 24"><path d="M3 13a9 9 0 0 1 17-5m0-5v6h-5M21 12a9 9 0 0 1-17 5m0 5v-6h5"/></svg>ごろごろ</button>
-            <button id="tail"><svg viewBox="0 0 24 24"><path d="M3 20Q15 21 14 11C13 4 17 2 20 5s-2 4-2 7q1 11-15 8M6 5l3 4M4 11l3 1"/></svg>ご機嫌な尾</button>
-            <button id="loaf"><svg viewBox="0 0 24 24"><path d="M4 18c0-6 4-10 9-10 4 0 7 3 7 8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Zm10-10 2-4 2 3m-5 1-2-4-1 3M8 18c0-2 2-3 4-3s4 1 4 3"/></svg>香箱座り</button>
-            <button id="sideSit"><svg viewBox="0 0 24 24"><path d="M6 18c0-5 2-9 5-10l1-4 2 3h2l2-3 1 4c1 2 1 5 0 7-1 2-3 3-6 3H6Zm9 0h5a2 2 0 0 0 0-4h-3M9 18v-4"/></svg>片寄せ</button>
+            <button id="listen"><svg viewBox="0 0 24 24"><path d="M4 18a6 6 0 0 1 0-7L3 4l6 4h3l4-4v6a6 6 0 0 1 1 8Q11 22 4 18ZM6 14h2m4 0h2m6-6 2-2m-2 6h3"/></svg>Прислухатись</button>
+            <button id="roll"><svg viewBox="0 0 24 24"><path d="M3 13a9 9 0 0 1 17-5m0-5v6h-5M21 12a9 9 0 0 1-17 5m0 5v-6h5"/></svg>Качатися</button>
+            <button id="tail"><svg viewBox="0 0 24 24"><path d="M3 20Q15 21 14 11C13 4 17 2 20 5s-2 4-2 7q1 11-15 8M6 5l3 4M4 11l3 1"/></svg>Махати хвостом</button>
+            <button id="loaf"><svg viewBox="0 0 24 24"><path d="M4 18c0-6 4-10 9-10 4 0 7 3 7 8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Zm10-10 2-4 2 3m-5 1-2-4-1 3M8 18c0-2 2-3 4-3s4 1 4 3"/></svg>Буханець</button>
+            <button id="sideSit"><svg viewBox="0 0 24 24"><path d="M6 18c0-5 2-9 5-10l1-4 2 3h2l2-3 1 4c1 2 1 5 0 7-1 2-3 3-6 3H6Zm9 0h5a2 2 0 0 0 0-4h-3M9 18v-4"/></svg>Лапи вбік</button>
           </div>
-          <strong>爪とぎ</strong>
+          <strong>Точити кігті</strong>
           <div>
-            <button id="clawPost" data-claw="post">猫タワーの柱</button>
-            <button id="clawFloor" data-claw="floor">床</button>
-            <button id="clawWall" data-claw="wall">壁</button>
-            <button id="clawSofa" data-claw="sofa">ソファ</button>
-            <button id="clawCushion" data-claw="cushion">クッション</button>
+            <button id="clawPost" data-claw="post">Стовпчик вежі</button>
+            <button id="clawFloor" data-claw="floor">Підлога</button>
+            <button id="clawWall" data-claw="wall">Стіна</button>
+            <button id="clawSofa" data-claw="sofa">Диван</button>
+            <button id="clawCushion" data-claw="cushion">Подушка</button>
           </div>
           <section id="shojiOptions" hidden>
-            <strong>障子でいたずら</strong>
+            <strong>Пустощі зі сьодзі</strong>
             <div>
-              <button data-shoji="climb">よじ登る</button>
-              <button data-shoji="jump">跳びつく</button>
-              <button data-shoji="face">顔を突っ込む</button>
-              <button data-shoji="punch">次々に穴を開ける</button>
+              <button data-shoji="climb">Вилізти</button>
+              <button data-shoji="jump">Настрибнути</button>
+              <button data-shoji="face">Просунути мордочку</button>
+              <button data-shoji="punch">Наробити дірок</button>
             </div>
           </section>
-          <strong id="activityLabel">部屋の猫の活動量</strong>
+          <strong id="activityLabel">Активність котів</strong>
           <div id="activity" role="group" aria-labelledby="activityLabel">
-            <button data-activity="normal" aria-pressed="true">標準</button>
-            <button data-activity="low" aria-pressed="false">少なめ</button>
-            <button data-activity="quiet" aria-pressed="false">ごく少なめ</button>
+            <button data-activity="normal" aria-pressed="true">Звична</button>
+            <button data-activity="low" aria-pressed="false">Низька</button>
+            <button data-activity="quiet" aria-pressed="false">Мінімальна</button>
           </div>
-          <small>活動量を減らすと、猫たちは遊びの合間に長くお昼寝します。</small>
+          <small>Що менша активність, то довше коти сплять між іграми.</small>
         </div>
       </details>
       <details name="extras">
         <summary>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 21 17 7M8 16C4 10 10 4 21 3c-1 5-1 7-4 10l-4 1 2 1q-3 3-7 1ZM11 13l1-4"/>
-          </svg>おもちゃ
+          </svg>Іграшки
         </summary>
         <div class="options glass toys">
-          <strong>ぬいぐるみを降らせる</strong>
+          <strong>Кинути м’яку іграшку</strong>
           <div>
             <button id="bear" data-plush="bear">
               <svg viewBox="0 0 32 32" aria-hidden="true">
                 <g fill="#e7a25d"><circle cx="7" cy="9" r="5"/><circle cx="25" cy="9" r="5"/><ellipse cx="16" cy="17" rx="12" ry="11"/></g>
                 <ellipse cx="16" cy="21" rx="6" ry="5" fill="#fff1d5" stroke="none"/>
                 <path d="M10 15v1m12-1v1m-8 3h4l-2 2zM16 21v2"/>
-              </svg>くま
+              </svg>Ведмедик
             </button>
             <button id="bunny" data-plush="bunny">
               <svg viewBox="0 0 32 32" aria-hidden="true">
                 <path fill="#ffc1c7" d="M9 12C3 1 12-4 14 11h4C20-4 29 1 23 12c10 7 5 18-7 18S-1 19 9 12Z"/>
                 <path d="M10 19v1m12-1v1m-8 4 4-3m-4 0 4 3"/>
-              </svg>うさぎ
+              </svg>Зайчик
             </button>
             <button id="fish" data-plush="fish">
               <svg viewBox="0 0 32 32" aria-hidden="true">
                 <path fill="#72c8ca" d="M2 16Q9 1 23 13l7-5-2 8 2 8-7-5Q9 31 2 16Z"/>
                 <path d="M8 14v1m4-6q6 7 0 14m8-10-3 3 3 3"/>
-              </svg>さかな
+              </svg>Рибка
             </button>
           </div>
-          <small>リボンや服は降ってきてのお楽しみ。くわえたら「眠る」で抱っこ寝。ハートのついたお気に入りは探しに行きます。</small>
-          <strong>猫じゃらし</strong>
+          <small>Убрання щоразу різне. Коли кіт підхопить іграшку, натисніть «Спати», щоб він заснув з нею в обіймах. Натисніть на іграшку із сердечком, щоб кіт пішов її шукати.</small>
+          <strong>Пір’їнка</strong>
           <div>
-            <button id="wand">頬をなでる</button>
-            <button id="flick">猫パンチ</button>
+            <button id="wand">Погладити щічку</button>
+            <button id="flick">Лапою</button>
           </div>
-          <small>猫パンチ中はドラッグで羽根を動かせます。</small>
+          <small>Виберіть «Лапою» й перетягуйте пір’їнку.</small>
         </div>
       </details>
       <details name="extras" id="outside">
         <summary>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 2v2M2.5 7.5h2M3.8 3.8l1.4 1.4M12.2 3.8l-1.4 1.4M5.2 10a3.5 3.5 0 1 1 6.2-3M7 20h11a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 20Z"/>
-          </svg>窓の外
+          </svg>За вікном
         </summary>
         <div class="options glass sky">
-          <strong>時刻　<output id="clockText"></output></strong>
-          <input type="range" id="hour" min="0" max="24" step="0.25" value="12" aria-label="窓の外の時刻" />
+          <strong>Час　<output id="clockText"></output></strong>
+          <input type="range" id="hour" min="0" max="24" step="0.25" value="12" aria-label="Час за вікном" />
           <div>
-            <button id="clockNow" aria-pressed="true">いまの時刻</button>
-            <button id="clockFast" aria-pressed="false" title="1日を4分で進める">早回し</button>
+            <button id="clockNow" aria-pressed="true">Зараз</button>
+            <button id="clockFast" aria-pressed="false" title="Доба за чотири хвилини">Прискорити</button>
           </div>
-          <strong>天気　<output id="weatherText"></output></strong>
+          <strong>Погода　<output id="weatherText"></output></strong>
           <div>
-            <button data-weather="auto" aria-pressed="true">おまかせ</button>
-            <button data-weather="clear" aria-pressed="false">晴れ</button>
-            <button data-weather="cloudy" aria-pressed="false">くもり</button>
-            <button data-weather="rain" aria-pressed="false">雨</button>
-            <button data-weather="storm" aria-pressed="false">雷雨</button>
+            <button data-weather="auto" aria-pressed="true">Авто</button>
+            <button data-weather="clear" aria-pressed="false">Ясно</button>
+            <button data-weather="cloudy" aria-pressed="false">Хмарно</button>
+            <button data-weather="rain" aria-pressed="false">Дощ</button>
+            <button data-weather="storm" aria-pressed="false">Гроза</button>
           </div>
-          <strong>部屋の明かり　<output id="roomLightText">点灯</output></strong>
+          <strong>Світло в кімнаті · <output id="roomLightText">Увімкнено</output></strong>
           <div class="roomLightRow">
-            <button id="roomLightOn" aria-pressed="true">点灯</button>
-            <button id="roomLightOff" aria-pressed="false" title="ほぼ真っ暗にして暗躍を観察（L）">消灯（まっくら）</button>
+            <button id="roomLightOn" aria-pressed="true">Увімкнути</button>
+            <button id="roomLightOff" aria-pressed="false" title="Спостерігати за котами в темряві (L)">Вимкнути</button>
           </div>
-          <button id="watchWindow">窓辺で眺める</button>
-          <small>昼は小鳥、雨の日はガラスを伝う雨粒、夜は空を眺めます。「消灯（まっくら）」では <kbd>L</kbd> キーでも明かりを切り替えられ、暗闇で暗躍する猫や、こちらを向いた瞬間に光る眼を観察できます。雷雨にすると稲妻の瞬間だけ部屋が浮かび上がります。</small>
+          <button id="watchWindow">До вікна</button>
+          <small>Удень коти стежать за пташками, під дощем — за краплями на склі, а вночі дивляться на небо. Клавіша <kbd>L</kbd> перемикає світло. У темряві котячі очі зблискують, коли кіт дивиться на вас. Під час грози кімнату на мить освітлюють блискавки.</small>
         </div>
       </details>
     </section>
-    <nav class="glass" aria-label="猫と遊ぶ">
+    <nav class="glass" aria-label="Грати з котами">
       <button id="call" class="primary" data-mode="call">
         <svg viewBox="0 0 24 24">
           <path
             d="M12 4a6 6 0 00-6 6c0 4-2.5 5-2.5 6.5h17C20.5 15 18 14 18 10a6 6 0 00-6-6zM10 20q2 3 4 0M12 2v2M4 4L2 7m18-3 2 3"
           /></svg
-        >呼ぶ
+        >Кликати
       </button>
       <button id="pet" class="primary" data-mode="pet">
         <svg viewBox="0 0 24 24">
           <path
             d="M2 13h4l2-2h5a2 2 0 010 4h-3 5l5-3q3-.8 2 2l-8 6H8l-3-2H2M12 8.4C3.2 3 10 0 12 3.4 15 0 21 3 12 8.4Z"
           /></svg
-        >なでる
+        >Гладити
       </button>
       <button id="ball" class="primary" data-mode="stalk chase bat">
         <svg viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="9.6" />
           <path d="M4 7q7 3 13-3M3 11q12 4 17-4M7 20q3-8 14-8M12 21q1-5 9-6M3 14l5 2" /></svg
-        >ボール
+        >М’яч
       </button>
       <button id="mouse" data-mode="chase stalk bat">
         <svg viewBox="0 0 24 24">
           <path d="M7 17a6 6 0 0 1 5-9c4 0 8 5 10 8-3 3-11 4-15 1ZM7 17Q1 19 2 13q0-2 2-3" />
           <circle cx="12" cy="8" r="3" fill="#f3d0aa" />
           <path d="M17 14h.4" stroke-width="2.5" /></svg
-        >ネズミ
+        >Мишка
       </button>
-      <button id="punch" data-mode="visitorWalk inspect punch" title="揺れるおもちゃを空から落とす">
+      <button id="punch" data-mode="visitorWalk inspect punch" title="Кинути іграшку на пружинці">
         <svg viewBox="0 0 24 24">
           <path d="M5 21h14M12 21l3-3-5-2 4-2-2-2M6 2l2 3m10-3-2 3" />
           <rect x="5" y="4.5" width="14" height="8" rx="4" />
           <path stroke-width="2.5" d="M9 8.5h.1m5.8 0h.1" /></svg
-        >猫パンチ
+        >Лапою
       </button>
       <button id="feed" class="primary" data-mode="snack eat">
         <svg viewBox="0 0 24 24">
           <path
             d="M3 12h18l-2 7a2 2 0 01-2 1H7a2 2 0 01-2-1zM5 12a4 4 0 014-5 4 4 0 017 0 4 4 0 013 5M2 12h20M10 16h4"
           /></svg
-        >おやつ
+        >Смаколик
       </button>
-      <button id="milk" data-mode="drinkwalk drink" title="小皿のミルクをそっと置く">
+      <button id="milk" data-mode="drinkwalk drink" title="Поставити блюдце молока">
         <svg viewBox="0 0 24 24">
           <path d="M3 14h18l-2 5a2 2 0 01-2 1H7a2 2 0 01-2-1zM5 14q7 2 14 0M9 9q1-4 3-5 2 1 3 5a3 3 0 01-6 0Z" /></svg
-        >ミルク
+        >Молоко
       </button>
       <button id="jump" data-mode="climb climbStep descendStep air land coil perch">
         <svg viewBox="0 0 24 24"><path d="M3 20h5m7-7h6v7h-6zM3 15Q8-3 20 7M15 7h5V2" /></svg
-        ><span id="jumpText">ジャンプ</span></button
+        ><span id="jumpText">Стрибок</span></button
       ><button id="sprint" data-mode="sprint">
         <svg viewBox="0 0 24 24">
           <path d="M2 7h8M1 11h5m-3 4h4m7-9 3-3m-7 8 4-3 4 4h4M14 9l-3 6 5 1-1 5m-4-6-3 5H4" /></svg
-        ><span>疾走</span></button
+        ><span>Біг</span></button
       ><button id="stretch" data-mode="stretch">
         <svg viewBox="0 0 24 24">
           <path d="M3 19h5m-5 0q5-3 6-7l3-5q2-3 5 1l3 10m-6-9 1 9h2M8 14q2 4 7 2M17 8q6 0 4-6" /></svg
-        ><span>伸び</span></button
+        ><span>Потягтись</span></button
       ><button id="sleep" class="primary" data-mode="napCircle nap highNap boxsleep plushNap">
         <svg viewBox="0 0 24 24"><path d="M16 14q-7 1-8-7a8 8 0 1 0 11 10M14 4h6l-6 6h6" /></svg
-        ><span>眠る</span></button
+        ><span>Спати</span></button
       ><button id="box" data-mode="boxwalk boxin boxsleep boxout">
         <svg viewBox="0 0 24 24">
           <path d="M4 11v7l8 3 8-3v-7M4 7l8 3 8-3-8-3zM4 7l-3 4 8 3 3-4 3 4 8-3-3-4M12 10v11" /></svg
-        ><span id="boxText">箱に入る</span></button
-      ><button id="wash" data-mode="wash" title="自分の前足をなめる（G）">
+        ><span id="boxText">У коробку</span></button
+      ><button id="wash" data-mode="wash" title="Облизати передню лапку (G)">
         <svg viewBox="0 0 24 24">
           <path d="M4 20l-1-5q-1-4 4-5l3-1 3-3q2-2 4 0l3 4q2 4-2 5l-2 1-4 4M10 9l2 4m3-6 2 4M4 3v4M2 5h4" /></svg
-        ><span>前足なめ</span></button
-      ><button id="scratch" data-mode="scratch" title="後ろ足で背中をかく（K）">
+        ><span>Лапка</span></button
+      ><button id="scratch" data-mode="scratch" title="Почухати спину задньою лапою (K)">
         <svg viewBox="0 0 24 24">
           <path d="M3 19q0-12 10-10l4 2 2-3 2 4v6M5 20l5-7q2-2 4 0t-1 4l-3 3M4 8l-2-2m5 0L6 3m4 2 1-3" /></svg
-        ><span>背中かき</span></button
+        ><span>Спинка</span></button
       ><button id="groom" data-mode="groom groomed">
         <svg viewBox="0 0 24 24">
           <path d="M2 10l1-5 5 3 6-3 1 6q1 7-6 7t-7-8M6 13h1m4 0h1m7-9v6m-3-3h6M17 15v5m-2.5-2.5h5" /></svg
-        ><span>毛づくろい</span></button
-      ><button id="spar" data-mode="spar" title="ほかの猫を威嚇して、猫パンチの応酬">
+        ><span>Вилизати</span></button
+      ><button id="spar" data-mode="spar" title="Налякати іншого кота й обмінятися ударами лап">
         <svg viewBox="0 0 24 24">
           <path d="M2 19l4-7 2 2 4-2 1 4-5 5zm20 0-4-7-2 2-2-1m0 5 3 3 5-2M12 3v4M5 5l3 3m11-3-3 3" /></svg
-        ><span>威嚇</span></button
+        ><span>Шипіти</span></button
       ><button id="pursue" data-mode="pursue flee">
         <svg viewBox="0 0 24 24">
           <path d="M4 11a8 8 0 0114-4l2 3m0-6v6h-6M20 14a8 8 0 01-14 3l-2-3m0 6v-6h6" /></svg
-        ><span>追いっこ</span>
+        ><span>Навздогін</span>
       </button>
-      <button id="more" aria-expanded="false" aria-controls="extras mouse punch milk jump sprint stretch box wash scratch groom spar pursue" title="遊びとしぐさをもっと表示">
+      <button id="more" aria-expanded="false" aria-controls="extras mouse punch milk jump sprint stretch box wash scratch groom spar pursue" title="Показати більше ігор і рухів">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#collapseIcon"/></svg>
-        <span>もっと</span>
+        <span>Ще</span>
       </button>
     </nav>
     <span id="heart">♥</span>
     <dialog id="layoutEditor" aria-labelledby="layoutTitle" aria-describedby="layoutGuide">
       <div class="layoutTop">
-        <h2 id="layoutTitle">模様替え</h2>
-        <p id="layoutGuide">家具をドラッグするか、選んでから置きたい床をタップします。</p>
-        <div id="roomSizes" role="group" aria-label="部屋の広さ"></div>
-        <div id="roomFinishes" role="group" aria-label="内装と庭"></div>
+        <h2 id="layoutTitle">Облаштування</h2>
+        <p id="layoutGuide">Перетягніть меблі або виберіть предмет і торкніться місця на підлозі.</p>
+        <div id="roomSizes" role="group" aria-label="Розмір кімнати"></div>
+        <div id="roomFinishes" role="group" aria-label="Інтер’єр і сад"></div>
       </div>
       <div class="layoutBody">
         <div class="planFrame">
           <div id="floorPlan">
-            <div id="planInput" tabindex="0" role="group" aria-label="部屋の見取り図。矢印キーで家具を移動、Rキーで回転">
+            <div id="planInput" tabindex="0" role="group" aria-label="План кімнати. Переміщуйте меблі стрілками, повертайте клавішею R">
               <i class="planWindow"></i><i class="planFlap"></i><i class="planDoor"></i>
               <div id="pieceFrame"></div>
               <div id="planFeet"></div>
@@ -446,66 +446,66 @@
           </div>
         </div>
         <div class="layoutTools">
-          <div id="layoutModes" role="group" aria-label="模様替えの操作">
-            <button id="placeMode" aria-pressed="true">家具の配置</button>
-            <button id="styleMode" aria-pressed="false">種類と色</button>
+          <div id="layoutModes" role="group" aria-label="Керування меблями">
+            <button id="placeMode" aria-pressed="true">Розстановка</button>
+            <button id="styleMode" aria-pressed="false">Вигляд і колір</button>
           </div>
           <div id="styleOptions" hidden>
-            <div id="sofaPalette" role="group" aria-label="ソファの色">
-              <label for="sofaColor">ソファの色</label>
+            <div id="sofaPalette" role="group" aria-label="Колір дивана">
+              <label for="sofaColor">Колір дивана</label>
               <div id="sofaSwatches"></div>
-              <input id="sofaColor" type="color" value="#66857b" title="好きな色を選ぶ">
+              <input id="sofaColor" type="color" value="#66857b" title="Вибрати колір">
             </div>
-            <label>棚の種類<select id="shelfType"></select></label>
-            <label>敷物と小物<select id="matType"></select></label>
-            <label>棚の素材<select id="shelfMaterial"></select></label>
-            <label><span id="floorMaterialTitle">床の素材</span><select id="floorMaterial"></select></label>
-            <button id="resetLook">種類と色を初期設定に戻す</button>
+            <label>Вид стелажа<select id="shelfType"></select></label>
+            <label>Килимки й речі<select id="matType"></select></label>
+            <label>Матеріал стелажа<select id="shelfMaterial"></select></label>
+            <label><span id="floorMaterialTitle">Покриття підлоги</span><select id="floorMaterial"></select></label>
+            <button id="resetLook">Відновити початковий вигляд і кольори</button>
           </div>
           <div class="layoutSelection">
             <strong id="pieceTitle"></strong>
-            <select id="pieceSelect" aria-label="移動する家具"></select>
-            <button id="turnPiece" title="右に90度回転（R）">
-              <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>回転
+            <select id="pieceSelect" aria-label="Предмет меблів"></select>
+            <button id="turnPiece" title="Повернути на 90° праворуч (R)">
+              <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>Повернути
             </button>
           </div>
-          <div id="pieceList" role="group" aria-label="家具を選ぶ"></div>
+          <div id="pieceList" role="group" aria-label="Вибрати меблі"></div>
           <div class="layoutActions">
-            <button id="undoMove"><svg viewBox="0 0 24 24"><path d="m9 4-6 6 6 6m-6-6h11q7 0 7 7v2"/></svg>元に戻す</button>
-            <button id="resetRoom">初期配置に戻す</button>
+            <button id="undoMove"><svg viewBox="0 0 24 24"><path d="m9 4-6 6 6 6m-6-6h11q7 0 7 7v2"/></svg>Скасувати дію</button>
+            <button id="resetRoom">Скинути план</button>
           </div>
-          <small>矢印キーで微調整できます。<br>点線の丸は猫が出入りする場所です。</small>
+          <small>Стрілками можна точніше розмістити меблі.<br>Пунктирні кола позначають проходи для котів.</small>
         </div>
       </div>
       <div class="layoutBottom">
         <span id="layoutMessage" role="status" aria-live="polite"></span>
-        <button id="cancelRoom">キャンセル</button>
-        <button id="saveRoom">配置を保存</button>
+        <button id="cancelRoom">Скасувати</button>
+        <button id="saveRoom">Зберегти план</button>
       </div>
     </dialog>
     <dialog id="household" aria-labelledby="houseTitle">
       <div class="houseHead">
-        <h2 id="houseTitle">うちの猫</h2><span id="petCount"></span>
+        <h2 id="houseTitle">Мої коти</h2><span id="petCount"></span>
         <button id="journalToggle" aria-controls="journalPage" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 2v13M17 5v7l-2-2-2 2V6"/></svg>
-          <span>うちの子手帳</span>
+          <span>Щоденник</span>
         </button>
         <div class="welcome">
-          <select id="candidate" aria-label="迎える猫"></select>
-          <button id="welcomePet">＋ 迎える</button>
+          <select id="candidate" aria-label="Кого взяти додому"></select>
+          <button id="welcomePet">＋ Взяти</button>
         </div>
       </div>
       <div class="houseBody">
-        <div id="petList" role="group" aria-label="部屋の猫"></div>
+        <div id="petList" role="group" aria-label="Коти в кімнаті"></div>
         <div class="petEditor">
           <div class="petProfile">
             <div>
               <h3 id="journalName"></h3>
-              <label for="petName">名前</label>
+              <label for="petName">Ім’я</label>
               <input id="petName" maxlength="12" autocomplete="off" />
               <div id="petInfo"></div>
             </div>
-            <button id="turnPet" title="反対側を見る" aria-label="反対側を見る">
+            <button id="turnPet" title="Показати інший бік" aria-label="Показати інший бік">
               <canvas id="coatPreview" width="432" height="288" aria-hidden="true"></canvas>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 16c3-1 5-2 5-4 0-3-5-5-10-5S2 9 2 12s5 5 10 5m-3-3 3 3-3 3"/></svg>
             </button>
@@ -513,57 +513,57 @@
           <section id="journalPage" aria-labelledby="journalName" hidden>
             <h4>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h14V9M9 21v-5a3 3 0 0 1 6 0v5"/></svg>
-              お気に入りの場所
+              Улюблені місця
             </h4>
             <div id="journalPlaces"></div>
             <h4>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C4 15 2 12 2 8a5.5 5.5 0 0 1 10-2 5.5 5.5 0 0 1 10 2c0 4-2 7-10 13Z"/></svg>
-              仲良し
+              Друзі
             </h4>
             <div id="journalFriends"></div>
             <h4>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16M8 14h8m-8 3h5"/></svg>
-              最近のひとこま
+              Останні пригоди
             </h4>
             <ol id="journalRecent"></ol>
           </section>
           <div id="petOptions">
             <div class="accessories">
-              <span id="collarTitle">首輪</span>
+              <span id="collarTitle">Нашийник</span>
               <div id="collars" role="group" aria-labelledby="collarTitle"></div>
-              <button id="petBell" aria-pressed="false" title="首輪に鈴を付ける">
+              <button id="petBell" aria-pressed="false" title="Додати дзвіночок до нашийника">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 1 1 6 0"/><circle cx="12" cy="14" r="8"/>
-                  <path d="M4 13h16m-8 5v4"/><circle cx="12" cy="17" r="1"/></svg>鈴
+                  <path d="M4 13h16m-8 5v4"/><circle cx="12" cy="17" r="1"/></svg>Дзвіночок
               </button>
             </div>
             <div class="coatActions">
-              <span id="coatTitle">毛柄</span>
-              <button id="undoMark">ひとつ戻す</button>
+              <span id="coatTitle">Забарвлення</span>
+              <button id="undoMark">На крок назад</button>
               <button id="shuffleMark">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/>
                   <path stroke-width="3" d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/></svg>
-                模様を試す
+                Приміряти візерунок
               </button>
             </div>
             <div id="coats" role="group" aria-labelledby="coatTitle"></div>
-            <div class="petTitle" id="temperTitle">性格</div>
+            <div class="petTitle" id="temperTitle">Характер</div>
             <div id="tempers" role="group" aria-labelledby="temperTitle"></div>
             <div class="petActions">
-              <button id="moveEarlier">前に移動</button><button id="moveLater">後ろに移動</button>
-              <button id="sendOut">退室させる</button>
+              <button id="moveEarlier">Вище</button><button id="moveLater">Нижче</button>
+              <button id="sendOut">З кімнати</button>
             </div>
           </div>
         </div>
       </div>
       <div class="houseFoot">
         <small id="saveNote"></small>
-        <button id="cancelPets">キャンセル</button><button id="savePets">保存</button>
+        <button id="cancelPets">Скасувати</button><button id="savePets">Зберегти</button>
       </div>
     </dialog>
     <dialog id="guide" aria-labelledby="guideTitle">
       <div class="guideHead">
-        <span>こむぎと仲間たち</span>
-        <h2 id="guideTitle">遊び方</h2>
+        <span>Комуґі та друзі</span>
+        <h2 id="guideTitle">Як грати</h2>
         <svg class="guideCat" viewBox="0 0 210 90" aria-hidden="true">
           <g fill="none" stroke="#b96b34" stroke-width="2.6">
             <path d="M15 46h8l-8 9h8m4-27h11L27 40h11m4-34h15L42 22h15"/>
@@ -584,102 +584,102 @@
             <path stroke-width="1.5" d="M44 83v-3m6 3v-3m63 3v-3m6 3v-3"/>
           </g>
         </svg>
-        <button id="dismissGuide" aria-label="閉じる" title="閉じる（Esc）">
+        <button id="dismissGuide" aria-label="Закрити" title="Закрити (Esc)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
-      <div class="guideTabs" role="tablist" aria-label="遊び方の項目">
-        <button role="tab" id="basicTab" aria-selected="true" aria-controls="basicGuide" autofocus>基本の操作</button>
-        <button role="tab" id="playTab" aria-selected="false" aria-controls="playGuide" tabindex="-1">猫と遊ぶ</button>
-        <button role="tab" id="watchTab" aria-selected="false" aria-controls="watchGuide" tabindex="-1">観察のコツ</button>
+      <div class="guideTabs" role="tablist" aria-label="Розділи довідки">
+        <button role="tab" id="basicTab" aria-selected="true" aria-controls="basicGuide" autofocus>Керування</button>
+        <button role="tab" id="playTab" aria-selected="false" aria-controls="playGuide" tabindex="-1">Грати з котами</button>
+        <button role="tab" id="watchTab" aria-selected="false" aria-controls="watchGuide" tabindex="-1">Рухи котів</button>
       </div>
       <section role="tabpanel" id="basicGuide" aria-labelledby="basicTab" tabindex="0">
         <dl>
           <div>
-            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#collapseIcon"/></svg>操作の表示</dt>
-            <dd>右上の「‹」「›」で猫の数や模様替えを、下の「もっと」「たたむ」で遊びとしぐさを開閉します。右上の「‹」「›」を長押しするか <kbd>H</kbd> ですべて隠し、右上の「‹」で元に戻せます。</dd>
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#collapseIcon"/></svg>Панелі</dt>
+            <dd>Кнопки «‹» і «›» вгорі праворуч відкривають налаштування кімнати й кількості котів. Унизу натисніть «Ще» або «Згорнути», щоб змінити набір дій. Утримуйте верхню кнопку або натисніть <kbd>H</kbd>, щоб сховати всі панелі. Кнопка «‹» повертає їх.</dd>
           </div>
           <div>
-            <dt><svg viewBox="0 0 24 24"><path d="M3 13 4 4l5 3q3-1 6 0l5-3 1 9q0 7-9 7t-9-7Zm5-1v1m8-1v1m-5 2h2"/></svg>猫を選ぶ</dt>
-            <dd>猫をタップするか左上の矢印で選びます。上の「−」「＋」で1〜100匹に変えると、左の壁の小さなドアから出入りします。長押しで続けて増減できます。</dd>
+            <dt><svg viewBox="0 0 24 24"><path d="M3 13 4 4l5 3q3-1 6 0l5-3 1 9q0 7-9 7t-9-7Zm5-1v1m8-1v1m-5 2h2"/></svg>Вибір кота</dt>
+            <dd>Торкніться кота або скористайтеся стрілками вгорі ліворуч. Кнопками «−» і «+» виберіть від 1 до 100 котів. Утримуйте кнопку для швидкої зміни. Коти заходять і виходять крізь дверцята в лівій стіні.</dd>
           </div>
           <div>
-            <dt><svg viewBox="0 0 24 24"><path d="M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4"/></svg>うちの猫</dt>
-            <dd>左上の猫の名前をタップ。名前や毛柄、性格を変えたり、部屋に迎える猫や順番を選んだりできます。「保存」を押すと、次にこのブラウザーで開いたときも同じ子たちに会えます。</dd>
+            <dt><svg viewBox="0 0 24 24"><path d="M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4"/></svg>Мої коти</dt>
+            <dd>Натисніть ім’я вгорі ліворуч. Тут можна змінити ім’я, забарвлення й характер кота, вибрати мешканців кімнати та їхній порядок. Натисніть «Зберегти», щоб наступного разу в цьому браузері зустріти тих самих котів.</dd>
           </div>
           <div>
-            <dt><svg viewBox="0 0 24 24"><path d="M2 14h4l2-2h5a2 2 0 010 4h-3 5l5-3q3-.8 2 2l-8 6H8l-3-2H2M12 9C3 4 10 0 12 4 15 0 21 4 12 9Z"/></svg>追尾・なでる</dt>
-            <dd>選んだ猫をもう一度タップすると追尾します。追尾中にその子をタップしてなで、手を胸の前までドラッグすると、片前足でそっと触れます。</dd>
+            <dt><svg viewBox="0 0 24 24"><path d="M2 14h4l2-2h5a2 2 0 010 4h-3 5l5-3q3-.8 2 2l-8 6H8l-3-2H2M12 9C3 4 10 0 12 4 15 0 21 4 12 9Z"/></svg>Стежити й гладити</dt>
+            <dd>Ще раз торкніться вибраного кота, щоб камера стежила за ним. Тепер торкніться кота, щоб погладити. Піднесіть руку до його грудей, і він легенько торкнеться її лапкою.</dd>
           </div>
           <div>
-            <dt><svg viewBox="0 0 24 24"><path d="m4 3 16 9-7 1 4 7-3 1-4-7-4 5Z"/></svg>歩く・走る</dt>
-            <dd>床やソファの座面をタップすると、選んだ猫がそこへ向かいます。<kbd>矢印</kbd> または <kbd>WASD</kbd> で歩き、<kbd>Shift</kbd> を押しながら移動すると走ります。</dd>
+            <dt><svg viewBox="0 0 24 24"><path d="m4 3 16 9-7 1 4 7-3 1-4-7-4 5Z"/></svg>Крок і біг</dt>
+            <dd>Торкніться підлоги або сидіння дивана, і кіт піде туди. Для ходьби натискайте <kbd>стрілки</kbd> або <kbd>WASD</kbd>. Щоб бігти, утримуйте <kbd>Shift</kbd>  під час руху.</dd>
           </div>
           <div>
-            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sofaIcon"/></svg>模様替え</dt>
-            <dd>右上のソファのボタンで広さと「板張り」「絨毯」「和室」「庭」を選べます。「家具の配置」で家具をドラッグするか、一覧から選んで床をタップ。「回転」で向きを変えられます。点線の丸は猫が出入りする場所です。「種類と色」ではソファの色や棚と床の素材を選べます。棚と敷物の種類は室内と庭で別々に選び、「配置を保存」でこのブラウザーに残せます。</dd>
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sofaIcon"/></svg>Облаштування</dt>
+            <dd>Натисніть значок дивана вгорі праворуч, щоб вибрати розмір кімнати, підлогу або сад. У розділі «Розстановка» перетягніть меблі або виберіть предмет зі списку й торкніться підлоги. Кнопка «Повернути» змінює напрямок. Залиште вільними проходи, позначені пунктиром. У розділі «Вигляд і колір» змініть колір дивана й матеріали. Для кімнати й саду можна вибрати різні стелажі й килимки. Натисніть «Зберегти план», щоб зберегти зміни в браузері.</dd>
           </div>
           <div>
-            <dt><svg viewBox="0 0 24 24"><path d="M5 7h3l2-3h4l2 3h3q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>視点を変える</dt>
-            <dd>ドラッグで見回し、ホイールやピンチで拡大・縮小。<kbd>V</kbd> で全体と追尾を切り替えます。</dd>
+            <dt><svg viewBox="0 0 24 24"><path d="M5 7h3l2-3h4l2 3h3q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>Камера</dt>
+            <dd>Перетягуйте зображення, щоб озирнутися. Змінюйте масштаб коліщатком або двома пальцями. Клавіша <kbd>V</kbd> перемикає огляд кімнати й стеження за котом.</dd>
           </div>
           <div>
-            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3.6"/></svg>一時停止</dt>
-            <dd>右上の一時停止ボタンで部屋の時間を止めます。もう一度押すと動き出します。</dd>
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3.6"/></svg>Пауза</dt>
+            <dd>Натисніть кнопку паузи вгорі праворуч, щоб зупинити час у кімнаті. Натисніть ще раз, щоб продовжити.</dd>
           </div>
         </dl>
       </section>
       <section role="tabpanel" id="playGuide" aria-labelledby="playTab" tabindex="0" hidden>
         <dl>
-          <div><dt>敷物と小物</dt><dd>ピクニックの敷物やお昼寝マットをタップすると、猫が上に座りに来ます。パソコンをタップすると、キーボードの上に陣取ります。</dd></div>
-          <div><dt>おもちゃ</dt><dd>「ボール」「ネズミ」「猫パンチ」のおもちゃは部屋の空からふんわり降ってきて、気づいた猫が自分から遊びに行きます。「猫パンチ」では最初に出す前足を見比べてみてください。</dd></div>
-          <div><dt>ぬいぐるみ</dt><dd>「おもちゃ」で選ぶと、部屋のどこかに空から降ってきます。気づいた猫がくわえて運んだり、ほかの猫と引っぱり合ったり。横取りを狙う子が近づくと、さっと身をかわしたり、猫パンチで追い払ったりすることも。お気に入り以外のぬいぐるみや切れ端は、手放すとしばらくして光に包まれて消えます。</dd></div>
-          <div><dt>抱っこ寝</dt><dd>同じ種類を続けて2回くわえるか、くわえているときに「眠る」を押すと、その子のお気に入りに。目が覚めても部屋に残り、あとで自分から探しに行くことがあります。ハートのついたボタンを押すと、探してきて抱いたまま眠ります。</dd></div>
-          <div><dt>猫じゃらし</dt><dd>「おもちゃ」の「頬をなでる」で羽根にすり寄ります。「猫パンチ」を選んで追尾中にドラッグすると、羽根を動かせます。</dd></div>
-          <div><dt>棚・タワー</dt><dd>猫タワーや壁の階段は、行きたい段をタップ。途中の段ではひと休みします。メニューから選ぶと一番上まで登り、もう一度選ぶと空いていれば一段ずつ降ります。<kbd>J</kbd> で床へ直接ジャンプ。</dd></div>
-          <div><dt>棚の小物</dt><dd>小物をタップすると猫パンチで落とします。花瓶は猫パンチや体当たりで落とせますが、落ちても割れずに横倒しになり、こぼれた水を別の猫がぺろぺろ舐めに来ます。近くに猫がいると当たって痛そうにすることも。落ちた鉢植え・花瓶・写真立ては、数分待つと光に包まれて元に戻ります。</dd></div>
-          <div><dt>おやつ・ミルク</dt><dd>「おやつ」や「ミルク」は部屋の空いた場所へそっと置かれ、気づいた猫が自分から食べたりぺろぺろ飲んだりします。近くにいる仲良しの猫が一緒に飲みに来ることもあります。</dd></div>
-          <div><dt>箱・ベッド</dt><dd>「箱に入る」か空の箱をタップすると、中でお昼寝。赤いベッド（和室では藍色の座布団）をタップするか <kbd>B</kbd> を押すと、そこへ歩いてひと休みします。</dd></div>
-          <div><dt>眠る</dt><dd>床では小さく回ってから、丸まったり、横向きに伸びたり、仰向けになったり。寝返りを打つ子もいます。箱や家具の上ではその場で丸くなります。</dd></div>
-          <div><dt>窓の外・消灯</dt><dd>「窓辺で眺める」で、昼は小鳥を、雨の日はガラスを伝う雨粒を目で追います。「早回し」では日差しが動き、日付が進むと月が満ち欠けします。強い稲光にはまばたき、雷鳴で物陰へ走る子やうずくまる子がいます。「消灯（まっくら）」（または <kbd>L</kbd> キー）でほぼ真っ暗にすると、暗闇で暗躍する猫や、こちらを向いた瞬間に光る眼が見えます。</dd></div>
-          <div><dt>くつろぐ</dt><dd>「聞き耳」では耳が顔より先に動きます。「ごろごろ」では寝返りの合間に前足を伸ばします。「ご機嫌な尾」では尾の先に注目。「部屋の猫の活動量」を下げると、みんなのお昼寝の時間が増えます。</dd></div>
-          <div><dt>爪とぎ</dt><dd>「くつろぐ」から場所を選べます。猫タワーの柱ならいくら研いでも大丈夫。床や壁に爪跡が残ったり、ソファやクッションから綿が飛び出したりしても、数分後に魔法で直ります。</dd></div>
-          <div><dt>障子でいたずら</dt><dd>和室で障子紙をタップ。下のほうなら歩きながら横から猫パンチ。中ほどならよじ登り、高いところには跳びつきます。「くつろぐ」では「顔を突っ込む」も選べます。破れた紙はしばらくすると魔法で元どおり。</dd></div>
-          <div><dt>お手入れ</dt><dd><kbd>G</kbd> で前足をなめ、<kbd>K</kbd> で背中をかきます。「毛づくろい」では近くの猫の毛をなめます。</dd></div>
-          <div><dt>猫同士の遊び</dt><dd>2匹以上で「威嚇」や「追いっこ」ができます。休んでいる猫を誘うと、そのまま寝転んで前足で追い払うこともあります。</dd></div>
+          <div><dt>Килимки й речі</dt><dd>Торкніться підстилки для пікніка чи килимка для сну, і кіт прийде туди посидіти. Торкніться ноутбука, і кіт вмоститься на клавіатурі.</dd></div>
+          <div><dt>Іграшки</dt><dd>Натисніть «М’яч», «Мишка» чи «Лапою». Іграшка впаде згори, і коти збіжаться погратися. Придивіться, якою лапкою кожен кіт б’є першим.</dd></div>
+          <div><dt>М’яка іграшка</dt><dd>Виберіть м’яку іграшку в меню «Іграшки». Вона впаде в кімнату. Коти носять іграшки в зубах, тягнуть у різні боки й відбиваються лапами від охочих їх забрати. Покинуті іграшки та клаптики з часом засвітяться й зникнуть. Улюблені залишаться.</dd></div>
+          <div><dt>Сон в обіймах</dt><dd>Якщо кіт двічі поспіль підхопить однакову іграшку або ви натиснете «Спати», поки він тримає її в зубах, вона стане улюбленою. Кіт може сам піти на пошуки. Натисніть кнопку із сердечком, щоб він знайшов іграшку й заснув із нею в обіймах.</dd></div>
+          <div><dt>Пір’їнка</dt><dd>У меню «Іграшки» натисніть «Погладити щічку», і кіт потреться об пір’їнку. Щоб рухати пір’їнку, виберіть «Лапою» і перетягуйте її в режимі стеження.</dd></div>
+          <div><dt>Полиці</dt><dd>Торкніться потрібної сходинки на стіні чи ярусу вежі. Дорогою кіт може перепочити. Виберіть вежу чи сходинки в меню, щоб він видерся нагору. Виберіть ще раз, і кіт спуститься, якщо шлях вільний. Натисніть <kbd>J</kbd>, щоб зістрибнути на підлогу.</dd></div>
+          <div><dt>Речі на полицях</dt><dd>Торкніться речі, щоб кіт скинув її лапою. Вазу можна зіштовхнути й боком. Вона не розіб’ється, але вода розіллється, і хтось прийде її пити. Ваза може зачепити іншого кота. За кілька хвилин вазон, ваза й рамка засвітяться та повернуться на місце.</dd></div>
+          <div><dt>Їжа й молоко</dt><dd>Натисніть «Смаколик» або «Молоко». Частування з’явиться у вільному місці, і коти самі підійдуть. Іноді друзі п’ють з одного блюдця.</dd></div>
+          <div><dt>Коробка й лежанка</dt><dd>Натисніть «У коробку» або торкніться порожньої коробки, щоб кіт задрімав у ній. Торкніться червоної лежанки (у японській кімнаті — синьої подушки) або натисніть <kbd>B</kbd>, щоб відправити кота туди відпочити.</dd></div>
+          <div><dt>Спати</dt><dd>На підлозі кіт покрутиться на місці, а потім згорнеться клубочком, витягнеться на боці або ляже горілиць. Дехто перевертається уві сні. На меблях і в коробці коти одразу згортаються клубочком.</dd></div>
+          <div><dt>За вікном і в темряві</dt><dd>Натисніть «До вікна», щоб кіт спостерігав за птахами або краплями дощу. Кнопка «Прискорити» покаже рух сонця й зміну фаз місяця. Від блискавки коти мружаться, від грому ховаються або зіщулюються. Вимкніть світло кнопкою «Вимкнути» або клавішею <kbd>L</kbd>, щоб побачити нічні пригоди котів і блиск їхніх очей.</dd></div>
+          <div><dt>Відпочинок</dt><dd>Натисніть «Прислухатись» і помітьте, як вуха повертаються раніше за голову. Коли кіт качається, він витягує передні лапки. Коли махає хвостом, стежте за кінчиком. Зменште активність котів, щоб вони довше дрімали.</dd></div>
+          <div><dt>Точити кігті</dt><dd>Виберіть місце в меню «Відпочинок». Стовпчик вежі витримає будь-які кігті. Подряпини на підлозі й стінах та дірки в дивані чи подушках зникнуть за кілька хвилин.</dd></div>
+          <div><dt>Пустощі зі сьодзі</dt><dd>У японській кімнаті торкніться паперу на перегородці сьодзі. Внизу кіт ударить лапою на ходу, посередині полізе вгору, а до верхніх секцій підстрибне. У меню «Відпочинок» є ще дія «Просунути мордочку». Папір згодом відновиться.</dd></div>
+          <div><dt>Догляд</dt><dd><kbd>G</kbd> — облизати лапку, <kbd>K</kbd> — почухати спину. Виберіть «Вилизати», щоб кіт вилизав сусіда.</dd></div>
+          <div><dt>Ігри вдвох</dt><dd>Коли в кімнаті хоча б двоє котів, доступні «Шипіти» й «Навздогін». Сонько може просто відмахнутися лапою, навіть не встаючи.</dd></div>
         </dl>
       </section>
       <section role="tabpanel" id="watchGuide" aria-labelledby="watchTab" tabindex="0" hidden>
         <dl>
-          <div><dt>動きを選ぶ</dt><dd>下の「動きを見る」で、ジャンプやしぐさ、昼寝、食事、遊びをスロー再生。上の名前から猫を切り替えられます。「すれ違い」と「2匹」では相手も選べます。</dd></div>
-          <div><dt>コマ送り</dt><dd>スライダーか <kbd>←</kbd> <kbd>→</kbd> で前後のコマへ。画面をタップするか <kbd>Space</kbd> で再生・一時停止します。</dd></div>
-          <div><dt>肩・腰と足跡</dt><dd>チェックで目印を切り替えます。「振り向く」「角を曲がる」では足跡も表示できます。緑は前足、赤は後ろ足です。</dd></div>
-          <div><dt>後ろ足の骨格</dt><dd>股関節から膝、飛節、足先までを線で結びます。黄色い点が膝、水色の点が飛節です。ドラッグで観察する角度を変えられます。</dd></div>
-          <div><dt>観察を終える</dt><dd>左上の「部屋に戻る」か <kbd>Esc</kbd> で、猫たちのいる部屋に戻ります。</dd></div>
+          <div><dt>Вибір руху</dt><dd>Натисніть унизу «Переглянути рухи», щоб побачити стрибки, жести, сон, їжу й ігри в уповільненому темпі. Виберіть кота за іменем угорі. У розділах «Зустріч» і «Удвох» можна вибрати й другого кота.</dd></div>
+          <div><dt>Кадр за кадром</dt><dd>Пересувайте повзунок або натискайте <kbd>←</kbd> <kbd>→</kbd> для переходу між кадрами. Торкніться екрана або натисніть <kbd>Space</kbd> для паузи чи відтворення.</dd></div>
+          <div><dt>Плечі, таз і сліди</dt><dd>Вмикайте й вимикайте позначки прапорцями. Під час розвороту й повороту за ріг можна побачити сліди. Передні лапи позначено зеленим, задні — червоним.</dd></div>
+          <div><dt>Скелет задніх лап</dt><dd>Лінії з’єднують кульшовий суглоб, коліно, скакальний суглоб і пальці. Жовта точка позначає коліно, блакитна — скакальний суглоб. Перетягуйте зображення, щоб змінити ракурс.</dd></div>
+          <div><dt>Завершити перегляд</dt><dd>Натисніть «До кімнати» вгорі ліворуч або <kbd>Esc</kbd>, щоб повернутися до котів.</dd></div>
         </dl>
       </section>
       <footer class="guideFoot">
         <div class="guideLinks">
           <button id="demo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg>
-            動きを見る
+            Переглянути рухи
           </button>
-          <a class="notesLink" href="./notes/" title="研究ノートと比較動画" target="_blank" rel="noopener noreferrer">研究ノート</a>
+          <a class="notesLink" href="https://espresso3389.github.io/nekomu/notes/" title="Нотатки й відеопорівняння автора японською" target="_blank" rel="noopener noreferrer">Нотатки (яп.)</a>
           <a href="https://github.com/espresso3389/nekomu" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
         <div id="buildInfo">
-          <b>nekomu v<!--VERSION--></b>
-          <svg viewBox="0 0 24 24" aria-label="コミット" role="img"><circle cx="12" cy="12" r="5"/><path d="M2 12h5m10 0h5"/></svg>
+          <b>nekomu v<!--VERSION--> · UA</b>
+          <svg viewBox="0 0 24 24" aria-label="Версія коду" role="img"><circle cx="12" cy="12" r="5"/><path d="M2 12h5m10 0h5"/></svg>
           <!--REVISION-->
         </div>
-        <button id="close">部屋に戻る</button>
+        <button id="close">До кімнати</button>
       </footer>
     </dialog>
-    <div id="loading">こむぎのお部屋を準備中…</div>
+    <div id="loading">Готуємо кімнату Комуґі…</div>
     <script>
       window.addEventListener('error', () => {
         let el = document.getElementById('loading');
-        if (el) el.textContent = 'WebGL 2 に対応した Chrome または Edge で開いてください。';
+        if (el) el.textContent = 'Відкрийте симулятор у браузері з підтримкою WebGL 2, наприклад Chrome або Edge.';
       });
     </script>
     <!--APP-->

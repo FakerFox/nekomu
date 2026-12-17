@@ -5,33 +5,33 @@ let review = null;
 const actors = [];
 const reviewPickers = [$('reviewCat'), $('reviewPartner')];
 const actorRigs = [];
-const jumpNames = { up: '飛び乗り', down: '飛び降り', hop: '幅跳び' };
+const jumpNames = { up: 'Вгору', down: 'Вниз', hop: 'У довжину' };
 const soloNames = {
-  turn: '振り向く',
-  corner: '角を曲がる',
-  gait: '歩く・走る',
-  wash: '前足をなめる',
-  scratch: '背中をかく',
+  turn: 'Розворот',
+  corner: 'За ріг',
+  gait: 'Крок і біг',
+  wash: 'Лизнути лапку',
+  scratch: 'Почухати спину',
 };
 const isTurn = (kind) => kind === 'turn' || kind === 'corner';
 function soloPhase(c, kind, frame) {
-  if (kind === 'gait') return frame < 136 ? '歩く' : c.actual < 1.55 ? '加速する' : '走る';
+  if (kind === 'gait') return frame < 136 ? 'Іде' : c.actual < 1.55 ? 'Прискорюється' : 'Біжить';
   if (isCare(kind)) {
-    if (t < 0.36) return '腰を下ろす';
-    if (t < 0.67) return kind === 'wash' ? '前足を上げる' : '後ろ足を上げる';
-    if (t > c.timer - 0.37) return '足を下ろす';
-    if (kind === 'wash') return t < 2.13 ? '手首をなめる' : '足先をなめる';
-    return t > 1.68 && t < 1.86 ? 'ひと休み' : '肩の後ろをかく';
+    if (t < 0.36) return 'Сідає';
+    if (t < 0.67) return kind === 'wash' ? 'Підіймає передню лапу' : 'Підіймає задню лапу';
+    if (t > c.timer - 0.37) return 'Опускає лапу';
+    if (kind === 'wash') return t < 2.13 ? 'Лиже зап’ясток' : 'Лиже пальці';
+    return t > 1.68 && t < 1.86 ? 'Перепочинок' : 'Чухає за плечем';
   }
   return frame < 93
-    ? '歩く'
+    ? 'Іде'
     : frame < 104
-      ? '顔を向ける'
+      ? 'Повертає голову'
       : abs(c.turnError) > 0.47
-        ? '前足を運ぶ'
+        ? 'Переставляє передню лапу'
         : abs(c.bendYaw) > 0.05
-          ? '腰が追いつく'
-          : '歩く';
+          ? 'Таз повертається слідом'
+          : 'Іде';
 }
 const jumpFloor = floor.clone();
 jumpFloor.material = floor.material.clone();
@@ -52,14 +52,14 @@ for (let dx of [-0.411, 0.411])
 ao(jumpBench, 0, 0, 1.35, 0.81, 0.38);
 function jumpPhase(c) {
   let j = c.flight;
-  if (!j?.ready) return j ? '着地点を見る' : '姿勢を戻す';
+  if (!j?.ready) return j ? 'Дивиться на місце приземлення' : 'Випрямляється';
   let age = t - c.since;
   if (c.mode === 'coil') {
-    if (j.down) return age < 0.24 ? '縁をのぞく' : '前足を下ろす';
-    return age < j.crouch - j.lead ? '腰を落とす' : age < j.crouch ? '前足を浮かせる' : '後ろ足で蹴る';
+    if (j.down) return age < 0.24 ? 'Зазирає за край' : 'Опускає передні лапи';
+    return age < j.crouch - j.lead ? 'Присідає' : age < j.crouch ? 'Відриває передні лапи' : 'Відштовхується задніми лапами';
   }
-  if (c.mode === 'air') return j.progress < 0.59 ? '前足を伸ばす' : '着地に備える';
-  return age < (j.down ? 0.119 : 0.103) ? '前足で着地' : age < 0.18 ? '後ろ足が着く' : '姿勢を戻す';
+  if (c.mode === 'air') return j.progress < 0.59 ? 'Простягає лапу' : 'Готується до приземлення';
+  return age < (j.down ? 0.119 : 0.103) ? 'Стає на передні лапи' : age < 0.18 ? 'Торкається задніми лапами' : 'Випрямляється';
 }
 function recordPass(kind) {
   const live = cats,
@@ -180,7 +180,7 @@ function recordPass(kind) {
       if (kind === 'spat' && !cats[0].partner) break;
       if (i < first) continue;
       const phase = clip ? clipPhase(kind, cats[0]) : jump ? jumpPhase(cats[0])
-        : solo ? soloPhase(cats[0], kind, i) : 'すれ違い';
+        : solo ? soloPhase(cats[0], kind, i) : 'Зустріч';
       frames.push(
         cats.map((c) => {
           let bones = new Float32Array(16 * c.m.length);
@@ -317,15 +317,15 @@ function beginReview(kind) {
     tab.setAttribute('aria-pressed', !modes.hidden);
   }
   $('stepsOption').hidden = !isTurn(kind);
-  $('overhead').textContent = jump || kind === 'gait' ? '真横に戻す' : r.care || clip ? '斜めに戻す' : '真上に戻す';
+  $('overhead').textContent = jump || kind === 'gait' ? 'Вид збоку' : r.care || clip ? 'Вид навскіс' : 'Вид згори';
   r.traceFeet = jump || ['tower', 'steps', 'bed', 'box', 'litter', 'spar', 'wrestle', 'claw', 'shoji', 'ball', 'mouse'].includes(kind);
-  $('legend').innerHTML = kind === 'spar' || kind === 'shoji' ? '<i></i>右前足　<i></i>左前足' : r.traceFeet
-    ? '<i></i>前足　<i></i>後ろ足'
+  $('legend').innerHTML = kind === 'spar' || kind === 'shoji' ? '<i></i>Права передня <i></i>Ліва передня' : r.traceFeet
+    ? '<i></i>Передні <i></i>Задні'
     : kind === 'wash'
-      ? '<i></i>前足　<i></i>口元'
+      ? '<i></i>Передні <i></i>Мордочка'
       : kind === 'scratch'
-        ? '<i></i>肩　<i></i>後ろ足'
-        : '<i></i>肩　<i></i>腰';
+        ? '<i></i>Плечі <i></i>Задні лапи'
+        : '<i></i>Плечі <i></i>Таз';
   r.frames = recordPass(kind);
   r.at = 0;
   r.running = true;
@@ -358,7 +358,7 @@ function endReview() {
 }
 function reviewPlay(running) {
   review.running = running;
-  $('demoPlay').textContent = running ? '一時停止' : '再生';
+  $('demoPlay').textContent = running ? 'Пауза' : 'Пуск';
 }
 function seekReview(frame) {
   reviewPlay(false);
@@ -472,7 +472,7 @@ function showReview(dt) {
     }
   }
   $('scrub').value = idx;
-  $('demoTime').textContent = (idx / r.hz).toFixed(2) + ' 秒';
+  $('demoTime').textContent = (idx / r.hz).toFixed(2) + ' с';
   $('demoPhase').textContent = pair[0].phase;
   renderer.render(scene, camera);
   let overlay = $('track'),
@@ -557,7 +557,7 @@ function drawFootfalls(ctx, frames, idx) {
     const color = i < 2 ? '#177467' : '#b44323';
     const label = labels[i ^ 1]; // rig order is right, left for each pair
     label.dataset.air = foot.air;
-    label.setAttribute('aria-label', label.textContent + (foot.air ? ' 空中' : ' 接地'));
+    label.setAttribute('aria-label', label.textContent + (foot.air ? ' у повітрі' : ' на землі'));
     let trail = false;
     for (let j = max(0, idx - 36); j <= idx; j++) {
       const step = frames[j][0].feet[i];
@@ -601,7 +601,7 @@ function drawHind(ctx, cat, side, readout, gait) {
     const [hip, knee, hock, paw] = centers;
     $('kneeAngle').textContent = angle(hip, knee, hock);
     $('hockAngle').textContent = angle(knee, hock, paw);
-    $('footState').textContent = gait ? (paw.y <= 0.0191 ? '接地中' : '空中') : '';
+    $('footState').textContent = gait ? (paw.y <= 0.0191 ? 'На землі' : 'У повітрі') : '';
   }
   const points = centers.map((v) => {
     v.applyMatrix4(cat.root.matrixWorld).project(camera);

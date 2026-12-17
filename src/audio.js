@@ -79,7 +79,7 @@ function setSound(on) {
   if (btn) {
     btn.classList.toggle('on', soundOn);
     btn.setAttribute('aria-pressed', String(soundOn));
-    const label = `猫の声と環境音：${soundOn ? 'オン' : 'オフ'}`;
+    const label = `Нявкання та звуки довкілля ${soundOn ? 'увімкнено' : 'вимкнено'}`;
     btn.title = label;
     btn.setAttribute('aria-label', label);
   }

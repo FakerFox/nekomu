@@ -2,32 +2,32 @@
 // relationship can add a memory without the corresponding action.
 const journalKey = 'nekomu.journal.v1';
 const placeNames = {
-  window: '窓辺', tower: '猫タワー', steps: '壁の階段', shelf: '本棚', sofa: 'ソファ',
-  bed: 'ベッド', box: '段ボール箱', sun: '日だまり', rug: 'ラグ', herbs: '園芸棚', zabuton: '座布団',
+  window: 'Біля вікна', tower: 'Котяча вежа', steps: 'Сходинки', shelf: 'Стелаж', sofa: 'Диван',
+  bed: 'Лежанка', box: 'Картонна коробка', sun: 'Сонячна пляма', rug: 'Килимок', herbs: 'Стелаж для рослин', zabuton: 'Подушка для сидіння',
 };
 const journalScenes = {
-  bird: ['window', '窓辺で小鳥にくぎづけ。'],
-  rain: ['window', 'ガラスを伝う雨粒を目で追っていました。'],
-  sky: ['window', '窓辺からじっと空を眺めていました。'],
-  tower: ['tower', '猫タワーの上で、すやすや。'],
-  steps: ['steps', '壁の階段のてっぺんでお昼寝。'],
-  shelf: ['shelf', '本棚の上から、部屋を見渡していました。'],
-  herbs: ['herbs', '園芸棚の上で、鉢植えの隣に座っていました。'],
-  zabuton: ['zabuton', '藍色の座布団で、ひと休み。'],
-  sofa: ['sofa', 'ソファの上でひと休み。'],
-  bed: ['bed', 'ベッドにおさまって、のんびり。'],
-  box: ['box', '段ボール箱の中で丸くなって眠りました。'],
-  sun: ['sun', '日だまりで、ぽかぽかひなたぼっこ。'],
-  rug: ['rug', 'ラグの上でくつろいでいました。'],
-  pet: [null, 'なでてもらって、ごきげん。'],
+  bird: ['window', 'За вікном пташка. Очей не відірвати!'],
+  rain: ['window', 'Стежить за краплями дощу на склі.'],
+  sky: ['window', 'Дивиться у вікно на небо.'],
+  tower: ['tower', 'Міцно спить на котячій вежі.'],
+  steps: ['steps', 'Дрімає на найвищій сходинці.'],
+  shelf: ['shelf', 'Оглядає кімнату зі стелажа.'],
+  herbs: ['herbs', 'Сидить на полиці біля вазона.'],
+  zabuton: ['zabuton', 'Відпочиває на синій подушці.'],
+  sofa: ['sofa', 'Відпочиває на дивані.'],
+  bed: ['bed', 'Вмощується на лежанці.'],
+  box: ['box', 'Спить клубочком у картонній коробці.'],
+  sun: ['sun', 'Гріється на сонечку.'],
+  rug: ['rug', 'Відпочиває на килимку.'],
+  pet: [null, 'Тішиться, що погладили.'],
 };
 const friendScenes = {
-  groom: 'の毛づくろいをしてあげました。',
-  groomed: 'に毛づくろいしてもらいました。',
-  snuggle: 'と寄り添ってひと休み。',
-  together: 'とくっついて、ふたりでお昼寝。',
-  beside: 'の寝顔のそばでひと休み。',
-  nearby: 'のそばで、すやすや。',
+  groom: ' — час для вмивання.',
+  groomed: ' — допомагає вмитися.',
+  snuggle: ' — перепочинок в обіймах.',
+  together: ' — разом дрімають.',
+  beside: ' — відпочинок біля сонька.',
+  nearby: ' — міцний сон поруч.',
 };
 const recentLimit = 6;
 function emptyJournal() {
@@ -157,7 +157,7 @@ function flushJournals() {
       pendingMemories.length = 0;
     }
   } catch {
-    journalWarning = '手帳を保存できません。新しい記録はこのページを開いている間だけ残ります。';
+    journalWarning = 'Не вдалося зберегти щоденник. Нові записи залишаться, доки сторінка відкрита.';
     pendingMemories.length = 0;
   }
 }

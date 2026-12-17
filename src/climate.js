@@ -263,29 +263,29 @@ function climateTick(c, dt) {
 function climateLabel(c) {
   if (climate.off) return null;
   const m = c.mode;
-  if (m === 'flee' && c.thunder) return c.thunder.darts ? '慌てて逃げています' : '物陰に逃げ込みます';
-  if (m === 'boxwalk' && c.thunder) return '箱に逃げ込みます';
-  if (c.toCover) return '縁側へ急いでいます';
+  if (m === 'flee' && c.thunder) return c.thunder.darts ? 'Перелякано тікає' : 'Біжить в укриття';
+  if (m === 'boxwalk' && c.thunder) return 'Ховається в коробці';
+  if (c.toCover) return 'Поспішає на веранду';
   if (roomFinish === 'garden' && outside.rain >= 0.13 && !onLawn(c.p) && m === 'loaf')
-    return '縁側で雨宿り';
-  if (m === 'windowWalk') return '窓辺へ向かっています';
+    return 'Перечікує дощ на веранді';
+  if (m === 'windowWalk') return 'Іде до вікна';
   if (m === 'windowWatch') return windowLabel(c);
-  if (m === 'walk' && c.creep) return 'そろりそろり';
+  if (m === 'walk' && c.creep) return 'Крадеться';
   if (outside.darkMode) {
-    if (m === 'walk' && c.prowl) return '暗闇を忍び足で偵察中';
-    if (m === 'greet') return '暗闇からじっと見つめています';
-    if (m === 'sprint') return '暗闇で大運動会！';
-    if (m === 'knock') return '暗闇でこっそりいたずら中';
-    if (m === 'stalk') return '暗闇で獲物を狙っています';
-    if (m === 'climb' && c.reserved?.shelf) return '暗闇で' + shelfName() + 'を狙っています';
-    if (m === 'perch' || m === 'climbStep') return '暗闇の高みから監視中';
-    if (m === 'boxin' || m === 'boxsleep') return '暗闇の箱に潜んでいます';
-    if (m === 'pursue' || (m === 'flee' && !c.thunder)) return '暗闇で追いかけっこ';
+    if (m === 'walk' && c.prowl) return 'Розвідує в темряві';
+    if (m === 'greet') return 'Вдивляється з темряви';
+    if (m === 'sprint') return 'Нічні перегони!';
+    if (m === 'knock') return 'Пустує в темряві';
+    if (m === 'stalk') return 'Полює в темряві';
+    if (m === 'climb' && c.reserved?.shelf) return 'Нічне полювання · ' + shelfName() + ' в полі зору';
+    if (m === 'perch' || m === 'climbStep') return 'Спостерігає згори в темряві';
+    if (m === 'boxin' || m === 'boxsleep') return 'Ховається в темній коробці';
+    if (m === 'pursue' || (m === 'flee' && !c.thunder)) return 'Доганялки в темряві';
   }
-  if (m === 'walk' && c.toSun) return '日なたへ向かっています';
-  if (m === 'walk' && c.warmSeek) return '窓際は寒いみたい';
-  if (c.basking && m !== 'napCircle') return m === 'roll' ? '日なたでごろごろ' : m === 'loaf' ? '日なたで香箱座り' : '日なたでお昼寝';
-  if (m === 'nap' && !c.sleepPlan.poses && coldNow() > 0.7 && !c.place && autonomousAllowed(c)) return '寒くて丸まっています';
+  if (m === 'walk' && c.toSun) return 'Іде на сонечко';
+  if (m === 'walk' && c.warmSeek) return 'Коло вікна прохолодно';
+  if (c.basking && m !== 'napCircle') return m === 'roll' ? 'Качається на сонці' : m === 'loaf' ? 'Гріється, підібгавши лапи' : 'Дрімає на сонечку';
+  if (m === 'nap' && !c.sleepPlan.poses && coldNow() > 0.7 && !c.place && autonomousAllowed(c)) return 'Згортається від холоду';
   return null;
 }
 
@@ -441,9 +441,9 @@ function thunderTick(c, dt) {
 }
 
 Object.assign(labels, {
-  startle: 'ビクッ！',
-  freeze: '雷に驚いて固まっています',
-  cower: '雷が怖くてうずくまっています',
-  hesitate: '逃げ場を探しています',
-  hide: '物陰で様子をうかがっています',
+  startle: 'Ой!',
+  freeze: 'Завмирає від грому',
+  cower: 'Щулиться від грому',
+  hesitate: 'Шукає схованку',
+  hide: 'Визирає з укриття',
 });

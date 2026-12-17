@@ -17,7 +17,7 @@ function focusMode(on) {
 function pause(v) {
   paused = v;
   still = 0;
-  $('pause').title = v ? '再開' : '一時停止';
+  $('pause').title = v ? 'Продовжити' : 'Пауза';
   $('pause').setAttribute('aria-label', $('pause').title);
   $('pause').classList.toggle('paused', v);
   keys.clear();
@@ -37,7 +37,7 @@ function doAction(id, point) {
     // Check before interrupting a nap or a climb. A full sofa is not a shelf request.
     const freeSeat = (s) => c.place === s || c.reserved === s || available(s);
     if (!freeSeat(point)) point = spots.find(freeSeat);
-    if (!point) return notify('ソファは満席です');
+    if (!point) return notify('На дивані немає місця');
   }
   // Give feedback immediately, even if the command must wait for a landing.
   if (point && (route || id === 'sofa')) markGoal(point.top);
@@ -101,13 +101,13 @@ function doAction(id, point) {
       return;
     }
     if (id === 'knock') {
-      if (point.state === 'repair') return notify('小物が元に戻っています');
-      if (point.state === 'falling' || point.state === 'down') return notify('落ち着くまで少し待ってね');
+      if (point.state === 'repair') return notify('Речі повертаються на місця');
+      if (point.state === 'falling' || point.state === 'down') return notify('Зачекайте, поки все вляжеться');
       if (c.place !== point.spot && c.reserved !== point.spot && !available(point.spot))
-        return notify('この' + shelfName() + 'は使用中です');
+        return notify('' + shelfName() + ' — місце зайняте');
     }
     if (id === 'mat' && ((workArea.owner && workArea.owner !== c) || !clear(workArea.sitPoint, 0.44, c)))
-      return notify('敷物の上はほかの猫が使っています');
+      return notify('На килимку вже є кіт');
     disconnect(c);
     if (id === 'spar' && tryPrank(c, true)) return;
     if (id === 'sleep') return c.place ? highNap(c) : startFloorNap(c, { manual: true });
@@ -119,7 +119,7 @@ function doAction(id, point) {
     if (id === 'claw' && (!c.place || (point === 'cushion' && spots.includes(c.place)))) {
       if (!seekClaws(c, point)) {
         act(c, c.place ? 'perch' : 'wait', 1.2);
-        return notify('ここでは今、爪とぎができません');
+        return notify('Тут поки не можна точити кігті');
       }
       if (c === selected) {
         focusMode(true);
@@ -146,7 +146,7 @@ function doAction(id, point) {
     }
     if (route && c.place?.route === route) {
       if (!point) return leaveSteps(c, true);
-      if (!changeStep(c, point)) notify('下の段にほかの猫がいます');
+      if (!changeStep(c, point)) notify('На нижній сходинці інший кіт');
       return;
     }
     if (c.place) {
@@ -157,7 +157,7 @@ function doAction(id, point) {
     if (id === 'shoji') {
       if (!seekShoji(c, point.action, point.target)) {
         act(c, 'wait', 0.8);
-        return notify('今は手の届く障子紙がありません');
+        return notify('Папір зараз поза досяжністю');
       }
       if (c === selected) {
         focusMode(true);
@@ -169,17 +169,17 @@ function doAction(id, point) {
     }
     if (id === 'sofa') {
       // Recheck the seat in case it was taken during a queued descent.
-      if (!jumpUp(c, point)) notify('この席は使用中です');
+      if (!jumpUp(c, point)) notify('Це місце зайняте');
       return;
     }
     if (id === 'shelf') {
-      if (!jumpUp(c, 'shelf')) return notify('この' + shelfName() + 'は使用中です');
+      if (!jumpUp(c, 'shelf')) return notify('' + shelfName() + ' — місце зайняте');
       watchShelf(c, c.reserved);
     }
     if (route) {
       if (!visitSteps(c, route, true, point)) {
         act(c, 'wait', 1);
-        return notify(route === wallSteps ? '壁の階段は使用中です' : '別の猫がタワーを登っています');
+        return notify(route === wallSteps ? 'Сходинки зайняті' : 'На вежу вже лізе інший кіт');
       }
       if (!point) {
         focusMode(true);
@@ -189,7 +189,7 @@ function doAction(id, point) {
     if (id === 'watchWindow') {
       if (!visitWindow(c)) {
         act(c, 'wait', 1.2);
-        return notify('窓辺はほかの猫が使っています');
+        return notify('Біля вікна вже є кіт');
       }
       focusMode(true);
       camAngle = windowSubject() === 'rain' ? 0.78 : 0.32;
@@ -204,16 +204,16 @@ function doAction(id, point) {
     }
     if (id === 'box' && !seekBox(c, point)) {
       act(c, 'wait', 1.7);
-      notify('この箱は使用中です');
+      notify('У коробці вже є кіт');
     }
-    if (id === 'jump' && !jumpUp(c)) notify('高い場所は使用中です');
-    if (id === 'bed' && !visitBed(c)) notify(bedName() + 'は使用中です');
+    if (id === 'jump' && !jumpUp(c)) notify('Нагорі вже зайнято');
+    if (id === 'bed' && !visitBed(c)) notify(bedName() + ' — місце зайняте');
     if (id === 'mat') {
       visitMat(c);
       markGoal(workArea.sitPoint);
     }
     if (id === 'drinkPuddle') {
-      if (!drinkPuddle(c)) notify('こぼれた水はもうありません');
+      if (!drinkPuddle(c)) notify('Розлитої води вже немає');
     }
     if (id === 'pet') {
       startHand(c);
@@ -260,7 +260,7 @@ function doAction(id, point) {
         if (id === 'groom') act(c, 'wash', 4.7);
         else {
           act(c, 'wait', 1.6);
-          notify('遊べる相手が近くにいません');
+          notify('Поряд немає з ким гратися');
         }
       }
     }
@@ -282,157 +282,157 @@ function status() {
   traffic.hidden = !pending;
   if (pending) {
     const direction = passenger ? passenger.mode === 'enter' : lastResident || requested > present;
-    const text = (paused ? '再開後に' : '') + (direction ? '入室' : '退室') + (paused ? '' : '中') +
-      '　現在 ' + (cats.length - (passenger?.mode === 'enter' ? 1 : 0)) + '匹';
+    const text = (paused ? 'Після паузи · ' : '') + (direction ? 'Заходять' : 'Виходять') + (paused ? '' : '…') +
+      ' · Зараз ' + catCountUA(cats.length - (passenger?.mode === 'enter' ? 1 : 0));
     if (traffic.textContent !== text) traffic.textContent = text;
   }
   $('prev').disabled = $('next').disabled = present < 2;
   let c = selected,
-    msg = paused ? '一時停止中' : climateLabel(c) || socialLabel(c) || labels[c.mode];
+    msg = paused ? 'Пауза' : climateLabel(c) || socialLabel(c) || labels[c.mode];
   if (c.sleepPlan?.poses && msg === labels.nap) {
     const posture = c.sleepPlan.poses.find((p) => t - c.since < p.start + p.length);
-    msg = posture?.kind === 'sleepBack' ? '仰向けでお昼寝' : 'のびのびお昼寝';
+    msg = posture?.kind === 'sleepBack' ? 'Дрімає горілиць' : 'Спить, витягнувши лапки';
   }
-  if (c.mode === 'chase' && mouseMode) msg = 'ネズミを追跡中';
-  if (c.mode === 'interfere' && c.interfere?.kind === 'cut') msg = '目の前に座り込んでいます';
-  if (c.mode === 'wand' && c.nuzzle > 0.7) msg = '頬をすりすり';
-  if (c.mode === 'flick' && c.feather?.stroke?.hit) msg = '羽根に猫パンチ！';
-  if (c.mode === 'climb' && c.reserved?.shelf) msg = shelfName() + 'に向かっています';
-  if (c.mode === 'clawWalk' || c.mode === 'clawTurn') msg = c.clawSite.title + 'で爪とぎの準備';
+  if (c.mode === 'chase' && mouseMode) msg = 'Женеться за мишкою';
+  if (c.mode === 'interfere' && c.interfere?.kind === 'cut') msg = 'Сидить просто перед вами';
+  if (c.mode === 'wand' && c.nuzzle > 0.7) msg = 'Треться щічкою';
+  if (c.mode === 'flick' && c.feather?.stroke?.hit) msg = 'Б’є пір’їнку лапою!';
+  if (c.mode === 'climb' && c.reserved?.shelf) msg = shelfName() + ' — прямує туди';
+  if (c.mode === 'clawWalk' || c.mode === 'clawTurn') msg = c.clawSite.title + ' — готується точити кігті';
   if (c.mode === 'claw') {
     const site = c.clawSite;
-    msg = c.clawRip && site.torn ? 'あっ、' + site.title + 'が破れた！' : site.title + 'で爪とぎ中';
+    msg = c.clawRip && site.torn ? 'Ой! ' + site.title + ' — порвано!' : site.title + ' — точить кігті';
   }
   if (atShoji(c)) {
     const site = c.clawSite;
-    msg = c.mode === 'clawWalk' ? '障子を狙っています' :
-      site.pass ? '歩きながら横から猫パンチ！' :
-      site.action === 'face' ? (site.torn ? '障子の向こうをのぞいています' : '障子に顔を近づけています') :
-      site.torn ? 'あっ、障子が破れた！' : site.action === 'jump' ? '障子に跳びつきます' : '障子によじ登っています';
+    msg = c.mode === 'clawWalk' ? 'Цілиться в сьодзі' :
+      site.pass ? 'Б’є лапою на ходу!' :
+      site.action === 'face' ? (site.torn ? 'Зазирає за сьодзі' : 'Наближає мордочку до сьодзі') :
+      site.torn ? 'Ой, папір порвався!' : site.action === 'jump' ? 'Стрибає на сьодзі' : 'Лізе по сьодзі';
   }
   if (c.mode === 'climb' && c.reserved?.route)
-    msg = c.reserved.route === wallSteps ? '壁の階段へ向かっています' : '猫タワーへ向かっています';
-  if (c.mode === 'perch' && c.place?.shelf) msg = shelfName() + 'の上でひと休み';
-  if (c.mode === 'perch' && spots.includes(c.place)) msg = 'ソファでひと休み';
-  if (c.place && c.mode === 'loaf') msg = c.place.shelf ? shelfName() + 'の上で香箱座り' : 'ソファで香箱座り';
-  if (c.place && c.mode === 'sideSit') msg = 'ソファでのんびり';
+    msg = c.reserved.route === wallSteps ? 'Прямує до сходинок' : 'Іде до вежі';
+  if (c.mode === 'perch' && c.place?.shelf) msg = shelfName() + ' — відпочиває нагорі';
+  if (c.mode === 'perch' && spots.includes(c.place)) msg = 'Відпочиває на дивані';
+  if (c.place && c.mode === 'loaf') msg = c.place.shelf ? shelfName() + ' — поза буханця' : 'Буханець на дивані';
+  if (c.place && c.mode === 'sideSit') msg = 'Ніжиться на дивані';
   if (c.mode === 'perch' && c.place?.route)
-    msg = (c.place.route === wallSteps ? '壁の階段' : '猫タワー') + 'の' + (c.place.level + 1) + '段目でひと休み';
+    msg = (c.place.route === wallSteps ? 'Сходинки' : 'Котяча вежа') + ' · ' + (c.place.level + 1) + ' — перепочинок';
   if (c.mode === 'highNap' && !c.place.route)
-    msg = c.place === bedSpot ? bedName() + 'でお昼寝' : c.place.shelf ? shelfName() + 'の上でお昼寝' : 'ソファでお昼寝';
-  if (c.mode === 'climbStep' && c.place === c.place.route.at(-1)) msg = '寝る向きを決めています';
-  if (c.mode === 'descendStep' && !c.place.level) msg = '床を見下ろしています';
+    msg = c.place === bedSpot ? bedName() + ' — дрімає' : c.place.shelf ? shelfName() + ' — дрімає нагорі' : 'Дрімає на дивані';
+  if (c.mode === 'climbStep' && c.place === c.place.route.at(-1)) msg = 'Вмощується зручніше';
+  if (c.mode === 'descendStep' && !c.place.level) msg = 'Дивиться на підлогу';
   if (c.mode === 'knock') {
     const prop = c.knockProp;
     const bump = c.knockStyle === 'bump';
     msg =
       prop.state === 'ready'
-        ? prop.title + (bump ? 'に体をすりすり' : 'をちょいちょい')
+        ? prop.title + (bump ? ' — треться боком' : ' — штурхає лапкою')
         : prop.state === 'falling'
-          ? prop.title + (bump ? 'に体をぶつけた！' : 'が落ちた！')
+          ? prop.title + (bump ? ' — штовхає боком!' : ' — летить додолу!')
           : prop.id === 'toy'
-            ? '転がるひよこをじーっ'
+            ? 'Дивиться, як котиться курча'
             : prop.id === 'vase'
-              ? '花瓶が倒れて水がこぼれた！'
-              : prop.title + 'が壊れた！';
+              ? 'Ваза впала, вода розлилась!'
+              : prop.title + ' — розбито!';
   }
   if (c.mode === 'drinkwalk')
-    msg = c.drinkTarget === 'puddle' ? 'こぼれた水へ向かっています' : 'ミルクへ向かっています';
+    msg = c.drinkTarget === 'puddle' ? 'Іде до калюжі' : 'Іде пити молоко';
   if (c.mode === 'drink')
-    msg = c.drinkTarget === 'puddle' ? 'こぼれた水をぺろぺろ' : 'ミルクをぺろぺろ';
+    msg = c.drinkTarget === 'puddle' ? 'Хлебче воду з підлоги' : 'Хлебче молоко';
   if (c.mode === 'air')
     msg =
       c.flight?.style === 'pounce'
-        ? '飛びかかり！'
+        ? 'Стрибок на здобич!'
         : c.flight?.style === 'down'
-          ? '飛び降り！'
-          : 'ジャンプ！';
-  if (c.flight?.slip) msg = c.mode === 'air' ? '足を滑らせた！' : 'くるっと着地';
-  if (c.flight?.napSlip && c.mode === 'air') msg = '寝返りで落ちた！';
-  if (c.flight?.style === 'stepDown') msg = '一段ずつ降りています';
-  else if (c.flight?.bridge) msg = '最後の段によじ登っています';
+          ? 'Стрибок униз!'
+          : 'Стрибок!';
+  if (c.flight?.slip) msg = c.mode === 'air' ? 'Лапа зісковзнула!' : 'Розвертається в польоті';
+  if (c.flight?.napSlip && c.mode === 'air') msg = 'Ой, падіння уві сні!';
+  if (c.flight?.style === 'stepDown') msg = 'Спускається сходинками';
+  else if (c.flight?.bridge) msg = 'Лізе на останню сходинку';
   if (c.mode === 'highNap' && c.partner?.mode === 'reachBed') {
     const guard = defendBed(c);
-    if (guard.swat > 0) msg = '寝たまま前足でお断り';
-    else if (guard.wake > 0) msg = '顔を上げて様子見';
+    if (guard.swat > 0) msg = 'Сонно відмахується лапою';
+    else if (guard.wake > 0) msg = 'Підводить голову й озирається';
   } else if (c.mode === 'reachBed') {
-    if (reachAge(c) > 0.73) msg = 'おっと、猫パンチ！';
+    if (reachAge(c) > 0.73) msg = 'Ой, удар лапою!';
   } else if (c.partner && guardsRest(c)) {
     if (c.partner.mode === 'tease') {
       const reply = teaseFrame(c.partner, t - c.partner.since);
-      if (reply.angry) msg = '怒って叩き返す';
-      else if (reply.swat > 0.1) msg = '寝たまま前足でお断り';
+      if (reply.angry) msg = 'Сердито б’є у відповідь';
+      else if (reply.swat > 0.1) msg = 'Сонно відмахується лапою';
     }
   } else if (c.partner && c.social === 'tease') {
     if (c.visitPlan?.style === 'burst') {
       const age = t - c.since;
-      msg = teaseFrame(c, age).angry ? '反撃をかわす' : flurryPhase(c.visitPlan, age);
-    } else if (c.visitPlan?.style === 'tiptoe') msg = '逃げ腰でそっとつつく';
-    else msg = c.partner.name + (c.mode === 'meet' ? 'のそばへ' : 'にちょっかい');
+      msg = teaseFrame(c, age).angry ? 'Ухиляється від удару' : flurryPhase(c.visitPlan, age);
+    } else if (c.visitPlan?.style === 'tiptoe') msg = 'Обережно торкається й відступає';
+    else msg = c.partner.name + (c.mode === 'meet' ? ' — іде ближче' : ' — дражнить');
   } else if (c.pursuit?.outcome) {
-    msg = c.mode === 'flee' ? '怒られて逃げています' : c.partner.name + 'を追い払っています';
+    msg = c.mode === 'flee' ? 'Тікає від сердитого кота' : c.partner.name + ' — проганяє';
   } else if (c.groomPlan?.returning) {
-    msg = c.lead ? 'お返しの毛づくろい' : 'お返しに舐めてもらっています';
+    msg = c.lead ? 'Вилизує у відповідь' : 'Тепер вилизують мене';
   } else if (c.partner)
     msg =
       c.partner.name +
-      'と' +
+      ' · ' +
       ({
-        meet: '合流中',
-        spar: '小競り合い',
-        pursue: '追いっこ',
-        flee: '追いっこ',
-        groom: '毛づくろい',
-        groomed: '毛づくろい',
-      }[c.mode] || '遊んでいます');
-  if (c.mode === 'spar') msg = t - c.since < (c.sparPlan?.beats ?? sparBeats)[0].at - 0.12 ? '威嚇中…' : '猫パンチの応酬';
-  if (c.wrestle) msg = t - c.wrestle.start < c.wrestle.lastKick + 0.52 ? c.partner.name + 'と取っ組み合い！' : 'にらみ合っています';
-  if (c.foodFight && c.partner) msg = c.partner.name + 'とおやつを取り合い！';
+        meet: 'Зустріч',
+        spar: 'Сутичка',
+        pursue: 'Доганялки',
+        flee: 'Доганялки',
+        groom: 'Вилизати',
+        groomed: 'Вилизати',
+      }[c.mode] || 'Грають');
+  if (c.mode === 'spar') msg = t - c.since < (c.sparPlan?.beats ?? sparBeats)[0].at - 0.12 ? 'Шипить…' : 'Обмінюються ударами лап';
+  if (c.wrestle) msg = t - c.wrestle.start < c.wrestle.lastKick + 0.52 ? c.partner.name + ' — боротьба!' : 'Міряються поглядами';
+  if (c.foodFight && c.partner) msg = c.partner.name + ' — бій за смаколик!';
   if (c.mode === 'plushSearch')
-    msg = c.plush.found ? 'お気に入りを探し中' : plushNames[c.plush.kind] + 'を見つけた！';
-  if (c.mode === 'plushPick') msg = c.plush.napRequested ? '一緒に寝ようね' :
-    c.plush.found ? 'お気に入りを見つけた！' : plushNames[c.plush.kind] + 'のぬいぐるみだ！';
-  if (c.mode === 'plushNap') msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'を抱いてすやすや';
+    msg = c.plush.found ? 'Шукає улюблену іграшку' : plushNames[c.plush.kind] + ' — ось вона!';
+  if (c.mode === 'plushPick') msg = c.plush.napRequested ? 'Спімо разом' :
+    c.plush.found ? 'Улюблена іграшка знайшлася!' : plushNames[c.plush.kind] + ' — м’яка іграшка!';
+  if (c.mode === 'plushNap') msg = (c.plush.side ? 'Клаптик' : plushNames[c.plush.kind]) + ' — спить в обіймах';
   if (c.mode === 'carry' || (c.mode === 'meet' && c.plush))
-    msg = (c.plush.side ? '切れ端' : plushNames[c.plush.kind]) + 'をくわえてお散歩';
-  if (c.mode === 'tug') msg = c.partner.name + 'と引っぱりっこ！';
-  if (c.mode === 'plushRecoil') msg = c.plush?.side ? 'あっ、破れた！' : 'ぬいぐるみを手に入れた！';
+    msg = (c.plush.side ? 'Клаптик' : plushNames[c.plush.kind]) + ' — несе в зубах';
+  if (c.mode === 'tug') msg = c.partner.name + ' — перетягування!';
+  if (c.mode === 'plushRecoil') msg = c.plush?.side ? 'Ой, порвалося!' : 'Іграшка в лапах!';
   if (c.snatch && t - c.snatch.since >= c.snatch.wait) {
-    if (c.snatching) msg = c.partner.name + 'のぬいぐるみを狙っています';
+    if (c.snatching) msg = c.partner.name + ' — полює на іграшку';
     if (t - c.snatch.since >= c.snatch.hit - 0.06) {
-      if (c.snatch.outcome === 'dodge') msg = c.snatching ? 'あっ、空振り！' : 'ひらりとかわした！';
-      if (c.snatch.outcome === 'counter') msg = c.snatching ? '叩き返された！' : '猫パンチで反撃！';
+      if (c.snatch.outcome === 'dodge') msg = c.snatching ? 'Ой, промах!' : 'Спритний маневр!';
+      if (c.snatch.outcome === 'counter') msg = c.snatching ? 'Удар у відповідь!' : 'Відбивається лапою!';
     }
   }
-  if (c.getaway) msg = 'ぬいぐるみをくわえて逃走中！';
+  if (c.getaway) msg = 'Тікає з іграшкою в зубах!';
   if (c.prank?.a === c) {
-    if (c.prank.phase === 'swoop') msg = '上から飛びかかる！';
-    if (c.prank.phase === 'approach') msg = c.partner.name + 'のそばへこっそり';
-    if (c.prank.phase === 'spring') msg = '下から猫パンチ！';
+    if (c.prank.phase === 'swoop') msg = 'Нападає згори!';
+    if (c.prank.phase === 'approach') msg = 'Підкрадається · ' + c.partner.name;
+    if (c.prank.phase === 'spring') msg = 'Удар лапою знизу!';
   }
-  if (c.prank?.fall && c.flight?.slip) msg = c.prank.fall === 'both' ? '二匹で落ちた！' : 'おっと、足が滑った！';
+  if (c.prank?.fall && c.flight?.slip) msg = c.prank.fall === 'both' ? 'Обоє впали!' : 'Ой, лапка ковзає!';
   if (c.mode === 'punch')
     msg =
       t - c.since < 0.88
-        ? '何だろう？'
+        ? 'Що це там?'
         : t - c.since < 1.22
-          ? 'ちょん…'
+          ? 'Торк…'
           : t - c.since < 2.24
-            ? '様子を見ています'
+            ? 'Придивляється'
             : t - c.since < 3.75
-              ? '上からぽんぽん'
+              ? 'Стукає згори'
               : t - c.since < 4.23
-                ? 'じっと観察'
-                : '横からちょいちょい';
-  let boxLabel = tucked(c) ? '箱から出る' : '箱に入る';
+                ? 'Уважно стежить'
+                : 'Торкається збоку';
+  let boxLabel = tucked(c) ? 'Вийти' : 'У коробку';
   if ($('boxText').textContent !== boxLabel) $('boxText').textContent = boxLabel;
-  if (paused) msg = '一時停止中';
-  if ($('state').textContent !== msg) $('state').textContent = msg;
+  if (paused) msg = 'Пауза';
+  if ($('state').textContent !== msg) { $('state').textContent = msg; $('editCats').title = c.name + ' · ' + msg + ' — Мої коти'; }
   for (const b of plushButtons) {
     const favorite = b.dataset.plush === c.favoritePlush?.kind;
     if (b.classList.contains('favorite') === favorite) continue;
     b.classList.toggle('favorite', favorite);
-    if (favorite) b.setAttribute('aria-label', plushNames[b.dataset.plush] + '（お気に入り）');
+    if (favorite) b.setAttribute('aria-label', plushNames[b.dataset.plush] + ' (улюблена іграшка)');
     else b.removeAttribute('aria-label');
   }
   for (let b of actionButtons) {
@@ -444,7 +444,7 @@ function status() {
       b.classList.toggle('on', ballOwner === c && (b.id === 'mouse') === mouseMode);
     if (['spar', 'pursue'].includes(b.id)) b.disabled = present < 2;
   }
-  let jumpLabel = c.place === bedSpot ? '降りる' : c.place ? '飛び降り' : 'ジャンプ';
+  let jumpLabel = c.place === bedSpot ? 'Вниз' : c.place ? 'Вниз' : 'Стрибок';
   if ($('jumpText').textContent !== jumpLabel) $('jumpText').textContent = jumpLabel;
 }
 let targetCam = V(),
@@ -769,11 +769,11 @@ function bindPress(button, tap, hold, interval = 0) {
 let uiHidden = false;
 function updateTopButton() {
   const expanded = !uiHidden && !document.body.classList.contains('compact-top');
-  const label = uiHidden ? '操作を表示' : expanded ? '上の操作をたたむ' : '上の操作を開く';
+  const label = uiHidden ? 'Показати панелі' : expanded ? 'Згорнути верхню панель' : 'Показати верхню панель';
   const button = $('toggleUI');
   button.setAttribute('aria-expanded', String(expanded));
   button.setAttribute('aria-label', label);
-  button.title = label + (uiHidden ? '（H）' : '（長押しで全操作を隠す）');
+  button.title = label + (uiHidden ? ' (H)' : ' (утримуйте, щоб сховати всі панелі)');
 }
 function setToolbar(row, expanded) {
   document.body.classList.toggle('compact-' + row, !expanded);
@@ -781,8 +781,8 @@ function setToolbar(row, expanded) {
     updateTopButton();
   } else {
     $('more').setAttribute('aria-expanded', String(expanded));
-    $('more').querySelector('span').textContent = expanded ? 'たたむ' : 'もっと';
-    $('more').title = expanded ? '遊びとしぐさをたたむ' : '遊びとしぐさをもっと表示';
+    $('more').querySelector('span').textContent = expanded ? 'Згорнути' : 'Ще';
+    $('more').title = expanded ? 'Згорнути ігри й рухи' : 'Показати більше ігор і рухів';
   }
 }
 let toolbarTransition;
@@ -855,7 +855,7 @@ $('extras').addEventListener('click', (e) => {
     resetProps();
     for (const c of cats) if (c.reserved?.shelf) c.onPerch = null;
     still = 0;
-    notify('棚の小物を元に戻しました');
+    notify('Речі повернулися на полиці');
   } else if (button.dataset.shoji) doAction('shoji', { action: button.dataset.shoji });
   else if (button.dataset.claw) doAction('claw', button.dataset.claw);
   else if (button.dataset.plush) doAction('plush', button.dataset.plush);
@@ -1202,3 +1202,8 @@ requestAnimationFrame((ms) => {
   last = ms;
   loop(ms);
 });
+
+function catCountUA(n) {
+  const suffix=n%100>=11 && n%100<=14 ? 'котів' : n%10===1 ? 'кіт' : n%10>=2 && n%10<=4 ? 'коти' : 'котів';
+  return n+' '+suffix;
+}

@@ -377,7 +377,7 @@ function seekShoji(c, action, target = null) {
     }
   }
   if (!best) return false;
-  c.clawSite = { ...best, kind: 'shoji', title: '障子', action, torn: false };
+  c.clawSite = { ...best, kind: 'shoji', title: 'Сьодзі', action, torn: false };
   go(c, best.stand, 'clawWalk');
   return true;
 }

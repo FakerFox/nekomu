@@ -1,3 +1,33 @@
+# Комуґі та друзі
+
+**[Грати українською](https://fakerfox.github.io/nekomu/)** · [Оригінал японською](https://espresso3389.github.io/nekomu/) · [Завантажити для гри офлайн](https://github.com/FakerFox/nekomu/raw/refs/heads/gh-pages/index.html)
+
+Це українська локалізація [Nekomu](https://github.com/espresso3389/nekomu) від [espresso3389](https://github.com/espresso3389). У 3D-кімнаті живуть від 1 до 100 котів. Кожен має власний характер, улюблені місця та іграшки.
+
+## Як грати
+
+- Натисніть на кота, щоб вибрати його. Натисніть ще раз, щоб камера стежила за ним.
+- Торкніться підлоги, щоб кіт пішов туди. Для ходьби також підходять стрілки або WASD. Затисніть Shift для бігу.
+- Натисніть ім’я вгорі ліворуч, щоб змінити забарвлення й характер, дати нове ім’я чи зазирнути в щоденник.
+- Кнопка «Ще» відкриває іграшки, смаколики, погоду й додаткові дії. У верхньому меню можна змінити кількість котів та облаштувати кімнату.
+- Натисніть H, щоб сховати панелі, V для зміни камери або L, щоб вимкнути світло.
+
+## Збірка української версії
+
+Для локальної збірки потрібні Node.js 20 або новіша версія та npm.
+
+```sh
+git clone https://github.com/FakerFox/nekomu.git
+cd nekomu
+npm ci
+npm run build
+```
+
+Відкрийте `dist/nekomu.html` у браузері з підтримкою WebGL 2. Готова автономна версія доступна в гілці [gh-pages](https://github.com/FakerFox/nekomu/tree/gh-pages). Код симулятора й Three.js поширюються за ліцензією MIT. Оригінальні дослідницькі матеріали мають окремі умови використання.
+
+<details>
+<summary>Оригінальна документація автора японською</summary>
+
 # nekomu
 
 [シミュレーターを開く](https://espresso3389.github.io/nekomu/)　｜　[研究ノートと比較動画を見る](https://espresso3389.github.io/nekomu/notes/)
@@ -165,3 +195,6 @@ npm run build
 nekomu のソースコードは [MIT License](LICENSE) で公開しています。配布用 HTML には nekomu と Three.js の著作権表示とライセンス全文を収録しています。
 
 研究ノート本文、動画、画像、歩行比較用のフレームデータは MIT ライセンスの対象外です。実写の撮影者と元映像へのリンクは[各動画の下](https://espresso3389.github.io/nekomu/notes/#videos)に掲載しています。「聞き耳と寝返り」の実写と表紙には [Nesnad の映像](https://commons.wikimedia.org/wiki/File:Tonkinese_cat_rolling_around_-_Japan_-_2025_mar_22.webm)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を抜粋・縮小・消音し、モデルと並べて使用しています。ほかの実写素材は [Pexels License](https://www.pexels.com/license/) に従います。
+
+
+</details>

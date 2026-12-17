@@ -2,10 +2,10 @@
 // scene share immutable maps, so previewing a larger floor cannot stretch it.
 let roomFinish = 'wood';
 const roomFinishes = {
-  wood: { name: '板張り', tint: 0xf3e3d2, bump: 0.004, roughness: 0.62, clue: '広さごとに家具の配置を保存します。' },
-  carpet: { name: '絨毯', tint: 0xffffff, bump: 0.009, roughness: 1, clue: '絨毯の上でもラグを動かせます。' },
-  tatami: { name: '和室', tint: 0xffffff, bump: 0.004, roughness: 0.91, clue: '和室では猫ベッドが座布団に替わります。' },
-  garden: { name: '庭', tint: 0xffffff, bump: 0.012, roughness: 0.94, clue: '庭に雨が降ると、猫は縁側で雨宿りします。' },
+  wood: { name: 'Дерево', tint: 0xf3e3d2, bump: 0.004, roughness: 0.62, clue: 'Для кожного розміру кімнати зберігається окремий план.' },
+  carpet: { name: 'Килим', tint: 0xffffff, bump: 0.009, roughness: 1, clue: 'Килимок можна пересувати й по килимовому покриттю.' },
+  tatami: { name: 'Татамі', tint: 0xffffff, bump: 0.004, roughness: 0.91, clue: 'У японській кімнаті замість лежанки буде подушка.' },
+  garden: { name: 'Сад', tint: 0xffffff, bump: 0.012, roughness: 0.94, clue: 'Коли йде дощ, коти ховаються на веранді.' },
 };
 const finishMaps = new Map();
 // Opening the editor should never consume simulation random numbers.
@@ -171,7 +171,7 @@ function dressBed(root, finish) {
   setDecor(root.getObjectByName('roundBed'), finish !== 'tatami');
   setDecor(root.getObjectByName('zabuton'), finish === 'tatami');
 }
-const bedName = () => roomFinish === 'tatami' ? '座布団' : 'ベッド';
+const bedName = () => roomFinish === 'tatami' ? 'Подушка для сидіння' : 'Лежанка';
 
 const cedar = mat(0x92552e, { map: oakTex });
 const hallPaper = mat(0xffffff, {

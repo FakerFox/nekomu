@@ -17,6 +17,7 @@ const parts = [
   'collar',
   'furfx',
   'travel',
+  'room-size',
   'room',
   'shed',
   'jump',

@@ -407,7 +407,20 @@ function view(dt) {
     let step = Math.abs(sin(a * 2));
     dist = wideZoom * max(4.64 + 4.69 * sin(rise) + 1.34 * step, (9.27 + 1.65 * step) / aspect);
     if (portrait) dist = max(dist, (11.35 / aspect) * wideZoom);
-    focus.set(0, 0.036, 0.04);
+    if (roomSize !== roomSizes.standard) {
+      // Include the near corners in perspective, even when looking diagonally
+      // across the long side. Zoom still lets the user move in for a closer look.
+      dist *= roomSize.travelScale;
+      const cot = 1 / Math.tan(camera.fov * PI / 360);
+      for (const x of [-roomSize.width / 2, roomSize.width / 2])
+        for (const z of [-roomSize.depth / 2, roomSize.depth / 2]) {
+          const near = x * sin(a) + z * cos(a);
+          const across = x * cos(a) - z * sin(a);
+          const fit = near * cos(rise) + cot * max(abs(across) / aspect, abs(near * sin(rise)));
+          dist = max(dist, wideZoom * (fit + 0.32));
+        }
+    }
+    focus.set(roomSize.x, 0.036, roomSize.z + 0.04);
   } else {
     focus
       .set(0, 0.188 - 0.081 * c.curl - 0.034 * c.bend + 0.018 * c.sit, 0.045)
@@ -527,13 +540,14 @@ function view(dt) {
       rise = max(rise, 0.6 + 0.47 * c.curl);
       dist = max(dist, 1.07);
     }
+    const stairs = [hallX - 0.04, stepBlock.right, -1.37, 0.81, route === wallSteps ? 0 : 1.63];
     let obstacles = cameraFurniture ? [
-      [-3.34, -2.66, -1.37, 0.81, route === wallSteps ? 0 : 1.63],
+      stairs,
       ...cameraFurniture.map(([l, r, b, h, y, id]) => [l, r, b, h,
         id === 'tower' && route === platforms ? 0 : id === 'shelf' && c.place?.shelf ? 0.89 :
         id === 'sofa' && (c.place || c.flight?.style === 'up') ? 0.58 : y]),
     ] : [
-      [-3.34, -2.66, -1.37, 0.81, route === wallSteps ? 0 : 1.63],
+      stairs,
       [0.64, 2.92, -2.56, -1.55, c.place || c.flight?.style === 'up' ? 0.58 : 1.02],
       [-0.6, 1.4, 2.16, 2.8, c.place?.shelf ? 0.89 : 1.31],
       [-2, -1.08, -2.62, -1.82, 1.14],
@@ -545,8 +559,9 @@ function view(dt) {
         Z = focus.z + d * cos(a);
       // For a distant view through the rear wall the cutaway below
       // already removes that wall. Tilting up would hide the window.
-      if (c.mode === 'windowWatch' && Z > 2.7 && dist > 2.33) break;
-      if (abs(X) > 3.19 || abs(Z) > 2.7) {
+      if (c.mode === 'windowWatch' && Z > roomSize.front - 0.1 && dist > 2.33) break;
+      if (X < roomSize.left + 0.11 || X > roomSize.right - 0.11 ||
+          Z < roomSize.back + 0.1 || Z > roomSize.front - 0.1) {
         rise = max(rise, Math.acos(cl((d - 0.09) / dist)));
         break;
       }
@@ -575,13 +590,13 @@ function view(dt) {
     let x = o.position.x,
       z = o.position.z;
     let near =
-      (z > 2.19 && camera.position.z > 2.16) ||
-      (z < -2.47 && camera.position.z < -2.45) ||
-      (x > 3.2 && camera.position.x > 3.17) ||
-      (x < -2.72 && camera.position.x < (bySteps ? -3.2 : -2.7));
+      (z > roomSize.front - 0.61 && camera.position.z > roomSize.front - 0.64) ||
+      (z < roomSize.back + 0.33 && camera.position.z < roomSize.back + 0.35) ||
+      (x > roomSize.right - 0.1 && camera.position.x > roomSize.right - 0.13) ||
+      (x < roomSize.left + 0.58 && camera.position.x < roomSize.left + (bySteps ? 0.1 : 0.6));
     o.visible = !(near && camDist > 2.33);
   }
-  // The wall cutaway is based on the original room edges. A relocated bed
+  // The wall cutaway is based on the room edges. A relocated bed
   // or sofa near the camera must still be visible and tappable in overview.
   if (cameraFurniture && overview) for (const f of roomPieces) f.group.visible = true;
   if (wallSteps.some((step) => !available(step))) wallShelves.visible = true;

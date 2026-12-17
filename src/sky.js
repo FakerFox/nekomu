@@ -181,7 +181,18 @@ const skyUniforms = {
 };
 const skyMat = new T.ShaderMaterial({
   uniforms: skyUniforms,
-  vertexShader: skyVertex,
+  // Keep the garden inside the opening even from above. Extend the rays
+  // through the four corners to put it behind the sparrow and its ledge.
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vec3 world = (modelMatrix * vec4(position, 1.)).xyz;
+      vec3 ray = world - cameraPosition;
+      vec3 offset = ray * (.51 / max(.01, -ray.z));
+      vUv = (vec2(position.x, world.y - 1.36) + offset.xy) / vec2(8., 4.3) + .5;
+      gl_Position = projectionMatrix * viewMatrix * vec4(world + offset, 1.);
+    }
+  `,
   fragmentShader: /* glsl */ `
     uniform sampler2D land, bolt;
     uniform vec4 boltRect;
@@ -239,14 +250,12 @@ const skyMat = new T.ShaderMaterial({
     }
   `,
 });
-mesh(room, new T.PlaneGeometry(8, 4.3), skyMat, -1, 1.36, -3.35, false);
+mesh(room, new T.PlaneGeometry(paneW, paneH), skyMat, paneX, pane.bottom + paneH / 2, pane.z, false);
 
 // Rain on the window pane: beads that land and stay, and drips that slide
 // down in fits and starts, leaving a trail of droplets. A bead works as a
 // tiny lens, so it shows the bright sky at its bottom and the garden at
 // its top.
-const paneW = 3.16,
-  paneH = 2.326;
 const glassUniforms = {
   skyC: { value: C(0) },
   groundC: { value: C(0) },
@@ -349,7 +358,7 @@ const glassMat = new T.ShaderMaterial({
     }
   `,
 });
-mesh(room, new T.PlaneGeometry(paneW, paneH), glassMat, -1, 0.134 + paneH / 2, -2.84, false);
+mesh(room, new T.PlaneGeometry(paneW, paneH), glassMat, paneX, pane.bottom + paneH / 2, pane.z, false);
 
 // A fresh lightning bolt for every strike, drawn into a small canvas the
 // sky shader places behind the trees.

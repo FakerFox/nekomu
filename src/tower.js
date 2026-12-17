@@ -55,13 +55,8 @@ function buildTower() {
 }
 buildTower();
 
-const wallShelves = group(room, -3.3, 0, 0);
-const wallSteps = steps([
-  V(-3.11, 0.45, 0.36),
-  V(-3.12, 0.9, -0.07),
-  V(-3.11, 1.36, -0.53),
-  V(-3.105, 1.51, -1.0),
-], () => -1.98);
+const wallShelves = group(room, hallX, 0, 0);
+const wallSteps = steps(stepPositions, () => -1.98);
 function buildShelves() {
   const iron = mat(0x574439, { metalness: 0.35, roughness: 0.53 });
   for (const spot of wallSteps) {

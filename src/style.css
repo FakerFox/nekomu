@@ -1936,8 +1936,6 @@ body.dark-room:not(.review) #hour {
   padding: 17px;
 }
 #floorPlan {
-  width: min(100cqw, 117.85714cqh);
-  aspect-ratio: 33 / 28;
   position: relative;
   box-shadow: 0 0 0 5px #775035, 0 5px 20px #512b182b;
   border-radius: 3px;
@@ -1946,10 +1944,8 @@ body.dark-room:not(.review) #hour {
 #planInput { position: absolute; inset: 0; touch-action: none; cursor: grab }
 #planInput:active { cursor: grabbing }
 #planInput > * { pointer-events: none; position: absolute }
-.planWindow { height: 6px; top: -5px; left: 11%; width: 48%; background: #8fbfc6; border-inline: 3px solid #fff9ef }
+.planWindow { height: 6px; top: -5px; background: #8fbfc6; border-inline: 3px solid #fff9ef }
 .planFlap, .planDoor { background: #fef4d6; width: 6px; left: -5px; border-block: 2px solid #a16c41 }
-.planFlap { top: 11%; height: 9% }
-.planDoor { top: 65%; height: 16% }
 #pieceFrame {
   border-radius: 10px;
   outline: 3px solid #fff9ef;
@@ -1963,14 +1959,14 @@ body.dark-room:not(.review) #hour {
 #planFeet i {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 5.6%;
+  width: var(--foot-width);
   aspect-ratio: 1;
   background: #fff9ef45;
   border-radius: 50%;
   border: 2px dashed white;
   box-shadow: 0 1px 4px #49210f66;
 }
-.layoutTools { padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 16px }
+.layoutTools { padding: 14px 16px; overflow: auto; display: flex; flex-direction: column; gap: 10px }
 #layoutEditor button, #pieceSelect {
   border-radius: 13px;
   padding: 10px 12px;
@@ -1992,7 +1988,7 @@ body.dark-room:not(.review) #hour {
 #pieceTitle { font-size: 17px }
 #pieceSelect { display: none; font-family: inherit; border: 1px solid #e6d4c0; background: white }
 #pieceList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px }
-#pieceList button { flex-direction: column; font-size: 13px; padding: 8px 3px; background: #f9f2e9 }
+#pieceList button { flex-direction: column; font-size: 13px; padding: 6px 3px; background: #f9f2e9 }
 #pieceList button[aria-pressed=true], #pieceList button[aria-pressed=true]:hover { color: white; background: #39756c }
 #pieceList button svg { width: 23px; height: 23px }
 .layoutActions { justify-content: space-between; gap: 5px }
@@ -2004,9 +2000,37 @@ body.dark-room:not(.review) #hour {
 #layoutMessage.invalid { color: #aa381b; font-weight: 600 }
 #layoutEditor #saveRoom { color: white; background: #a24823; padding-inline: 23px }
 #layoutEditor #saveRoom:hover:enabled { background: #843d1d }
+#roomSizes {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  background: #f5e6d1;
+  padding: 3px;
+  border-radius: 16px;
+}
+#roomSizes button {
+  flex: 1 0 auto;
+  flex-direction: column;
+  padding: 5px 15px;
+  gap: 1px;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.35;
+}
+#roomSizes small { font-size: 12px; font-weight: 500 }
+#roomSizes button[aria-pressed=true], #roomSizes button[aria-pressed=true]:hover {
+  color: white;
+  background: #39756c;
+}
+@media (max-width: 850px) {
+  .layoutTop { flex-wrap: wrap; row-gap: 5px }
+  #layoutGuide { order: 1; width: 100% }
+}
 @media (max-width: 760px), (max-height: 635px) {
   #layoutEditor { height: min(94dvh, 810px) }
-  .layoutTop { padding: 12px 16px; gap: 13px }
+  .layoutTop { padding: 10px 14px; gap: 6px }
+  #roomSizes button { font-size: 13px; padding: 4px 9px }
+  #roomSizes small { font-size: 11px }
   #layoutTitle { font-size: 18px }
   #layoutGuide { font-size: 12px }
   #pieceList, #pieceTitle, .layoutTools small { display: none }
@@ -2026,6 +2050,8 @@ body.dark-room:not(.review) #hour {
 }
 @media (max-height: 500px) {
   #layoutEditor { border-radius: 15px; width: 97vw; height: 96dvh }
+  #layoutGuide { display: none }
+  #layoutEditor #roomSizes button { flex-direction: row; gap: 6px; padding: 4px 8px }
   .layoutBody { grid-template-columns: minmax(0, 1fr) 235px }
   .layoutTop, .layoutBottom { padding: 7px 14px }
   .layoutTools { justify-content: center }

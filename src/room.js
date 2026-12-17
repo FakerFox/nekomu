@@ -92,7 +92,7 @@ let planks = oakTex.clone();
 planks.repeat.set(3.5, 3);
 const floor = mesh(
   scene,
-  new T.PlaneGeometry(6.6, 5.6),
+  new T.PlaneGeometry(roomSize.width, roomSize.depth),
   mat(0xf3e3d2, { map: planks, roughness: 0.62, bumpMap: planks, bumpScale: 0.004 }),
   0,
   0,
@@ -100,6 +100,12 @@ const floor = mesh(
   false,
 );
 floor.rotation.x = -PI / 2;
+function fitFloor(surface, size) {
+  const sx = size.width / roomSizes.standard.width, sz = size.depth / roomSizes.standard.depth;
+  surface.position.set(size.x, 0, size.z);
+  surface.scale.set(sx, sz, 1);
+  surface.material.map.repeat.set(3.5 * sx, 3 * sz);
+}
 let linen = texture(256, (g, n) => {
   g.fillStyle = '#ebdfcf';
   g.fillRect(0, 0, n, n);
@@ -116,33 +122,35 @@ function cloth(c) {
 const plaster = mat(0xeee2cd),
   trim = mat(0xfff5e5);
 let room = group();
-let walls = [];
+const walls = [];
 function wall(x, y, z, w, h, d) {
-  let o = box(room, plaster, x, y, z, w, h, d);
-  walls.push(o);
-  return o;
+  const panel = box(room, plaster, x, y, z, w, h, d);
+  walls.push(panel);
+  return panel;
 }
-wall(-2.94, 1.5, -2.84, 0.72, 3, 0.08);
-wall(1.94, 1.5, -2.84, 2.72, 3, 0.08);
-wall(-1, 2.73, -2.84, 3.16, 0.54, 0.08);
-wall(-1, 0.067, -2.84, 3.16, 0.134, 0.08);
-box(room, trim, 0, 0.063, -2.78, 6.6, 0.126, 0.04, 0.003);
-const doorZ = -1.94;
-// Half width and height of the pet flap opening cut into the hall wall.
-const flapW = 0.21, flapH = 0.48;
-const rightWall = wall(3.34, 1.5, 0, 0.08, 3, 5.6);
-box(room, trim, 3.282, 0.063, 0, 0.038, 0.126, 5.6, 0.003);
+wall((hallX + pane.left) / 2, 1.5, pane.z, pane.left - hallX, 3, 0.08);
+const backPanel = wall((pane.right + roomSize.right) / 2, 1.5, pane.z, roomSize.right - pane.right, 3, 0.08);
+wall(paneX, (3 + pane.top) / 2, pane.z, paneW, 3 - pane.top, 0.08);
+wall(paneX, pane.bottom / 2, pane.z, paneW, pane.bottom, 0.08);
+const backTrim = box(room, trim, 0, 0.063, backZ + 0.02, roomSize.width, 0.126, 0.04, 0.003);
+// The scratch marks belong to the wall mount, not the stretchable panel.
+const rightWall = group(room, roomSize.right + 0.04, 1.5, 0);
+walls.push(rightWall);
+const sidePanel = box(rightWall, plaster, 0, 0, 0, 0.08, 3, roomSize.depth);
+const sideTrim = box(room, trim, roomSize.right - 0.018, 0.063, 0, 0.038, 0.126, roomSize.depth, 0.003);
+const hallEnd = [];
 // The room door opens out to the hall, clear of the cushion and bookcase.
 function hallDoor() {
-  const z = 1.28, half = 0.438, height = 2.06;
-  wall(-3.34, (flapH + 3) / 2, doorZ, 0.08, 3 - flapH, 0.5);
-  for (const s of [-1, 1]) wall(-3.34, flapH / 2, doorZ + s * (flapW + 0.25) / 2, 0.08, flapH, 0.25 - flapW);
-  for (const [a, b] of [[-2.8, doorZ - 0.25], [doorZ + 0.25, z - half], [z + half, 2.8]]) {
-    wall(-3.34, 1.5, (a + b) / 2, 0.08, 3, b - a);
-    box(room, trim, -3.282, 0.063, (a + b) / 2, 0.038, 0.126, b - a, 0.003);
+  const { z, half } = hallEntry, height = 2.06;
+  wall(hallX - 0.04, (flapH + 3) / 2, doorZ, 0.08, 3 - flapH, 0.5);
+  for (const s of [-1, 1]) wall(hallX - 0.04, flapH / 2, doorZ + s * (flapW + 0.25) / 2, 0.08, flapH, 0.25 - flapW);
+  for (const [a, b] of [[backZ, doorZ - 0.25], [doorZ + 0.25, z - half], [z + half, roomSize.front]]) {
+    const panel = wall(hallX - 0.04, 1.5, (a + b) / 2, 0.08, 3, b - a);
+    const rail = box(room, trim, hallX + 0.018, 0.063, (a + b) / 2, 0.038, 0.126, b - a, 0.003);
+    if (b === roomSize.front) hallEnd.push(panel, rail);
   }
-  wall(-3.34, (height + 3) / 2, z, 0.08, 3 - height, half * 2);
-  const door = group(room, -3.315, 0, z);
+  wall(hallX - 0.04, (height + 3) / 2, z, 0.08, 3 - height, half * 2);
+  const door = group(room, hallX - 0.015, 0, z);
   door.rotation.y = PI / 2;
   box(door, walnut, 0, 1.03, 0, 0.89, 2.06, 0.042);
   box(door, wood, 0, 1.03, 0.021, 0.854, 2.035, 0.03, 0.005);
@@ -162,14 +170,14 @@ function hallDoor() {
     box(door, trim, s * x, 0.011, 0.29, 0.012, 0.002, 0.46);
 }
 hallDoor();
-box(room, trim, 0, 0.063, 2.78, 6.6, 0.126, 0.04, 0.003);
-wall(0, 1.5, 2.84, 6.6, 3, 0.08);
-for (let x of [-2.58, -1.53, -0.47, 0.58]) box(room, trim, x, 1.28, -2.8, 0.055, 2.36, 0.135, 0.007);
-for (let y of [0.14, 1.16, 2.46]) box(room, trim, -1, y, -2.796, 3.24, 0.06, 0.15, 0.007);
-box(room, wood, -1, 0.132, -2.73, 3.37, 0.038, 0.28, 0.007);
+const frontTrim = box(room, trim, 0, 0.063, roomSize.front - 0.02, roomSize.width, 0.126, 0.04, 0.003);
+const frontPanel = wall(0, 1.5, roomSize.front + 0.04, roomSize.width, 3, 0.08);
+for (let x of [pane.left, paneX - 0.53, paneX + 0.53, pane.right]) box(room, trim, x, 1.28, backZ, 0.055, 2.36, 0.135, 0.007);
+for (let y of [0.14, 1.16, pane.top]) box(room, trim, paneX, y, backZ + 0.004, paneW + 0.08, 0.06, 0.15, 0.007);
+box(room, wood, paneX, 0.132, backZ + 0.07, paneW + 0.21, 0.038, 0.28, 0.007);
 // A pet flap set straight into the hall wall, hinged along its top edge.
 function catDoor() {
-  const frame = group(room, -3.34, 0, doorZ);
+  const frame = group(room, hallX - 0.04, 0, doorZ);
   frame.rotation.y = PI / 2;
   const w = flapW, h = flapH, dark = mat(0x1d1715);
   // Line the cut through the wall and finish the room side with a casing
@@ -421,10 +429,40 @@ function print(x, z, y, w, a) {
     }
   });
   mesh(g, new T.PlaneGeometry(w * 0.796, w * 0.976), mat(0xffffff, { map: t }), 0, 0, 0.027);
+  return g;
 }
 print(1.96, -2.767, 1.64, 0.81, 0);
-print(3.272, 0.15, 1.24, 1.21, -PI / 2);
-print(-1.98, 2.769, 1.27, 0.94, PI);
+const sidePrint = print(roomSize.right - 0.028, 0.15, 1.24, 1.21, -PI / 2);
+const frontPrint = print(-1.98, roomSize.front - 0.031, 1.27, 0.94, PI);
+function fitRoom(size) {
+  roomSize = size;
+  fitFloor(floor, size);
+  const base = roomSizes.standard;
+  for (const o of [backTrim, frontTrim, frontPanel]) {
+    o.position.x = size.x;
+    o.scale.x = size.width / base.width;
+  }
+  backPanel.position.x = (pane.right + size.right) / 2;
+  backPanel.scale.x = (size.right - pane.right) / (base.right - pane.right);
+  frontPanel.position.z = size.front + 0.04;
+  frontTrim.position.z = size.front - 0.02;
+  rightWall.position.x = size.right + 0.04;
+  sideTrim.position.x = size.right - 0.018;
+  for (const o of [sidePanel, sideTrim]) {
+    o.position.z = size.z;
+    o.scale.z = size.depth / base.depth;
+  }
+  const jamb = hallEntry.z + hallEntry.half;
+  for (const o of hallEnd) {
+    o.position.z = (size.front + jamb) / 2;
+    o.scale.z = (size.front - jamb) / (base.front - jamb);
+  }
+  sidePrint.position.x = size.right - 0.028;
+  frontPrint.position.z = size.front - 0.031;
+  const span = size === base ? 3.7 : hypot(size.right, size.front);
+  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: max(16, 9 + span) });
+  sun.shadow.camera.updateProjectionMatrix();
+}
 let bed = group(room, -2.28, 0, 1.62);
 // The low cushion and the raised seam share their profile with bedHeight().
 bed.scale.y = 0.5;

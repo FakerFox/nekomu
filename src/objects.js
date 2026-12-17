@@ -190,12 +190,7 @@ function interaction(c, age, dt = 0) {
   if (c.feather) return featherAction(c, age);
   if (c.mode === 'knock') return knockAction(c);
   if (c.mode === 'reachBed') return ledgeAction(c);
-  if (c.mode === 'tease') {
-    const lift = sm(0.09, 0.34, age) * sm(1.01, 0.77, age);
-    const reach = sm(0.29, 0.51, age) * sm(0.88, 0.67, age);
-    const flinch = sm(0.75, 0.89, age) * sm(1.38, 1.03, age);
-    return { paw: c.sparPaw, kind: 'probe', lift, reach, curl: lift - reach, flinch, pitch: 0.55 - 0.33 * flinch };
-  }
+  if (c.mode === 'tease') return teaseFrame(c, age);
   if (c.mode === 'spar') return sparAction(c, age, dt);
   if (c.mode !== 'punch') return null;
   const hits = taps;
@@ -240,6 +235,14 @@ function strikingPaw(c, action, foot) {
     return;
   }
   if (c.mode === 'tease') {
+    if (action.contact) {
+      const target = localFoot(c, action.contact);
+      target.y = action.contact.y / c.size - 0.019;
+      target.z -= 0.014;
+      foot.lerp(action.wary ? V(s * 0.088, 0.115, 0.188) : V(s * 0.072, 0.17, 0.235), lift);
+      foot.lerp(target, reach);
+      return;
+    }
     foot.lerp(V(s * 0.065, 0.141, 0.187), lift);
     foot.lerp(V(s * 0.012, 0.082, 0.329), reach);
     return;

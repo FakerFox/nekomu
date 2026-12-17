@@ -43,7 +43,7 @@ function planSpar(lead, other) {
   const pair = [lead, other], energy = pair.map(gestureEnergy);
   const edge = energy[0] - energy[1] + 0.55 * (lead.size - other.size);
   const affinity = catAffinity(lead, other);
-  const intensity = cl((energy[0] + energy[1]) / 2 - 0.16 * affinity);
+  const intensity = lead.retaliating ? 1 : cl((energy[0] + energy[1]) / 2 - 0.16 * affinity);
   // Keep each cat's preferred stroke and paw recognizable across encounters.
   const style = pair.map((c, i) => ({
     swat: cl(0.46 + 0.32 * energy[i] + 0.19 * sin((c.id + 1) * 3.71), 0.22, 0.86),
@@ -67,7 +67,7 @@ function planSpar(lead, other) {
     }
   }
   const warnings = planWarnings(pair, energy, edge, beats[0].at, draw);
-  const bout = planWrestle(energy, edge, intensity, draw);
+  const bout = planWrestle(lead.retaliating ? [1, 1] : energy, edge, intensity, draw);
   return { beats, duration: at + 0.3, intensity, warnings, bout };
 }
 
@@ -143,9 +143,9 @@ function planWrestle(energies, edge, intensity, draw) {
 }
 
 function tryWrestle(a, b) {
-  if (b.mode !== 'spar' || b.partner !== a || !isRival(a, b) ||
+  if (b.mode !== 'spar' || b.partner !== a || (!a.retaliating && !isRival(a, b)) ||
       [a, b].some((c) => c.foodFight || c.place || c.exit || c.flight || c.den || c.thunder)) return;
-  if (!a.manualSpar && rand() >= 0.12 + 0.2 * (a.sparPlan?.intensity ?? 0.5)) return;
+  if (!a.retaliating && !a.manualSpar && rand() >= 0.12 + 0.2 * (a.sparPlan?.intensity ?? 0.5)) return;
   const bout = a.sparPlan?.bout ?? reviewBout;
   const lead = a.lead !== bout.counter ? a : b;
   const other = lead.partner;

@@ -28,6 +28,7 @@ const parts = [
   'pose',
   'needs',
   'social',
+  'encounters',
   'wrestle',
   'behavior',
   'door',

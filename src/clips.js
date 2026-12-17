@@ -36,6 +36,9 @@ const motionClips = {
   groom:   { seconds: 4.4, pair: true, elevation: 0.42 },
   snuggle: { seconds: 4, pair: true, elevation: 1.32, distance: 1.43 },
   tease:   { seconds: 2.7, pair: true, elevation: 0.88, distance: 1.66 },
+  burst:   { seconds: 3, pair: true, tactic: 'burst', elevation: 0.68, distance: 1.65 },
+  tiptoe:  { seconds: 3.2, pair: true, tactic: 'tiptoe', elevation: 0.64, distance: 1.68 },
+  spat:    { seconds: 18, pair: true, elevation: 0.72, distance: 1.8 },
   pursue:  { seconds: 3, pair: true, elevation: 0.62, distance: 1.96 },
   tug:     { seconds: tugDuration + tugRecovery, pair: true, elevation: 0.49, distance: 1.72 },
   spar:    { seconds: sparDuration, pair: true, elevation: 0.96, angle: -0.24, distance: 1.35, hz: 120 },
@@ -363,6 +366,9 @@ function stageClip(stage, kind, clip, a, b, place) {
       stage.before = () => { if (a.flock) approachForNap(a, b, a.flock); };
       break;
     }
+    case 'burst':
+    case 'tiptoe':
+    case 'spat':
     case 'tease': {
       // Mirror the approach for cats resting on the other flank.
       const paw = restingPaw(b);
@@ -405,7 +411,8 @@ function stageClip(stage, kind, clip, a, b, place) {
       a.sparPaw = -1;
       b.sparPaw = 1;
       a.manualSpar = b.manualSpar = true;
-      for (const c of cats) act(c, spar ? 'spar' : c.lead ? 'groom' : 'groomed', spar ? sparDuration : 4.44);
+      if (spar) for (const c of cats) act(c, 'spar', sparDuration);
+      else startGroom(a, b);
       break;
     }
     default:
@@ -416,7 +423,7 @@ function stageClip(stage, kind, clip, a, b, place) {
 function clipPhase(kind, c) {
   const age = t - c.since;
   if (c.wrestle) {
-    const u = t - c.wrestle.start;
+    const u = c.grip?.u ?? t - c.wrestle.start;
     return u < 0.23 ? '間合いを詰める' : u < 0.34 ? '肩に前足を掛ける' : u < 0.7 ? '横に転がる'
       : u < 1.22 ? '後ろ足で蹴り返す' : u < 1.71 ? '飛び離れる' : 'にらみ合う';
   }
@@ -466,8 +473,23 @@ function clipPhase(kind, c) {
       if (age < 1.42) return '後ずさりして引く';
       if (age < 1.88) return '首を振る';
       return age < 2.52 ? '相手が引っ張り返す' : age < 2.95 ? 'ひねって引く' : '2匹で踏ん張る';
-    case 'groom': return age < 0.55 ? '顔を寄せる' : '毛づくろいする';
+    case 'groom': return age < 0.55 ? '顔を寄せる' : groomFrame(c, age)?.rest > 0.3 ? '頬を寄せ直す' : '毛づくろいする';
     case 'snuggle': return c.mode !== 'nap' ? 'そばへ歩く' : age < 1.05 ? '背中を寄せる' : '寄り添って眠る';
+    case 'burst':
+    case 'tiptoe': {
+      if (c.mode === 'meet') return '寝ている猫に寄る';
+      if (c.mode !== 'tease') return '身をひるがえす';
+      const taps = c.visitPlan.taps;
+      if (kind === 'tiptoe') return age < 0.54 ? '腰を引いて構える' : age < taps[0].at + 0.08 ? '前足だけ伸ばす' : 'さっと手を引く';
+      return age > taps.at(-1).at + 0.03 ? '怒って叩き返す' : '立て続けに叩く';
+    }
+    case 'spat':
+      if (c.mode === 'flee') return '怒られて逃げる';
+      if (c.mode === 'spar') return age < 1.1 ? '威嚇し合う' : '猫パンチの応酬';
+      if (c.retaliating) return '追いついて向き合う';
+      if (c.mode === 'tease' && age >= c.visitPlan.taps[1].at)
+        return teaseFrame(c, age).angry ? '怒って叩き返す' : 'もう一度ちょっかい';
+      // Fall through to the ordinary first visit.
     case 'tease': return c.mode === 'meet' ? '寝ている猫に寄る' : c.mode !== 'tease' ? '離れる' : age < 0.75 ? '前足を伸ばす' : '払いのける';
     case 'pursue':
       if (!c.partner) return '立ち止まる';

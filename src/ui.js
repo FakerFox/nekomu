@@ -333,9 +333,15 @@ function status() {
   } else if (c.mode === 'reachBed') {
     if (reachAge(c) > 0.73) msg = 'おっと、猫パンチ！';
   } else if (c.partner && guardsRest(c)) {
-    if (c.partner.mode === 'tease') msg = '寝たまま前足でお断り';
+    if (c.partner.mode === 'tease') msg = teaseFrame(c.partner, t - c.partner.since).angry ? '怒って叩き返す' : '寝たまま前足でお断り';
   } else if (c.partner && c.social === 'tease') {
-    msg = c.partner.name + (c.mode === 'meet' ? 'のそばへ' : 'にちょっかい');
+    msg = c.visitPlan?.style === 'burst' ? '前足で立て続けにちょいちょい'
+      : c.visitPlan?.style === 'tiptoe' ? '逃げ腰でそっとつつく'
+      : c.partner.name + (c.mode === 'meet' ? 'のそばへ' : 'にちょっかい');
+  } else if (c.pursuit?.outcome) {
+    msg = c.mode === 'flee' ? '怒られて逃げています' : c.partner.name + 'を追い払っています';
+  } else if (c.groomPlan?.returning) {
+    msg = c.lead ? 'お返しの毛づくろい' : 'お返しに舐めてもらっています';
   } else if (c.partner)
     msg =
       c.partner.name +

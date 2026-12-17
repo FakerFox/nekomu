@@ -328,7 +328,7 @@ function act(c, mode, seconds = 0) {
     c.heading = c.dir;
     c.speed = 0;
   }
-  if (mode === 'tease') c.sparPaw = choosePaw(c, 0);
+  if (mode === 'tease') c.sparPaw = c.teaseApproach?.paw ?? choosePaw(c, 0);
   if (mode === 'bat') {
     c.batTarget = localFoot(c, ball.position);
     c.batPaw = choosePaw(c, c.batTarget.x);
@@ -382,6 +382,10 @@ function go(c, p, m = 'walk') {
 function cancelPair(c) {
   let o = c.partner;
   if (o) {
+    const resting = guardsRest(o);
+    c.groomPlan = o.groomPlan = c.visitPlan = o.visitPlan = null;
+    c.teaseApproach = o.teaseApproach = null;
+    c.retaliating = o.retaliating = false;
     c.wrestle = o.wrestle = null;
     c.sparPlan = o.sparPlan = null;
     c.pursuit = o.pursuit = null;
@@ -391,11 +395,12 @@ function cancelPair(c) {
     o.socialCooldown = max(o.socialCooldown || 0, t + rn(5, 9));
     if (o.mode === 'highNap') return;
     if (o.place?.route) drop(o);
-    else if (!guardsRest(o)) act(o, 'wait', 0.64);
+    else if (!resting) act(o, 'wait', 0.64);
   }
 }
 function guardsRest(c) {
-  return c.quietNap || (c.habit.linger && (c.mode === 'nap' || c.mode === 'roll'));
+  return c.quietNap || ((c.habit.linger || c.partner?.social === 'tease') &&
+    (c.mode === 'nap' || c.mode === 'roll'));
 }
 function followingCommand(c) {
   return c.guided || (c === selected && (manual || t <= latest + 7));
@@ -745,28 +750,49 @@ function relax(c) {
   else if (a < 0.96 && seekInterfere(c)) return;
   else act(c, 'wait', rn(0.64, 2.3));
 }
-// Approach the exposed paws. Never give the resting cat a new goal, heading
-// or timer, even when the visitor is recalled or removed halfway through.
+// Approach the exposed paws. Leave the host's clock and position untouched
+// through every tap, including if the visitor is recalled midway.
 function visitRestingCat(c, o) {
   const curled = o.mode === 'nap' && !o.sleepPlan.poses;
   const side = restingPaw(o);
   const paws = ahead(o.p, o.dir, (curled ? 0.065 : 0.12) * o.size);
   const toward = o.dir + side * PI / 2;
   const contact = ahead(paws, toward, (curled ? 0.12 : 0.135) * o.size);
-  for (const offset of [0, -0.42, 0.32]) {
-    const q = ahead(contact, toward + side * offset, 0.328 * c.size);
-    if (!valid(q) || !clear(q, 0.36, c, o)) continue;
-    c.partner = o;
-    o.partner = c;
-    c.social = 'tease';
-    c.facePaws = yaw(q, contact);
-    go(c, q, 'meet');
-    return true;
+  const draw = motionRandom(c);
+  const choice = teaseStyle(c, o, draw);
+  const hand = inReplay(c) ? side : choosePaw(c, 0, draw);
+  for (const style of choice === 'tiptoe' ? ['tiptoe', 'tap'] : [choice]) {
+    const wary = style === 'tiptoe';
+    for (const offset of [0, -0.42, 0.32]) {
+      const angle = toward + side * offset;
+      const q = ahead(contact, angle, (wary ? 0.38 : 0.328) * c.size);
+      if (!valid(q) || !clear(q, 0.36, c, o)) continue;
+      let paw, exit;
+      if (wary) {
+        for (const s of [hand, -hand]) {
+          const route = ahead(q, angle + s * 0.97, 1.24);
+          if (!teaseExitFree(q, route, c, o)) continue;
+          paw = s;
+          exit = route;
+          break;
+        }
+        if (!exit) continue;
+      }
+      c.partner = o;
+      o.partner = c;
+      c.social = 'tease';
+      c.teaseApproach = { style, contact, paw, exit };
+      c.facePaws = yaw(q, contact) - (wary ? paw * 0.26 : 0);
+      go(c, q, 'meet');
+      return true;
+    }
   }
   return false;
 }
 function pair(c, style, user = false) {
   if (!user && isAloof(c)) return false;
+  const approachPaws = o => guardsRest(o) ||
+    ((style === 'tease' || style === 'spar') && (o.mode === 'roll' || o.mode === 'nap'));
   let near = cats
     .filter((o) => {
       if (o === c || o === curious || o.den || o.litter || !isResident(o) || (!user && followingCommand(o))) return false;
@@ -776,7 +802,8 @@ function pair(c, style, user = false) {
         if (style === 'groom' && aff < -0.25) return false;
         if (style === 'spar' && aff > 0.45 && !guardsRest(o)) return false;
       }
-      if (guardsRest(o)) return !o.partner && (user || t >= o.quietUntil) && o.since + o.timer - t > 4;
+      if (approachPaws(o))
+        return !o.partner && !o.place && !o.flight && (user || t >= o.quietUntil) && o.since + o.timer - t > 4;
       if (style === 'tease') return false;
       return free(o) || (user && !o.flight && !o.place && !o.reserved && o !== foodOwner && o !== milkOwner && o !== ballOwner);
     })
@@ -787,13 +814,13 @@ function pair(c, style, user = false) {
       const sb = range(b.p, c.p) + bias * catAffinity(c, b);
       return sa - sb;
     });
-  if (!near.length && user) {
+  if (!near.length && user && style !== 'tease') {
     let waiting = cats.find(
       (o) => o !== c && isResident(o) && o !== curious && !o.den && !o.litter && !o.partner && !o.flight && !o.place && !guardsRest(o),
     );
     if (waiting) near = [waiting];
   }
-  while (near.length && guardsRest(near[0])) {
+  while (near.length && approachPaws(near[0])) {
     const resting = near.shift();
     if (!user && range(resting.p, c.p) > 2) return false;
     if (visitRestingCat(c, resting)) return true;
@@ -1450,11 +1477,10 @@ function tick(c, dt) {
       }
     } else if (m === 'meet' && c.social === 'tease') {
       // The visitor's muzzle can meet the body before its feet reach q.
-      if (dist < 0.043) {
+      if (dist < (c.teaseApproach?.style === 'tiptoe' ? 0.018 : 0.043)) {
         c.heading = c.facePaws;
         if (abs(ang(c.dir - c.heading)) < 0.12 && c.speed < 0.05) {
-          act(c, 'tease', 1.4);
-          o.quietUntil = t + rn(12, 24);
+          startTease(c, o);
         }
       } else {
         want = min(0.68, dist * 6);
@@ -1473,7 +1499,7 @@ function tick(c, dt) {
         } else if (c.social === 'spar') {
           startSpar(c, o);
         } else {
-          for (const k of [c, o]) act(k, k.lead ? 'groom' : 'groomed', 4.44);
+          startGroom(c.lead ? c : o, c.lead ? o : c);
         }
       } else if (!almost) {
         want = min(c.plush ? 0.46 : 0.78, dist * 6);
@@ -1587,14 +1613,18 @@ function tick(c, dt) {
         act(c, 'wait', 1.6);
       }
     }
+  } else if (m === 'tease' && c.visitPlan?.exit && age <= c.timer && c.timer - age < 0.4) {
+    // Pivot over planted feet as the paw comes back, before the dash.
+    c.heading = yaw(p, c.visitPlan.exit);
   } else if (age > c.timer) {
     if (o && guardsRest(c)) {
       cancelPair(c);
       o = null;
     }
-    if (m === 'tease') {
-      cancelPair(c);
-      go(c, choose(c, 1.25, yaw(o.p, p), 0.43));
+    if (m === 'tease' && o && c.visitPlan) {
+      finishTease(c, o);
+    } else if (o && c.groomPlan?.reciprocate) {
+      startGroom(c.lead ? o : c, c.lead ? c : o, true);
     } else if (o) {
       let spar = m === 'spar';
       if (spar && c.foodFight && food.visible && foodLeft > 0.05) {
@@ -1608,7 +1638,7 @@ function tick(c, dt) {
         go(winner, food.position, 'snack');
         go(loser, choose(loser, 2.0, yaw(food.position, loser.p)), 'flee');
       } else {
-        if (m === 'spar' || m === 'groom') nudgeAffinity(c, o, spar ? -0.02 : 0.02);
+        if (spar || m === 'groom' || m === 'groomed') nudgeAffinity(c, o, spar ? -0.02 : 0.02);
         cancelPair(c);
         if (spar) beam(c);
         else act(c, 'sit', 1.67);

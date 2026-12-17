@@ -174,6 +174,7 @@ function recordPass(kind) {
       stage?.after?.(1 / hz);
       for (let c of cats) pose(c, 1 / hz);
       stage?.posed?.();
+      if (kind === 'spat' && !cats[0].partner) break;
       if (i < first) continue;
       const phase = clip ? clipPhase(kind, cats[0]) : jump ? jumpPhase(cats[0])
         : solo ? soloPhase(cats[0], kind, i) : 'すれ違い';
@@ -289,7 +290,7 @@ function beginReview(kind) {
   r.impacts = fight ? sparBeats.map(({ at }) => Math.ceil(at * r.hz) - 1 - (clip.trim || 0) * r.hz) : [];
   if (reset) {
     resetReviewCamera(r);
-    r.speed = jump ? 0.25 : fight ? 1 : 0.5;
+    r.speed = jump ? 0.25 : fight || kind === 'spat' || clip?.tactic ? 1 : 0.5;
     $('demoRate').textContent = r.speed + '×';
   }
   jumpFloor.visible = jump || solo || !!clip;
@@ -368,7 +369,7 @@ function showReview(dt) {
     dist;
   if (r.clip) {
     // Keep the floor still so the approach and the tugging footwork read clearly.
-    const focus = r.kind === 'tease' || r.kind === 'tug' ? r.frames[0] : pair;
+    const focus = r.kind === 'tease' || r.clip.tactic || r.kind === 'tug' ? r.frames[0] : pair;
     center = focus[0].p.clone();
     if (r.clip.pair) center.lerp(focus[1].p, 0.5);
     if (r.kind === 'box') center.set(0, 0, 0);
@@ -377,7 +378,8 @@ function showReview(dt) {
     if (r.kind === 'bird') center.set(-1, 0.72, -2.03);
     if (r.kind === 'rain') center.y = 0.36;
     if (r.kind === 'rub') center.set(0, 0.21, 0);
-    const distance = r.clip.distance ?? (r.clip.pair ? 1.48 : 1.23);
+    let distance = r.clip.distance ?? (r.clip.pair ? 1.48 : 1.23);
+    if (r.kind === 'spat') distance += max(0, range(pair[0].p, pair[1].p) - 0.72) * 1.2;
     dist = max(distance * min(1.68, max(1, 646 / innerHeight)), distance * 1.16 / camera.aspect) * r.zoom;
     if (innerHeight < 540 && !uiHidden) center.y += 0.041 * dist;
   } else if (r.kind === 'gait') {

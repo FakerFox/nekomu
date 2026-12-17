@@ -7,7 +7,7 @@ import { checkWindow } from './window.mjs';
 import { checkClimate } from './climate.mjs';
 import { checkFinishes } from './finishes.mjs';
 import { checkPetting, checkThunder } from './reactions.mjs';
-import { checkSocialAffinity, checkSnuggleContact, checkSparContact, checkWrestle, checkPursuit } from './social.mjs';
+import { checkSocialAffinity, checkSnuggleContact, checkSparContact, checkWrestle, checkPursuit, checkEncounters } from './social.mjs';
 import { checkPlush, checkTugOutcomes, checkPlushNap, checkSnugHug, checkFavoriteSearch, checkSkyDrops } from './plush.mjs';
 import { checkSleep, checkFurnitureRest, checkSleepingPoses } from './sleep.mjs';
 import { checkActivity } from './activity.mjs';
@@ -57,6 +57,7 @@ export async function checkRestRig(browser) {
   await runScenario(browser, checkSparContact);
   await runScenario(browser, checkWrestle);
   await runScenario(browser, checkPursuit);
+  await runScenario(browser, checkEncounters);
   await runScenario(browser, checkMotionViewer);
 }
 
@@ -115,6 +116,16 @@ function checkMotionViewer() {
       }
     }
     if (kind === 'pursue') check(phases.includes('逃げる猫が振り返る'), 'missing glance in chase');
+    if (kind === 'groom') check(phases.includes('頬を寄せ直す'), 'no grooming pause');
+    if (kind === 'spat') {
+      let at = -1;
+      for (const phase of ['払いのける', 'もう一度ちょっかい', '怒って叩き返す', '怒られて逃げる',
+        '追いついて向き合う', '猫パンチの応酬', '肩に前足を掛ける', '後ろ足で蹴り返す', 'にらみ合う']) {
+        const next = phases.indexOf(phase);
+        check(next > at, 'missing escalation phase ' + phase);
+        at = next;
+      }
+    }
     if (kind === 'stretch') {
       const toes = [-1, 1].map(s => V(s * 0.044, 0.016, 0.137).applyMatrix4(
         M().fromArray(frames[60][0].bones, (s > 0 ? 13 : 9) * 16)));
@@ -183,6 +194,34 @@ function checkMotionViewer() {
     seekReview(swat);
     showReview(0);
     check(camera.position.distanceTo(eye) < 0.001, 'camera followed visitor during swat');
+    const ordinary = min(...frames.map(([a, b]) => range(a.p, b.p)));
+    for (const kind of ['burst', 'tiptoe']) {
+      beginReview(kind);
+      const clip = review.frames, start = clip.findIndex(([a]) => a.phase !== '寝ている猫に寄る');
+      const pivot = clip.findIndex(([a]) => a.phase === '身をひるがえす');
+      check(review.speed === 1 && start > 0 && pivot > start, kind + ' missing approach or escape');
+      const contacts = [];
+      let touching = false;
+      const pad = (a, c, s) => V(s * 0.044, 0.019, 0.127)
+        .applyMatrix4(M().fromArray(a.bones, (s > 0 ? 13 : 9) * 16))
+        .multiplyScalar(c.size).applyAxisAngle(V(0, 1, 0), a.yaw).add(a.p);
+      for (let i = start; i < pivot; i++) {
+        const [a, b] = clip[i];
+        const target = pad(b, actors[1], restingPaw(actors[1]));
+        const near = [-1, 1].some(s => pad(a, actors[0], s).distanceTo(target) < 0.061);
+        if (near && !touching) contacts.push(i);
+        touching = near;
+        check(range(b.p, clip[0][1].p) < 0.001, kind + ' moved the resting cat');
+      }
+      check(abs(ang(clip[pivot][0].yaw - clip[start][0].yaw)) > 0.5, kind + ' waited upright before escaping');
+      if (kind === 'burst') {
+        check(contacts.length === 4 && contacts[3] - contacts[0] < 45, 'missing quick paw strikes ' + contacts);
+      } else {
+        check(contacts.length === 1 && contacts[0] - start > 45, 'expected one long slow reach');
+        const [a, b] = clip[contacts[0]];
+        check(range(a.p, b.p) > ordinary + 0.025, 'cautious visitor came too close');
+      }
+    }
   }
   endReview();
   check(state() === before, 'replay changed household, cats or props');

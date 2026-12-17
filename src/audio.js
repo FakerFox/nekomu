@@ -881,14 +881,15 @@ function voiceTick(c, dt) {
   }
 
   // Resting cat reacting when poked/defending its perch (mostly playful/mild, rarely hiss).
+  const reply = c.partner?.mode === 'tease' ? teaseFrame(c.partner, t - c.partner.since) : null;
   if (
-    (c.partner?.mode === 'tease' || c.partner?.mode === 'reachBed') &&
+    (reply?.swat > 0.4 || c.partner?.mode === 'reachBed') &&
     t - (c.voiceDefendedAt || -10) > 2.8 &&
     c.voiceUntil <= t
   ) {
     c.voiceDefendedAt = t;
     const r = Math.random();
-    const kind = r < 0.36 ? 'growl' : r < 0.7 ? 'mrrp' : r < 0.9 ? 'purr' : 'hiss';
+    const kind = reply?.angry || r < 0.36 ? 'growl' : r < 0.7 ? 'mrrp' : r < 0.9 ? 'purr' : 'hiss';
     speak(c, kind, kind === 'hiss');
     return;
   }

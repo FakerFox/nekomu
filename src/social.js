@@ -160,6 +160,7 @@ function updatePursuit(runner) {
     const offset = localFoot(runner, hunter.p).x;
     leg.lookSide = abs(offset) > 0.06 ? Math.sign(offset) : leg.side;
   }
+  if (plan.outcome) return catchVisitor(hunter, runner, plan);
   const next = plan.legs[plan.index + 1];
   if (!next || plan.since === t || t - plan.start > 6 || range(runner.p, runner.goal) > 0.37) return;
   // A role reversal needs a clear view of a nearby playmate. Neither
@@ -200,6 +201,8 @@ function pursuitPace(c) {
 }
 
 function resetSocial(c) {
+  c.groomPlan = c.visitPlan = c.teaseApproach = null;
+  c.retaliating = false;
   c.pursuit = null;
   c.stance = 'solo';
   c.stanceSince = t;

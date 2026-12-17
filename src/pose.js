@@ -254,10 +254,10 @@ function pose(c, dt) {
     drink = fade('drinkPose', +(mode === 'drink'), 7),
     bonk = fade('bonkPose', +(mode === 'bonk'), 14),
     eat = fade('bend', mode === 'eat' ? 1 : mode === 'drink' ? 1.06 : mode === 'sniff' ? 1.15 : plushBend);
-  const visit = c.partner?.mode === 'tease' ? t - c.partner.since : -1;
+  const reply = c.partner?.mode === 'tease' ? teaseFrame(c.partner, t - c.partner.since) : null;
   const guard = mode === 'highNap' && c.partner?.mode === 'reachBed' ? defendBed(c) : null;
-  const wake = guard ? guard.wake : restPulse(visit, 0.31, 0.61, 0.96, 1.39);
-  const swat = sm(0.53, 0.78, visit) * sm(1.09, 0.81, visit);
+  const wake = guard?.wake ?? reply?.wake ?? 0;
+  const swat = reply?.swat || 0;
   const rim = rimFrame(c, age, dt);
   const jerk = rim ? rim.jerk * rim.weight : 0;
   const twitch = rim ? rim.flick * rim.weight : napTwitch(c, age);
@@ -291,11 +291,14 @@ function pose(c, dt) {
     groom = fade('groom', +(mode === 'groom')),
     receive = fade('receive', +(mode === 'groomed'));
   let high = 1 - sm(1.86, 2.43 + pause, care);
+  const mutual = groomFrame(c, age);
+  const cheek = mutual?.cheek ?? 0, breakTime = mutual?.rest ?? 0;
+  const groomLean = fade('groomLean', mode === 'groomed' ? mutual?.lean ?? 0 : 0, 4);
   let sweepTime = care * 12.8;
   let lick =
       wash > 0.001
         ? (0.5 + 0.5 * sin(sweepTime)) * (1 - hump((care - 1.78) / (0.74 + pause)))
-        : 0.5 + 0.5 * sin(age * 10.6),
+        : mutual?.lick ?? 0.5 + 0.5 * sin(age * 10.6),
     bat = mode === 'bat' ? hump(age / c.timer) : 0;
   const burst =
     sm(0.55, 0.78, care) *
@@ -462,6 +465,17 @@ function pose(c, dt) {
   chest.z += -0.015 * (spar + drawBack) - 0.026 * toyWarn - (spar ? 0.016 : 0.03) * recoil + 0.043 * lunge - 0.013 * raise;
   chest.x += 0.009 * deflect - (0.024 * raise - 0.019 * spar * lunge) * (action?.paw || 0);
   rear.z -= 0.006 * spar + 0.018 * toyWarn + 0.024 * recoil;
+  if (action?.coil) {
+    // Set the hips over the rear feet. Keep the free shoulder low and
+    // the head behind it while the paw probes beyond the muzzle.
+    const { coil, paw, wary } = action;
+    rear.y -= coil * (wary ? 0.041 : 0.019);
+    rear.z -= coil * (wary ? 0.04 : 0.015);
+    rear.x -= paw * coil * (wary ? 0.034 : 0.009);
+    chest.y -= coil * (wary ? 0.049 : 0.018);
+    chest.x += paw * coil * (wary ? 0.016 : 0.009);
+    chest.z -= coil * (wary ? 0.021 : 0.005);
+  }
   // Brace on the forepaws. Each cat yields as the other pulls, then both
   // lean back on the last pull and spring away when the stitching gives.
   chest.y -= 0.03 * tug - 0.015 * recoilPlush + 0.009 * abs(swing);
@@ -650,7 +664,7 @@ function pose(c, dt) {
     0.1 * stretchFront +
     0.26 * stretchArch -
     0.36 * stretchYawn +
-    0.39 * groom +
+    (mutual ? 0.25 : 0.39) * groom +
     0.26 * receive -
     0.28 * aim +
     0.16 * duel -
@@ -677,7 +691,8 @@ function pose(c, dt) {
   goalPitch = mix(goalPitch, -0.08, rigid);
   goalPitch = mix(goalPitch, 0.2 - 0.18 * sm(0.55, 1.32, age), cower);
   let pitch = fade('pitch', goalPitch, 9 + gx.pitchRate);
-  let hx = sin(tm * 1.72) * (mode === 'sniff' ? 0.026 : 0.003) * (1 - rigid) + 0.032 * look + 0.022 * receive;
+  let hx = sin(tm * 1.72) * (mode === 'sniff' ? 0.026 : 0.003) * (1 - rigid) + 0.032 * look +
+    0.022 * receive - 0.015 * groom * cheek;
   let hp = chest
     .clone()
     .add(
@@ -714,6 +729,13 @@ function pose(c, dt) {
       ),
     );
   hp.y -= 0.024 * duck + 0.066 * cower + 0.024 * prowl;
+  if (action?.wary) hp.z -= 0.033 * action.coil;
+  // Only the giver follows individual strokes with its chin.
+  if (mutual) {
+    hp.y += 0.024 * groom * breakTime + 0.009 * receive * mutual.relax;
+    hp.y += (0.116 * (c.partner.size / c.size - 1) - 0.023 * receive) * mutual.ease;
+  }
+  hp.z -= 0.023 * groom * breakTime;
   hp.z += 0.015 * cower - 0.023 * flinch * fear;
   hp.y = max(
     0.068,
@@ -800,16 +822,17 @@ function pose(c, dt) {
       0.31,
       curl,
     ),
-    mix(look + washYaw * wash - hand * 0.37 * scratch - 0.31 * receive + 0.34 * bonkShake, 2.79, curl),
+    mix(look + washYaw * wash - hand * 0.37 * scratch - 0.31 * receive + 0.34 * bonkShake +
+      0.15 * groomLean - 0.16 * cheek * groom, 2.79, curl),
     0.42 * swing +
       0.32 * (action?.tilt || 0) +
       0.42 * bonkShake +
       0.04 * sin(1.6 * tm) * (1 - wash) * (1 - max(rigid, gx.stare, gx.flehmen, lt?.freeze || 0)) +
-      0.22 * pet * sin(4.3 * tm) +
+      0.17 * groomLean +
       0.08 * stretchYawn * (c.stretchPlan ? bias : c.id % 2 ? -1 : 1) - 0.09 * brace +
       washRoll * wash +
       hand * (0.51 + 0.047 * stroke) * scratch -
-      0.32 * receive +
+      0.32 * receive + 0.13 * cheek * groom +
       0.24 * curl +
       gx.headRoll,
   );
@@ -824,6 +847,7 @@ function pose(c, dt) {
     hp.y += 0.024 * claws.weight + 0.012 * claws.startle;
   }
   if (wake && curl) headQ.slerp(guard ? rot(0.21, max(guard.turn, 0.8), 0.08) : rot(0.09, 1.83, 0.14), wake * curl);
+  if (mutual && mode === 'groom') groomContact(c, mutual, hp, headQ, groom);
   lowerToDrink(c, hp, headQ, lap, age, dt);
   c.head.copy(hp);
   m[39].compose(hp, headQ, skullScale);
@@ -863,7 +887,7 @@ function pose(c, dt) {
     mode === 'spar' ? sm(0, 0.6, recoil) * 0.9 : 0,
     grip ? grip.weight * grip.fold * (0.38 + 0.51 * max(grip.impact, grip.heave)) : 0,
     bonk * sm(1.35, 0.35, age) * 0.95,
-    pet * 0.96,
+    pet * (mutual ? 0.38 + 0.58 * mutual.relax : 0.96),
     curl * (1 - 0.86 * wake) * drowsy,
     eat * 0.56,
     st?.closed || 0,
@@ -888,7 +912,7 @@ function pose(c, dt) {
     const quiet = 1 - max(rigid, fear, curl, spar, rest?.body || 0, 0.8 * tailShow, gx.earQuiet, lt?.earQuiet || 0);
     const flick = s === (rest?.side ?? 1) ? s * 0.42 * twitch : 0;
     const focus = guard ? -0.31 * wake : (rest?.focus[i] || 0) + flick - s * 0.37 * jerk;
-    const flat = max(duel, 0.44 * tug, 0.95 * fear * (1 - (rest?.body || 0)), flinch);
+    const flat = max(duel, 0.44 * tug, 0.95 * fear * (1 - (rest?.body || 0)), flinch, reply?.angry ? wake * 0.84 : 0);
     const earQ = rot(
       -flat * 0.77 + 0.59 * earLift - 0.23 * nuzzle - 0.17 * (hd?.press || 0) - 0.17 * abs(focus) - (st?.earBack || 0) + gx.earX + (lt?.earX || 0) + (rb?.earX || 0),
       -s * (quiet * 0.18 * sin(tm * 3 + i) + 0.72 * flat - 0.66 * earLift) + focus + gx.earY[i],
@@ -1095,7 +1119,7 @@ function pose(c, dt) {
       ankle.lerp(ank, sprint);
       mid.lerp(bend, sprint);
     }
-    if (striking && mode === 'spar') {
+    if (striking && (mode === 'spar' || action.contact)) {
       // The wrist trails the pad around the cheek and folds underneath on return.
       const wrist = toe.clone().add(V(s * 0.025 * slap, 0.018 * action.curl, -0.039));
       ankle.lerp(wrist, raise);
@@ -1113,7 +1137,7 @@ function pose(c, dt) {
       1 -
       cl(
         sprint + curl + sit + aim + stretchBody + eat + duel + bat + curiousPose +
-          (action?.kind === 'edge' && striking ? raise : 0) + ((j && !j.step) || D || lt ? 1 : 0),
+          (striking && (action.kind === 'edge' || action.contact) ? raise : 0) + ((j && !j.step) || D || lt ? 1 : 0),
       );
     root.lerp(walkRoot, procedural);
     if (front) {
@@ -1244,6 +1268,10 @@ function pose(c, dt) {
     }
     if (pw) ({ angle, yaw } = perchTail(pw, angle, yaw, tm, f));
     ({ angle, yaw } = socialTail(c, angle, yaw, tm, f, { rest, lounge, st, pw, J, sleep, low, tailShow, duel, aim }));
+    if (action?.coil) {
+      angle -= action.coil * (action.wary ? 0.94 : 0.55);
+      yaw += action.coil * (action.paw * 0.36 + f * sin(age * 8 - f * 3) * 0.48);
+    }
     if (tug > 0.001) {
       angle -= tug * (0.57 + 0.1 * sin(6 * tm - 3 * f));
       yaw += tug * f * (0.56 * sin(8 * tm - 4 * f) - 0.48 * swing);

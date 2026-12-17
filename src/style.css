@@ -1292,7 +1292,26 @@ aside {
   padding: 4px 8px;
   max-width: 96vw;
 }
+@media (min-width: 611px) {
+  #reviewTop > #pairModes:not([hidden]) {
+    display: grid;
+    grid-template-columns: auto repeat(5, auto);
+    border-radius: 20px;
+  }
+  #pairModes #reviewPartner {
+    grid-row: span 2;
+  }
+}
+@media (min-width: 611px) and (max-width: 790px) {
+  #reviewTop #pairModes button { padding: 0 4px }
+}
 @media (max-width: 610px) {
+  #reviewTop #pairModes #reviewPartner {
+    grid-column: span 2;
+    width: 100%;
+    margin-right: 0;
+    margin-bottom: 3px;
+  }
   #reviewTop > [id$="Modes"]:has(:nth-child(6)):not([hidden]) {
     display: grid;
     grid-template-columns: repeat(4, auto);
@@ -1351,6 +1370,7 @@ aside {
   }
 }
 @media (max-width: 330px) {
+  #reviewTop #pairModes button { padding: 0 2px }
   #reviewTop > [id$="Modes"] button {
     font-size: 10px;
     padding: 0 2px;

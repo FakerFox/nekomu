@@ -414,6 +414,154 @@ export function checkPursuit() {
   check(pursuitPace(b) === 1.36 && !pursuitGlance(b), 'changed a solo escape');
 }
 
+export function checkEncounters() {
+  const check = (ok, why) => { if (!ok) throw Error(why + ' at ' + t.toFixed(2)); };
+  seed = 37;
+  latest = -1e9;
+  const [host, , visitor] = cats;
+  cats = [host, visitor];
+  homeOrder.splice(0, 3, 0, 2, 1);
+  count(2, false);
+  function reset() {
+    for (const c of cats) {
+      disconnect(c);
+      resetSlip(c);
+      c.ground = c.place = c.flight = null;
+      c.p.set(c === host ? 0 : 0.78, 0, c === host ? 0 : 0.12);
+      c.dir = c.heading = c.lastDir = c.root.rotation.y = c === host ? 0 : -PI / 2;
+      c.speed = c.actual = c.stretch = c.curl = c.sit = c.recline = c.rolling = c.rollOffset = 0;
+      c.duel = c.bend = c.turn = c.bendYaw = c.yawRate = 0;
+      c.needs.play = c === visitor ? 0.91 : 0.4;
+      c.needs.curiosity = 0.8;
+      c.needs.sleep = 0.08;
+      c.quietUntil = 0;
+      c.socialCooldown = t + 30;
+      act(c, 'wait', 30);
+      pose(c, 1);
+    }
+    setAffinity(visitor, host, -0.82);
+    act(host, 'roll', 40);
+    host.since = t - 2;
+    pose(host, 1);
+    check(pair(visitor, 'tease', true), 'no approach');
+  }
+  function step(dt = 1 / 60) {
+    t += dt;
+    stepGroup(dt);
+    for (const c of cats) {
+      pose(c, dt);
+      c.root.updateMatrixWorld();
+    }
+  }
+  const results = new Set(), tactics = new Set();
+  for (let k = 0; k < 18; k++) {
+    reset();
+    const dt = 1 / [30, 60, 120][k % 3], since = host.since;
+    let visit, ran = false, fought = false;
+    for (let i = 0; i < 22 / dt && visitor.partner; i++) {
+      step(dt);
+      if (visitor.visitPlan) {
+        visit = visitor.visitPlan;
+        check(!host.p.length() && host.dir === 0 && host.since === since, 'moved a resting host');
+      }
+      if (visitor.pursuit) {
+        ran = true;
+        check(host.mode === 'pursue' && visitor.mode === 'flee', 'wrong cat ran away');
+      }
+      if (visitor.retaliating) check(ran && visit.outcome === 'fight', 'fight before pursuit');
+      if (visitor.wrestle) fought = true;
+    }
+    check(visit && cats.every(c => !c.partner && !c.retaliating && !c.visitPlan && !c.pursuit && !c.wrestle),
+      'incomplete visit');
+    tactics.add(visit.style);
+    if (visit.style === 'burst') {
+      check(visit.taps.length >= 3 && visit.taps.length <= 5, 'unexpected flurry length');
+      check(visit.taps.every((tap, i) => !i || tap.at - visit.taps[i - 1].at < 0.28), 'long pause during flurry');
+    }
+    if (visit.style === 'tiptoe') {
+      check(visit.taps.length === 1 && visitor.mode === 'flee', 'cautious visitor lingered');
+      check(range(visit.exit, visitor.goal) < 0.001, 'lost the prepared escape route');
+    }
+    if (visit.outcome !== 'leave') check(visit.taps.length > 1, 'angry after first tap');
+    if (visit.outcome === 'leave') check(host.since === since && !ran, 'ordinary visit woke the host');
+    if (visit.outcome === 'chase') check(ran && !fought, 'failed to stop after pursuit');
+    results.add(fought ? 'grapple' : visit.outcome);
+  }
+  check(['leave', 'flee', 'chase', 'grapple'].every(s => results.has(s)), 'missing outcomes ' + [...results]);
+  check(tactics.size === 3, 'missing visit styles ' + [...tactics]);
+  reset();
+  host.quietNap = true;
+  const saved = seed;
+  for (let i = 0; i < 32; i++) {
+    t += 0.14;
+    check(planTease(visitor, host).taps.length === 1, 'repeated disturbance of quiet nap');
+  }
+  host.quietNap = false;
+  setAffinity(visitor, host, 0.9);
+  for (let i = 0; i < 48; i++) {
+    t += 0.13;
+    check(planTease(visitor, host).outcome === 'leave', 'friends started a fight');
+  }
+  check(seed === saved, 'visit planning advanced room randomness');
+  for (let i = 0; i < 200 && !visitor.visitPlan; i++) step();
+  check(visitor.visitPlan, 'missing visit');
+  const since = host.since;
+  select(visitor);
+  doAction('call');
+  check(!host.partner && !visitor.visitPlan && host.since === since, 'recall disrupted host');
+
+  const surface = faceSurface.geometry.attributes.position, p = V();
+  let returned = false, strokes = 0;
+  for (const size of [0.84, 1.075, 1, 0.84]) {
+    for (const c of cats) {
+      disconnect(c);
+      resetSlip(c);
+      c.size = c === visitor ? size : 1.915 - size;
+      c.root.scale.setScalar(c.size);
+      c.p.set(c === visitor ? -0.51 : 0.51, 0, 0);
+      c.dir = c.heading = c.lastDir = c.root.rotation.y = c === visitor ? PI / 2 : -PI / 2;
+      c.ground = null;
+      c.speed = c.actual = 0;
+      c.needs.affection = 0.9;
+      act(c, 'wait', 10);
+      pose(c, 1);
+    }
+    check(pair(visitor, 'groom', true), 'no grooming partner');
+    let first, previousHead;
+    for (let i = 0; i < 1000 && visitor.partner; i++) {
+      step();
+      if (!visitor.groomPlan) continue;
+      const c = visitor.lead ? visitor : host, o = c.partner;
+      first ??= c.groomPlan;
+      check(c.groomPlan === o.groomPlan && c.mode === 'groom' && o.mode === 'groomed', 'grooming clocks diverged');
+      if (c === host) {
+        returned = true;
+        check(first.reciprocate && c.groomPlan.returning && !c.groomPlan.reciprocate, 'unbounded reciprocation');
+      }
+      // After sitting down, the receiver should lean into several strokes
+      // without nodding on each lick or snapping across during the pause.
+      const age = t - c.since;
+      if (age > 0.8 && age < c.timer - 0.4) {
+        const q = o.root.quaternion.clone().setFromRotationMatrix(M().extractRotation(o.m[39]));
+        if (previousHead?.cat === o) {
+          check(abs(o.head.y - previousHead.y) * 60 < 0.035, 'receiver bobbed with the tongue');
+          check(q.angleTo(previousHead.q) * 60 < 0.65, 'receiver swung its head too fast');
+        }
+        previousHead = { cat: o, q, y: o.head.y };
+      }
+      if (groomFrame(c, age).lick < 0.995) continue;
+      const tip = tongue.position.clone().add(V(0, 0, 0.014)).applyMatrix4(c.m[46]);
+      o.root.worldToLocal(c.root.localToWorld(tip)).applyMatrix4(o.m[39].clone().invert());
+      let gap = Infinity;
+      for (let j = 0; j < surface.count; j += 2) gap = min(gap, tip.distanceTo(p.fromBufferAttribute(surface, j)));
+      check(gap < 0.007 && tip.y > 0.03, 'tongue missed forehead ' + gap);
+      strokes++;
+    }
+    check(first && cats.every(c => !c.partner && !c.groomPlan), 'grooming did not finish');
+  }
+  check(returned && strokes > 12, 'missing return grooming or few licks');
+}
+
 export function checkSnuggleContact() {
   seed = 19;
   const [a, b, third] = cats;
